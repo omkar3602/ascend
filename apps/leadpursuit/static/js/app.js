@@ -1,0 +1,57 @@
+// Shared helpers. Every URL comes from a data attribute rendered by url_for,
+// so the /mail prefix (when served behind Tailscale) is never hardcoded here.
+window.ES = (function () {
+  function request(url, method, body) {
+    var opts = { method: method, headers: { "X-Requested-With": "fetch", "Accept": "application/json" } };
+    if (body) opts.body = body;
+    return fetch(url, opts).then(function (r) {
+      return r.json().then(function (data) { data._status = r.status; return data; })
+        .catch(function () { return { ok: false, error: "HTTP " + r.status, _status: r.status }; });
+    });
+  }
+  function post(url, body) { return request(url, "POST", body); }
+  function get(url) { return request(url, "GET"); }
+
+  function fetchHtml(url) {
+    return fetch(url, { headers: { "X-Requested-With": "fetch" } }).then(function (r) { return r.text(); });
+  }
+
+  var toastTimer = null;
+  function toast(text, kind) {
+    var el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "toast" + (kind === "error" ? " toast-error" : "");
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, kind === "error" ? 6000 : 3000);
+  }
+
+  function busy(btn, on) {
+    if (!btn) return;
+    btn.classList.toggle("is-busy", !!on);
+    btn.disabled = !!on;
+  }
+
+  // Recursive setTimeout rather than setInterval so a slow response never
+  // stacks up requests.
+  function poll(fn, intervalMs) {
+    var stopped = false;
+    function tick() {
+      if (stopped) return;
+      Promise.resolve(fn()).then(function (keepGoing) {
+        if (keepGoing !== false && !stopped) setTimeout(tick, intervalMs);
+      }, function () { if (!stopped) setTimeout(tick, intervalMs); });
+    }
+    tick();
+    return function () { stopped = true; };
+  }
+
+  // <form data-confirm="..."> asks before submitting.
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest("form[data-confirm]");
+    if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
+  });
+
+  return { post: post, get: get, fetchHtml: fetchHtml, toast: toast, busy: busy, poll: poll };
+})();

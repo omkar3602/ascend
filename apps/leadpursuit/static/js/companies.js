@@ -1,0 +1,79 @@
+// Company page: poll an in-progress search or draft batch and reload when it
+// finishes; drive the recruiter/role selection form.
+(function () {
+  var status = document.getElementById("run-status");
+  if (status && status.getAttribute("data-active") === "true") {
+    var url = status.getAttribute("data-status-url");
+    var banner = document.querySelector(".active-banner");
+    var labels = {
+      contacts: "new contacts", openings: "openings",
+      selected: "selected", emails: "emails found", drafts: "drafts"
+    };
+    ES.poll(function () {
+      return ES.get(url).then(function (data) {
+        if (!data.active) { window.location.reload(); return false; }
+        if (banner && data.counts) {
+          Object.keys(data.counts).forEach(function (key) {
+            var el = banner.querySelector('[data-count="' + key + '"]');
+            if (el) el.textContent = data.counts[key] + " " + labels[key];
+          });
+        }
+        return true;
+      });
+    }, 2500);
+  }
+
+  var form = document.getElementById("draft-form");
+  if (!form) return;
+  var checks = Array.prototype.slice.call(form.querySelectorAll(".contact-check"));
+  var checkAll = document.getElementById("check-all");
+  var submit = document.getElementById("draft-submit");
+  var countEl = document.getElementById("selected-count");
+  var hint = document.getElementById("draft-hint");
+  var warnAbove = parseInt(form.getAttribute("data-warn-above") || "10", 10);
+  var jobRunning = status && status.getAttribute("data-active") === "true";
+
+  function selected() { return checks.filter(function (c) { return c.checked; }); }
+
+  function refresh() {
+    var n = selected().length;
+    var selectable = checks.filter(function (c) { return !c.disabled; });
+    countEl.textContent = n;
+    submit.disabled = n === 0 || jobRunning;
+    if (checkAll) {
+      checkAll.checked = n > 0 && n === selectable.length;
+      checkAll.indeterminate = n > 0 && n < selectable.length;
+    }
+    if (n === 0) {
+      hint.textContent = "Tick at least one recruiter.";
+    } else if (n > warnAbove) {
+      hint.textContent = n + " is a lot of cold emails for one company - consider a smaller set.";
+    } else {
+      hint.textContent = "Drafts " + n + " email" + (n === 1 ? "" : "s") + ".";
+    }
+    form.querySelectorAll(".role-option").forEach(function (opt) {
+      opt.classList.toggle("selected", opt.querySelector("input").checked);
+    });
+  }
+
+  function setAll(on) { checks.forEach(function (c) { if (!c.disabled) c.checked = on; }); refresh(); }
+
+  form.addEventListener("change", refresh);
+  if (checkAll) checkAll.addEventListener("change", function () { setAll(checkAll.checked); });
+  form.parentNode.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-action]");
+    if (!a) return;
+    if (a.getAttribute("data-action") === "select-all") { e.preventDefault(); setAll(true); }
+    if (a.getAttribute("data-action") === "select-none") { e.preventDefault(); setAll(false); }
+  });
+  form.addEventListener("submit", function (e) {
+    var n = selected().length;
+    if (n === 0) { e.preventDefault(); return; }
+    var role = form.querySelector('input[name="opening_id"]:checked');
+    var roleLabel = role && role.value ? role.closest(".role-option").querySelector(".role-title").textContent : "general outreach";
+    if (!window.confirm("Draft emails for " + n + " recruiter" + (n === 1 ? "" : "s") + " about " + roleLabel + "? Their emails will be revealed now.")) {
+      e.preventDefault();
+    }
+  });
+  refresh();
+})();

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Import started · Email Sender{% endblock %}
+{% block content %}
+<div class="detail-page detail-wide">
+  <h1>Drafting {{ created | length }} batch{{ 'es' if created | length != 1 }}</h1>
+  <p class="muted">From {{ filename }}. Each company page shows progress and refreshes itself; drafts appear in the inbox as batches finish.</p>
+  <table class="history-table">
+    <thead><tr><th>Company</th><th>Opening</th><th>Recruiters</th><th></th></tr></thead>
+    <tbody>
+      {% for item in created %}
+      <tr>
+        <td>{{ item.company.name }}</td>
+        <td>{% if item.opening %}{% if item.opening.url %}<a href="{{ item.opening.url }}" target="_blank" rel="noopener">{{ item.opening.title }}</a>{% else %}{{ item.opening.title }}{% endif %}{% else %}<span class="muted">general outreach</span>{% endif %}</td>
+        <td>{{ item.contacts }}</td>
+        <td><a href="{{ url_for('companies.detail', company_id=item.company.id, batch=item.batch.id) }}#batch-{{ item.batch.id }}">Watch progress</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="pane-actions">
+    <a class="btn btn-primary" href="{{ url_for('inbox.inbox') }}">Go to inbox</a>
+    <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Import another sheet</a>
+  </div>
+</div>
+{% endblock %}

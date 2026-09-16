@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Import · Email Sender{% endblock %}
+{% block content %}
+<div class="search-page">
+  <h1>Import recruiters from a spreadsheet</h1>
+  <p class="lede">Bring your own list and skip the Apollo step entirely. Each row is one recruiter; rows with the same company and opening link become one batch: the posting is read, your resume is tailored to it once, one email is written about the role, and every recruiter on that row group gets a copy with their first name in the greeting. Drafts land in the inbox for review.</p>
+
+  <form class="import-form" method="post" action="{{ url_for('imports.preview') }}" enctype="multipart/form-data">
+    <label class="form-field">
+      <span>Spreadsheet (.xlsx or .csv)</span>
+      <input type="file" name="sheet" class="file-field" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+    </label>
+    <div class="muted small or-line">or paste rows (CSV, header row first)</div>
+    <label class="form-field">
+      <span>Rows</span>
+      <textarea name="csv_text" rows="6" class="mono" placeholder="Company,Opening link,Recruiter name,Recruiter email
+Stripe,https://stripe.com/jobs/listing/123,Jane Doe,jane@stripe.com
+Stripe,https://stripe.com/jobs/listing/123,Sam Roe,sam@stripe.com
+Datadog,,Priya N,priya@datadoghq.com"></textarea>
+    </label>
+    <button class="btn btn-primary" type="submit">Preview</button>
+  </form>
+
+  <h3 class="section-heading">Columns</h3>
+  <table class="history-table compact">
+    <thead><tr><th>Column</th><th>Header names understood</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>Company</td><td class="muted">Company, Company name, Employer</td><td>required</td></tr>
+      <tr><td>Opening link</td><td class="muted">Opening link, Job URL, Link, Posting</td><td class="muted">blank = general outreach with the default resume</td></tr>
+      <tr><td>Recruiter name</td><td class="muted">Recruiter name, Name, Contact</td><td class="muted">blank = "Hi there,"</td></tr>
+      <tr><td>Recruiter email</td><td class="muted">Email, Recruiter email, Email address</td><td>required</td></tr>
+      <tr><td>Role title</td><td class="muted">Role, Job title, Position</td><td class="muted">optional; read from the posting otherwise</td></tr>
+    </tbody>
+  </table>
+
+  {% if bad_rows %}
+  <h3 class="section-heading">Rows that would be skipped</h3>
+  <ul class="step-log">{% for r in bad_rows %}<li>Line {{ r.line }}: {{ r.problems | join(', ') }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endblock %}

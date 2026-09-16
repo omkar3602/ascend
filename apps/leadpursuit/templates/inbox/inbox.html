@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Inbox · Email Sender{% endblock %}
+{% block content_class %}content-flush{% endblock %}
+{% block body_class %}{% if selected %}has-selection{% endif %}{% endblock %}
+{% block content %}
+<div class="inbox-layout" id="inbox"
+     data-check-url="{{ url_for('inbox.check_replies') }}"
+     data-inbox-url="{{ url_for('inbox.inbox', folder=folder, company=company_id, batch=batch_id) }}">
+  <aside class="inbox-folders">
+    <a class="btn btn-primary btn-block" href="{{ url_for('imports.index') }}">Import recruiters</a>
+    <nav class="folder-list">
+      {% for key, label in folders %}
+      <a class="folder {% if key == folder %}active{% endif %}" href="{{ url_for('inbox.inbox', folder=key, company=company_id, batch=batch_id) }}">
+        <span>{{ label }}</span><span class="folder-count">{{ counts[key] }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <form class="folder-filter" method="get" action="{{ url_for('inbox.inbox') }}">
+      <input type="hidden" name="folder" value="{{ folder }}">
+      <select name="company" onchange="this.form.submit()">
+        <option value="">All companies</option>
+        {% for c in companies %}
+        <option value="{{ c.id }}" {% if c.id == company_id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    <div class="folder-footer">
+      {% if gmail_connected %}
+      <button class="btn btn-secondary btn-block" type="button" data-action="check-replies">Check for replies</button>
+      <div class="muted small">{% if poller.last_polled_at %}Last checked {{ poller.last_polled_at | timeago }}{% else %}Not checked yet{% endif %}{% if poller.last_error %} · <span class="error-text">{{ poller.last_error }}</span>{% endif %}</div>
+      {% else %}
+      <a class="btn btn-secondary btn-block" href="{{ url_for('settings.index') }}">Connect Gmail</a>
+      {% endif %}
+    </div>
+  </aside>
+
+  <section class="inbox-list">
+    <div class="list-head">
+      <span class="list-title">{{ dict(folders)[folder] }}{% if batch_id %} <span class="tag">batch {{ batch_id }} · <a href="{{ url_for('inbox.inbox', folder=folder, company=company_id) }}">clear</a></span>{% endif %}</span>
+      <span class="muted small">{{ messages | length }}</span>
+    </div>
+    {% include "inbox/_message_list.html" %}
+  </section>
+
+  <section class="inbox-pane" id="pane">
+    {% if selected %}
+      {% with message=selected %}{% include "inbox/_reading_pane.html" %}{% endwith %}
+    {% else %}
+      <div class="pane-empty">
+        <div class="pane-empty-title">Nothing selected</div>
+        <div class="muted">Pick a message on the left{% if folder == 'drafts' and not messages %}, or <a href="{{ url_for('imports.index') }}">import a spreadsheet</a>, then pick recruiters on the company page{% endif %}.</div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/inbox.js') }}"></script>{% endblock %}

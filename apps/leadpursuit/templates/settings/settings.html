@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Settings · Email Sender{% endblock %}
+{% block content %}
+<div class="detail-page detail-wide">
+  <h1>Settings</h1>
+
+  <h2 class="section-heading">Connections</h2>
+  <div class="card-grid card-grid-3">
+    <div class="card card-color-0">
+      <div class="card-title">OpenRouter</div>
+      <div class="muted small">Drafting, resume tailoring, and reading imported postings. Model: <code>{{ model }}</code></div>
+      <div class="card-footer-inline">{% if keys.openrouter %}<span class="status-badge status-ok">key set</span>{% else %}<span class="status-badge status-failed">OPENROUTER_API_KEY missing</span>{% endif %}</div>
+    </div>
+  </div>
+  <p class="muted small">Recruiters and their emails come from <a href="{{ url_for('imports.index') }}">Import</a>, not a paid lookup service. The recruiter-selection page warns above {{ warn_above }} ticked in one batch. Keys are read from <code>.env</code> in the project folder at startup - after editing it, restart the app (<code>./emailsender stop && ./emailsender start</code>).</p>
+
+  <div class="card gmail-card">
+    <div class="card-title">Gmail</div>
+    {% if gmail.connected %}
+      <div>Connected as <strong>{{ gmail.email }}</strong>. Sends go out from this account; replies are checked every couple of minutes{% if poller.last_polled_at %} (last {{ poller.last_polled_at | timeago }}){% endif %}.</div>
+      <form method="post" action="{{ url_for('settings.gmail_disconnect') }}" class="inline-form">
+        <button class="btn btn-secondary" type="submit">Disconnect</button>
+      </form>
+    {% elif gmail.client_secret %}
+      <div class="muted">OAuth client found. Connect to authorize sending and reading replies (read-only scope).</div>
+      <a class="btn btn-primary" href="{{ url_for('settings.gmail_connect') }}">Connect Gmail</a>
+    {% else %}
+      <div class="error-msg">No OAuth client file at <code>{{ client_secret_path }}</code>.</div>
+      <ol class="muted small setup-steps">
+        <li>Google Cloud console → create a project → enable the <strong>Gmail API</strong>.</li>
+        <li>OAuth consent screen → External → add your own Google account as a test user.</li>
+        <li>Credentials → Create OAuth client ID → type <strong>Web application</strong>.</li>
+        <li>Authorized redirect URIs: <code>{{ url_for('settings.gmail_callback', _external=True) }}</code>{% if request.host.startswith('localhost') or request.host.startswith('127.') %} and your Tailscale URL's <code>/settings/gmail/callback</code>{% endif %}.</li>
+        <li>Download the JSON and save it as the path above, then reload this page.</li>
+      </ol>
+    {% endif %}
+  </div>
+
+  <h2 class="section-heading">Resume</h2>
+  <p class="muted">This is the source of truth for every email and every attached PDF. The tailoring step may rewrite your summary and bullet wording for a specific opening, but it can't add facts that aren't here.</p>
+
+  <details class="import-box" {% if not profile.is_filled_in %}open{% endif %}>
+    <summary>Import from pasted resume text</summary>
+    <form method="post" action="{{ url_for('settings.import_resume') }}">
+      <label class="form-field">
+        <span>Paste the text of your current resume</span>
+        <textarea name="resume_text" rows="10" placeholder="Select all in your PDF, copy, paste here."></textarea>
+      </label>
+      <button class="btn btn-secondary" type="submit" {% if not keys.openrouter %}disabled title="Set OPENROUTER_API_KEY first"{% endif %}>Import into the form below</button>
+    </form>
+  </details>
+
+  <form method="post" action="{{ url_for('settings.save_resume') }}" class="resume-form">
+    <div class="form-grid">
+      <label class="form-field"><span>Full name</span><input type="text" name="full_name" value="{{ form.full_name }}"></label>
+      <label class="form-field"><span>Headline</span><input type="text" name="headline" value="{{ form.headline }}" placeholder="Software Engineer · MS CS, May 2026"></label>
+      <label class="form-field"><span>Email</span><input type="email" name="email" value="{{ form.email }}"></label>
+      <label class="form-field"><span>Phone</span><input type="text" name="phone" value="{{ form.phone }}"></label>
+      <label class="form-field"><span>Location</span><input type="text" name="location" value="{{ form.location }}"></label>
+      <label class="form-field"><span>LinkedIn URL</span><input type="url" name="linkedin_url" value="{{ form.linkedin_url }}"></label>
+      <label class="form-field"><span>Website / GitHub</span><input type="url" name="website_url" value="{{ form.website_url }}"></label>
+    </div>
+
+    <label class="form-field"><span>Summary</span><textarea name="summary" rows="3">{{ form.summary }}</textarea></label>
+    <label class="form-field"><span>Skills <span class="muted">(comma separated)</span></span><input type="text" name="skills" value="{{ form.skills }}"></label>
+    <label class="form-field">
+      <span>Outreach notes <span class="muted">(target roles, timing, location/visa constraints - used by the drafter, not printed on the resume)</span></span>
+      <textarea name="outreach_notes" rows="3" placeholder="Looking for new-grad / early-career software engineering roles starting summer 2026. Open to NYC, SF, or remote.">{{ form.outreach_notes }}</textarea>
+    </label>
+
+    <label class="form-field">
+      <span>Experience <span class="muted">(JSON list)</span></span>
+      <textarea name="experience_json" rows="12" class="mono" placeholder='[
+  {"title": "Software Engineer Intern", "company": "Acme", "location": "NYC", "start": "Jun 2025", "end": "Aug 2025",
+   "bullets": ["Built ...", "Reduced ..."]}
+]'>{{ form.experience_json }}</textarea>
+    </label>
+    <label class="form-field">
+      <span>Projects <span class="muted">(JSON list)</span></span>
+      <textarea name="projects_json" rows="8" class="mono" placeholder='[
+  {"name": "Auto Apply", "description": "Flask job-board triage app", "url": "https://github.com/...", "bullets": ["..."]}
+]'>{{ form.projects_json }}</textarea>
+    </label>
+    <label class="form-field">
+      <span>Education <span class="muted">(JSON list)</span></span>
+      <textarea name="education_json" rows="6" class="mono" placeholder='[
+  {"school": "University", "degree": "M.S.", "field": "Computer Science", "start": "2024", "end": "2026", "details": "GPA 3.9"}
+]'>{{ form.education_json }}</textarea>
+    </label>
+
+    <div class="pane-actions">
+      <button class="btn btn-primary" type="submit">Save resume</button>
+      {% if profile.is_filled_in %}<a class="btn btn-secondary" href="{{ url_for('settings.preview_pdf') }}" target="_blank" rel="noopener">Preview default PDF</a>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

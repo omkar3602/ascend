@@ -1,0 +1,121 @@
+import os
+
+from db import db
+from models import Company, Contact, DraftBatch, EmailMessage, JobOpening, SearchRun
+
+
+def _seed():
+    company = Company(name="Stripe", normalized_name="stripe", domain="stripe.com")
+    db.session.add(company)
+    db.session.commit()
+    run = SearchRun(
+        company_id=company.id, kind="import", query_text="recruiters.csv", status="completed",
+        contacts_found=2, openings_found=1,
+        step_log="No email on file for Sam Roe - not drafted",
+    )
+    db.session.add(run)
+    db.session.commit()
+    opening = JobOpening(search_run_id=run.id, company_id=company.id, source="import", title="Backend Engineer", url="https://boards.greenhouse.io/stripe/1", source_board="Greenhouse", is_best_match=True, relevance_score=82)
+    contact = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:jane@stripe.com", first_name="Jane", last_name="Doe", full_name="Jane Doe", title="Recruiter", email="jane@stripe.com", email_source="import", linkedin_url="https://linkedin.com/in/jane")
+    db.session.add_all([opening, contact])
+    db.session.commit()
+    msg = EmailMessage(contact_id=contact.id, search_run_id=run.id, job_opening_id=opening.id, subject="Backend Engineer at Stripe", body_text="Hi Jane,\n\nShort note.", resume_variant="tailored")
+    db.session.add(msg)
+    db.session.commit()
+    return company, run, contact, msg
+
+
+def test_pages_render(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+    for url in ["/", "/inbox", "/inbox?folder=sent", "/inbox?folder=all", f"/inbox/{msg.id}", f"/inbox/{msg.id}/pane",
+                "/companies", "/import", f"/companies/{company.id}", f"/companies/{company.id}/status",
+                "/settings"]:
+        resp = client.get(url, follow_redirects=True)
+        assert resp.status_code == 200, url
+    page = client.get(f"/companies/{company.id}").get_data(as_text=True)
+    assert "No email on file for Sam Roe" in page and "best fit" in page and "Jane Doe" in page
+    assert 'name="contact_ids"' in page and 'name="opening_id"' in page and "82% fit" in page
+    # the best-fit opening is preselected in the role picker
+    assert f'value="{opening.id}" checked' in page
+    inbox = client.get(f"/inbox/{msg.id}").get_data(as_text=True)
+    assert "Backend Engineer at Stripe" in inbox and "tailored.pdf" not in inbox  # no file on disk yet
+
+
+def test_edit_and_discard_draft(client, app):
+    _, _, _, msg = _seed()
+    resp = client.post(f"/inbox/{msg.id}/edit", data={"subject": "New subject", "body_text": "New body"}, headers={"X-Requested-With": "fetch"})
+    assert resp.status_code == 200 and resp.get_json()["ok"]
+    assert db.session.get(EmailMessage, msg.id).subject == "New subject"
+    resp = client.post(f"/inbox/{msg.id}/send", headers={"X-Requested-With": "fetch"})
+    assert resp.status_code == 400  # Gmail not connected in tests
+    assert "Gmail" in resp.get_json()["message"]
+    resp = client.post(f"/inbox/{msg.id}/discard", headers={"X-Requested-With": "fetch"})
+    assert resp.get_json()["ok"]
+    assert db.session.get(EmailMessage, msg.id) is None
+
+
+def test_prefix_middleware_serves_both_stripped_and_unstripped_paths(app, client):
+    from app import PrefixMiddleware
+
+    original = app.wsgi_app
+    app.wsgi_app = PrefixMiddleware(original, prefix="/mail")
+    try:
+        stripped = client.get("/inbox")
+        unstripped = client.get("/mail/inbox")
+        assert stripped.status_code == 200 and unstripped.status_code == 200
+        html = stripped.get_data(as_text=True)
+        assert 'href="/mail/import"' in html
+        assert 'href="/mail/static/css/style.css"' in html
+    finally:
+        app.wsgi_app = original
+
+
+def test_manual_role_is_created_and_pickable(client, app):
+    company, run, contact, msg = _seed()
+    resp = client.post(f"/companies/{company.id}/openings", data={"title": "Platform Engineer", "url": "https://jobs.lever.co/stripe/9", "description": "Go services"})
+    assert resp.status_code == 302
+    manual = JobOpening.query.filter_by(source="manual").one()
+    assert manual.search_run_id is None and manual.source_board == "Lever" and manual.relevance_score is None
+    page = client.get(f"/companies/{company.id}").get_data(as_text=True)
+    assert "Platform Engineer" in page and "added by you" in page
+    # a bad URL is rejected, a missing title is rejected
+    client.post(f"/companies/{company.id}/openings", data={"title": "X", "url": "not a url"})
+    client.post(f"/companies/{company.id}/openings", data={"title": "", "url": ""})
+    assert JobOpening.query.filter_by(source="manual").count() == 1
+
+
+def test_draft_batch_form_queues_a_batch(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+    other = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:sam@stripe.com", first_name="Sam", email="sam@stripe.com")
+    stranger = Company(name="Other", normalized_name="other")
+    db.session.add_all([other, stranger]); db.session.commit()
+    foreign = Contact(company_id=stranger.id, first_surfaced_run_id=run.id, dedupe_key="email:zed@x.com", first_name="Zed", email="zed@x.com")
+    db.session.add(foreign); db.session.commit()
+
+    resp = client.post(f"/companies/{company.id}/draft-batches", data={"contact_ids": [str(contact.id), str(other.id), str(foreign.id)], "opening_id": str(opening.id)})
+    assert resp.status_code == 302 and "#batch-" in resp.headers["Location"]
+    batch = DraftBatch.query.one()
+    assert batch.status == "queued" and batch.job_opening_id == opening.id
+    assert batch.contact_ids == [contact.id, other.id]  # the foreign contact was dropped
+    assert batch.contacts_selected == 2
+    page = client.get(f"/companies/{company.id}").get_data(as_text=True)
+    assert "Drafting emails for Backend Engineer" in page
+    status = client.get(f"/companies/{company.id}/status").get_json()
+    assert status["active"] and status["counts"]["selected"] == 2
+
+
+def test_draft_batch_requires_a_recruiter(client, app):
+    company, run, contact, msg = _seed()
+    client.post(f"/companies/{company.id}/draft-batches", data={"opening_id": ""})
+    assert DraftBatch.query.count() == 0
+
+
+def test_inbox_can_filter_by_batch(client, app):
+    company, run, contact, msg = _seed()
+    batch = DraftBatch(company_id=company.id, contact_ids_json="[1]", status="completed", drafts_created=1)
+    db.session.add(batch); db.session.commit()
+    msg.draft_batch_id = batch.id; db.session.commit()
+    assert "Backend Engineer at Stripe" in client.get(f"/inbox?folder=all&batch={batch.id}").get_data(as_text=True)
+    assert "Backend Engineer at Stripe" not in client.get(f"/inbox?folder=all&batch={batch.id + 1}").get_data(as_text=True)

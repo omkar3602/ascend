@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Import preview · Email Sender{% endblock %}
+{% block content %}
+<div class="detail-page detail-wide">
+  <a class="back-link" href="{{ url_for('imports.index') }}">← Import</a>
+  <h1>Check before creating drafts</h1>
+  <p class="muted">From <strong>{{ filename }}</strong> · matched columns: {% for k, v in columns.items() %}<span class="tag">{{ k }} ← {{ v }}</span> {% endfor %}</p>
+
+  {% for g in groups %}
+  <section class="run-section">
+    <div class="run-head">
+      <div>
+        <span class="run-title">{{ g.company }}</span>
+        {% if known.get(g.company) %}<span class="tag">joins existing "{{ known[g.company] }}"</span>{% else %}<span class="tag">new company</span>{% endif %}
+      </div>
+      <span class="pill">{{ g.contacts | length }} recruiter{{ 's' if g.contacts | length != 1 }}</span>
+    </div>
+    <div class="muted small">
+      {% if g.url %}Opening: <a href="{{ g.url }}" target="_blank" rel="noopener">{{ g.title or g.url }}</a> · posting will be read and the resume tailored to it{% else %}No opening link · general outreach with the default resume{% endif %}
+    </div>
+    <div class="chip-list" style="margin-top:8px">
+      {% for c in g.contacts %}<span class="pill">{{ c.name or 'no name' }} <span class="muted">· {{ c.email }}</span></span>{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  {% if bad_rows %}
+  <h3 class="section-heading">Skipped rows</h3>
+  <ul class="step-log">{% for r in bad_rows %}<li>Line {{ r.line }}: {{ r.problems | join(', ') }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('imports.confirm') }}" class="pane-actions">
+    <input type="hidden" name="filename" value="{{ filename }}">
+    <input type="hidden" name="payload" value='{{ payload }}'>
+    <button class="btn btn-primary" type="submit">Create {{ groups | length }} draft batch{{ 'es' if groups | length != 1 }}</button>
+    <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Cancel</a>
+  </form>
+  <p class="muted small">Drafting starts right away in the background. No Apollo or Hunter credits are used - emails come from your sheet.</p>
+</div>
+{% endblock %}
