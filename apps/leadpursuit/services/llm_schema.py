@@ -27,6 +27,12 @@ class DraftEmail(_Strict):
     )
 
 
+class PersuasionLine(_Strict):
+    text: str = Field(
+        description="One or two plain-text sentences naming a specific project/skill/experience and tying it to the role. No greeting, no sign-off, no line breaks."
+    )
+
+
 # --- resume tailoring -------------------------------------------------------
 
 class ExperienceRewrite(_Strict):
@@ -49,6 +55,30 @@ class TailoredResumeContent(_Strict):
     project_rewrites: List[ProjectRewrite]
     emphasized_skills: List[str] = Field(
         description="Subset of the candidate's existing skills to list first, most relevant first"
+    )
+
+
+# --- resume shortening (fit-to-one-page by rephrasing, not shrinking type) --
+
+class ShortenedExperienceRewrite(_Strict):
+    experience_index: int
+    bullets: List[str] = Field(
+        description="Tighter bullets for that role - fewer and/or shorter than the original is expected, never more"
+    )
+
+
+class ShortenedProjectRewrite(_Strict):
+    project_index: int
+    bullets: List[str]
+
+
+class ShortenedResumeContent(_Strict):
+    summary: str = Field(description="Rewritten professional summary, 1-2 sentences - shorter than the original")
+    experience_rewrites: List[ShortenedExperienceRewrite]
+    project_rewrites: List[ShortenedProjectRewrite]
+    drop_project_indices: List[int] = Field(
+        default_factory=list,
+        description="0-based indexes of the least relevant projects to remove entirely if space is still tight",
     )
 
 

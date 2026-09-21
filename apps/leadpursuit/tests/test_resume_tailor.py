@@ -1,5 +1,12 @@
-from services.llm_schema import ExperienceRewrite, ProjectRewrite, TailoredResumeContent
-from services.resume_tailor import apply_tailoring, build_prompt
+from services.llm_schema import (
+    ExperienceRewrite,
+    ProjectRewrite,
+    ShortenedExperienceRewrite,
+    ShortenedProjectRewrite,
+    ShortenedResumeContent,
+    TailoredResumeContent,
+)
+from services.resume_tailor import apply_shortening, apply_tailoring, build_prompt, build_shorten_prompt
 
 PROFILE = {
     "summary": "Original summary.",
@@ -55,4 +62,61 @@ def test_invented_skills_are_dropped():
 def test_prompt_contains_profile_and_opening():
     prompt = build_prompt(PROFILE, {"title": "Backend Engineer", "description_snippet": "Go services"})
     assert "Backend Engineer" in prompt
+    assert "Did A" in prompt
+
+
+# --- shortening (fit-to-one-page by rephrasing) -----------------------------
+
+def _shortened(**kw):
+    base = dict(summary="Shorter.", experience_rewrites=[], project_rewrites=[], drop_project_indices=[])
+    base.update(kw)
+    return ShortenedResumeContent(**base)
+
+
+def test_shortening_can_reduce_bullet_count_unlike_tailoring():
+    t = _shortened(experience_rewrites=[ShortenedExperienceRewrite(experience_index=0, bullets=["Tighter A"])])
+    out = apply_shortening(PROFILE, t)
+    assert out["experience"][0]["bullets"] == ["Tighter A"]  # 3 -> 1, not padded back out
+    assert PROFILE["experience"][0]["bullets"] == ["Did A", "Did B", "Did C"]  # input untouched
+
+
+def test_shortening_never_increases_bullet_count_beyond_the_original():
+    t = _shortened(experience_rewrites=[ShortenedExperienceRewrite(experience_index=1, bullets=["a", "b", "c"])])
+    out = apply_shortening(PROFILE, t)
+    assert out["experience"][1]["bullets"] == ["a"]  # role only ever had 1 bullet
+
+
+def test_shortening_applies_project_rewrites_too():
+    t = _shortened(project_rewrites=[ShortenedProjectRewrite(project_index=0, bullets=["Tighter P1"])])
+    assert apply_shortening(PROFILE, t)["projects"][0]["bullets"] == ["Tighter P1"]
+
+
+def test_shortening_drops_the_named_project_when_more_than_one_exists():
+    profile = dict(PROFILE, projects=[{"name": "P1", "bullets": ["a"]}, {"name": "P2", "bullets": ["b"]}])
+    t = _shortened(drop_project_indices=[1])
+    out = apply_shortening(profile, t)
+    assert [p["name"] for p in out["projects"]] == ["P1"]
+
+
+def test_shortening_never_drops_the_only_project():
+    t = _shortened(drop_project_indices=[0])  # PROFILE has exactly one project
+    out = apply_shortening(PROFILE, t)
+    assert len(out["projects"]) == 1
+
+
+def test_shortening_ignores_out_of_range_drop_index():
+    profile = dict(PROFILE, projects=[{"name": "P1", "bullets": ["a"]}, {"name": "P2", "bullets": ["b"]}])
+    t = _shortened(drop_project_indices=[99])
+    out = apply_shortening(profile, t)
+    assert len(out["projects"]) == 2
+
+
+def test_shorten_prompt_contains_current_content_and_opening():
+    prompt = build_shorten_prompt(PROFILE, {"title": "Backend Engineer", "description_snippet": "Go services"})
+    assert "Backend Engineer" in prompt
+    assert "Did A" in prompt
+
+
+def test_shorten_prompt_works_without_an_opening():
+    prompt = build_shorten_prompt(PROFILE)
     assert "Did A" in prompt

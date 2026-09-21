@@ -31,7 +31,7 @@ from models import (
     ResumeProfile,
 )
 from ats_boards import ats_name
-from services import drafting, llm, opening_fetch, resume_render, resume_tailor
+from services import drafting, gmail_client, llm, naming, opening_fetch, resume_render, resume_tailor
 
 log = logging.getLogger(__name__)
 
@@ -134,7 +134,7 @@ def _process_batch(app, batch_id):
         if not _step_draft(ctx, company, opening, profile):
             _finish(ctx, RUN_FAILED)
             return
-        _step_instantiate(ctx, reachable, opening, snapshot)
+        _step_instantiate(ctx, reachable, opening, snapshot, profile)
     except Exception as exc:  # noqa: BLE001
         app.logger.exception("[%s] batch %s: unexpected failure", LABEL, batch.id)
         batch.error_message = f"Unexpected failure: {exc}"
@@ -204,9 +204,11 @@ def _step_resume(ctx, company, opening, profile):
         except Exception as exc:  # noqa: BLE001
             ctx.note(f"Resume tailoring failed ({exc}); using the default resume")
 
-    out_path = os.path.join(config.RESUMES_DIR, str(company.id), f"batch-{batch.id}", f"{variant}.pdf")
+    out_path = os.path.join(
+        config.RESUMES_DIR, str(company.id), f"batch-{batch.id}", naming.resume_filename(profile.full_name, company.name)
+    )
     try:
-        resume_render.render_resume_pdf(content, out_path)
+        content = _render_fitting_one_page(ctx, content, opening, out_path)
         batch.resume_file_path = out_path
     except Exception as exc:  # noqa: BLE001
         ctx.note(f"Resume PDF rendering failed ({exc}); drafts have no attachment")
@@ -214,6 +216,33 @@ def _step_resume(ctx, company, opening, profile):
     batch.resume_variant = variant
     batch.resume_snapshot_json = json.dumps(content)
     commit_with_retry(ctx.app)
+    return content
+
+
+MAX_SHORTEN_ATTEMPTS = 3
+
+
+def _render_fitting_one_page(ctx, content, opening, out_path):
+    """Render, and if it runs long, ask the model to say the same things in
+    less space and re-render at full size - rather than shrinking the print
+    scale, which fits the page but makes the resume small and cramped.
+    Raises only on the first render's failure; once we have *a* rendered
+    PDF, a failed shortening attempt just means we keep what we have."""
+    _, pages = resume_render.render_resume_pdf(content, out_path)
+    attempt = 0
+    while pages > resume_render.MAX_PAGES and attempt < MAX_SHORTEN_ATTEMPTS:
+        attempt += 1
+        try:
+            shortened = resume_tailor.shorten_resume(content, _opening_dict(opening) if opening else None)
+            content = resume_tailor.apply_shortening(content, shortened)
+        except Exception as exc:  # noqa: BLE001
+            ctx.note(f"Resume shortening failed ({exc}); sending it at {pages} pages")
+            break
+        _, pages = resume_render.render_resume_pdf(content, out_path)
+    if pages > resume_render.MAX_PAGES:
+        ctx.note(f"Resume is still {pages} pages after {attempt} rewrite attempt(s); sending it as-is")
+    elif attempt:
+        ctx.note(f"Resume was rephrased ({attempt} pass{'es' if attempt > 1 else ''}) to fit one page")
     return content
 
 
@@ -232,25 +261,51 @@ def _step_draft(ctx, company, opening, profile):
     return True
 
 
-def _step_instantiate(ctx, contacts, opening, snapshot):
+def _step_instantiate(ctx, contacts, opening, snapshot, profile):
+    """Create the per-recipient draft, and best-effort push a matching copy
+    into the user's real Gmail Drafts folder. A Gmail failure (not
+    connected, scope not granted, API hiccup) never loses the in-app draft -
+    it's noted and the draft stays usable and sendable from here regardless."""
     batch = ctx.row
     created = 0
     snapshot_json = json.dumps(snapshot) if snapshot else None
+    gmail_ready = gmail_client.is_connected()
+    attachment_name = naming.resume_filename(profile.full_name) if batch.resume_file_path else None
+
     for contact in contacts:
-        db.session.add(
-            EmailMessage(
-                contact_id=contact.id,
-                search_run_id=batch.search_run_id or contact.first_surfaced_run_id,
-                job_opening_id=opening.id if opening else None,
-                draft_batch_id=batch.id,
-                subject=batch.subject,
-                body_text=drafting.instantiate(batch.body_template, contact.first_name),
-                resume_variant=batch.resume_variant,
-                resume_file_path=batch.resume_file_path,
-                resume_snapshot_json=snapshot_json,
-            )
+        body_text = drafting.instantiate(batch.body_template, contact.first_name)
+        message = EmailMessage(
+            contact_id=contact.id,
+            search_run_id=batch.search_run_id or contact.first_surfaced_run_id,
+            job_opening_id=opening.id if opening else None,
+            draft_batch_id=batch.id,
+            subject=batch.subject,
+            body_text=body_text,
+            resume_variant=batch.resume_variant,
+            resume_file_path=batch.resume_file_path,
+            resume_snapshot_json=snapshot_json,
         )
+        db.session.add(message)
         created += 1
         commit_with_retry(ctx.app)
+
+        if gmail_ready and contact.email:
+            try:
+                draft_id, gmail_msg_id, thread_id = gmail_client.create_draft(
+                    to_email=contact.email,
+                    subject=message.subject,
+                    body_text=message.body_text,
+                    to_name=contact.display_name if contact.display_name != "Unknown" else None,
+                    from_name=profile.full_name or None,
+                    attachment_path=batch.resume_file_path,
+                    attachment_filename=attachment_name,
+                )
+                message.gmail_draft_id = draft_id
+                message.gmail_message_id = gmail_msg_id
+                message.gmail_thread_id = thread_id
+                commit_with_retry(ctx.app)
+            except Exception as exc:  # noqa: BLE001 - the in-app draft is still complete and sendable
+                ctx.note(f"Couldn't save a Gmail draft for {contact.display_name} ({exc}) - it's still in this app's Drafts")
+
     batch.drafts_created = created
     commit_with_retry(ctx.app)

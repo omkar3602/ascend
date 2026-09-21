@@ -29,6 +29,7 @@ def test_pages_render(client, app):
     company, run, contact, msg = _seed()
     opening = JobOpening.query.one()
     for url in ["/", "/inbox", "/inbox?folder=sent", "/inbox?folder=all", f"/inbox/{msg.id}", f"/inbox/{msg.id}/pane",
+                "/inbox/live-status", "/inbox/list",
                 "/companies", "/import", f"/companies/{company.id}", f"/companies/{company.id}/status",
                 "/settings"]:
         resp = client.get(url, follow_redirects=True)
@@ -119,3 +120,75 @@ def test_inbox_can_filter_by_batch(client, app):
     msg.draft_batch_id = batch.id; db.session.commit()
     assert "Backend Engineer at Stripe" in client.get(f"/inbox?folder=all&batch={batch.id}").get_data(as_text=True)
     assert "Backend Engineer at Stripe" not in client.get(f"/inbox?folder=all&batch={batch.id + 1}").get_data(as_text=True)
+
+
+def test_live_status_reports_a_changing_signature_and_folder_counts(client, app):
+    _, _, _, msg = _seed()
+    first = client.get("/inbox/live-status?folder=drafts").get_json()
+    assert first["counts"]["drafts"] == 1
+    msg.subject = "Updated"
+    db.session.commit()
+    second = client.get("/inbox/live-status?folder=drafts").get_json()
+    assert second["signature"] != first["signature"]
+
+
+def test_list_fragment_marks_the_selected_row_active(client, app):
+    _, _, _, msg = _seed()
+    html = client.get(f"/inbox/list?folder=drafts&selected={msg.id}").get_data(as_text=True)
+    assert f'data-message-id="{msg.id}"' in html and "active" in html
+    plain = client.get("/inbox/list?folder=drafts").get_data(as_text=True)
+    assert "active" not in plain
+
+
+def test_edit_send_discard_sync_a_gmail_draft_when_one_exists(client, app, monkeypatch):
+    from services import gmail_client
+
+    _, _, _, msg = _seed()
+    msg.gmail_draft_id = "gdraft-1"
+    db.session.commit()
+    monkeypatch.setattr(gmail_client, "is_connected", lambda: True)
+
+    updated = []
+    monkeypatch.setattr(gmail_client, "update_draft", lambda draft_id, **kw: (updated.append((draft_id, kw)) or ("gmsg-2", "gthread-2")))
+    client.post(f"/inbox/{msg.id}/edit", data={"subject": "New subject", "body_text": "New body"}, headers={"X-Requested-With": "fetch"})
+    assert updated and updated[0][0] == "gdraft-1"
+    refreshed = db.session.get(EmailMessage, msg.id)
+    assert refreshed.gmail_message_id == "gmsg-2" and refreshed.gmail_thread_id == "gthread-2"
+
+    sent = []
+    monkeypatch.setattr(gmail_client, "send_draft", lambda draft_id: (sent.append(draft_id) or ("gmsg-3", "gthread-3")))
+    resp = client.post(f"/inbox/{msg.id}/send", headers={"X-Requested-With": "fetch"})
+    assert resp.get_json()["ok"] and sent == ["gdraft-1"]
+    sent_msg = db.session.get(EmailMessage, msg.id)
+    assert sent_msg.status == "sent" and sent_msg.gmail_draft_id is None  # consumed by sending
+
+
+def test_discard_deletes_the_gmail_draft(client, app, monkeypatch):
+    from services import gmail_client
+
+    _, _, _, msg = _seed()
+    msg.gmail_draft_id = "gdraft-9"
+    db.session.commit()
+    monkeypatch.setattr(gmail_client, "is_connected", lambda: True)
+    deleted = []
+    monkeypatch.setattr(gmail_client, "delete_draft", lambda draft_id: deleted.append(draft_id))
+    resp = client.post(f"/inbox/{msg.id}/discard", headers={"X-Requested-With": "fetch"})
+    assert resp.get_json()["ok"] and deleted == ["gdraft-9"]
+    assert db.session.get(EmailMessage, msg.id) is None
+
+
+def test_send_falls_back_to_plain_send_if_the_gmail_draft_is_gone(client, app, monkeypatch):
+    from services import gmail_client
+
+    _, _, _, msg = _seed()
+    msg.gmail_draft_id = "gdraft-stale"
+    db.session.commit()
+    monkeypatch.setattr(gmail_client, "is_connected", lambda: True)
+    def boom(*a, **kw):
+        raise RuntimeError("404 draft not found")
+    monkeypatch.setattr(gmail_client, "update_draft", boom)
+    monkeypatch.setattr(gmail_client, "send_email", lambda **kw: ("gmsg-fallback", "gthread-fallback"))
+    resp = client.post(f"/inbox/{msg.id}/send", headers={"X-Requested-With": "fetch"})
+    assert resp.get_json()["ok"]
+    sent_msg = db.session.get(EmailMessage, msg.id)
+    assert sent_msg.gmail_message_id == "gmsg-fallback" and sent_msg.status == "sent"

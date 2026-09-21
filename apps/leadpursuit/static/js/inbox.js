@@ -138,4 +138,49 @@
   }
 
   watchThread();
+
+  // Live inbox: the list and folder counts refresh on their own - a batch
+  // finishing or a reply landing shows up here without a manual reload.
+  // The reading pane is left alone; only the list swaps.
+  var listSlot = document.getElementById("list-slot");
+  var listCountEl = document.getElementById("list-count");
+  var selectedId = root.getAttribute("data-selected-id") || "";
+  var lastSignature = null;
+
+  var origSelectRow = selectRow;
+  selectRow = function (id) { selectedId = String(id); origSelectRow(id); };
+
+  function listUrl() {
+    var base = root.getAttribute("data-list-url");
+    return base + (selectedId ? (base.indexOf("?") === -1 ? "?" : "&") + "selected=" + encodeURIComponent(selectedId) : "");
+  }
+
+  function refreshList() {
+    if (!listSlot) return Promise.resolve();
+    return ES.fetchHtml(listUrl()).then(function (html) { listSlot.innerHTML = html; });
+  }
+
+  function applyCounts(counts) {
+    Object.keys(counts).forEach(function (key) {
+      var el = document.querySelector('.folder[href*="folder=' + key + '"] .folder-count');
+      if (el) el.textContent = counts[key];
+    });
+    var folder = root.getAttribute("data-folder");
+    if (listCountEl && counts[folder] !== undefined) listCountEl.textContent = counts[folder];
+  }
+
+  if (listSlot) {
+    ES.poll(function () {
+      if (document.visibilityState === "hidden") return true;
+      return ES.get(root.getAttribute("data-live-status-url")).then(function (data) {
+        applyCounts(data.counts || {});
+        if (data.signature && data.signature !== lastSignature) {
+          var firstRun = lastSignature === null;
+          lastSignature = data.signature;
+          if (!firstRun) return refreshList().then(function () { return true; });
+        }
+        return true;
+      });
+    }, 8000);
+  }
 })();

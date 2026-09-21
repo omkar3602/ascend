@@ -5,7 +5,11 @@
 {% block content %}
 <div class="inbox-layout" id="inbox"
      data-check-url="{{ url_for('inbox.check_replies') }}"
-     data-inbox-url="{{ url_for('inbox.inbox', folder=folder, company=company_id, batch=batch_id) }}">
+     data-inbox-url="{{ url_for('inbox.inbox', folder=folder, company=company_id, batch=batch_id) }}"
+     data-live-status-url="{{ url_for('inbox.live_status', folder=folder, company=company_id) }}"
+     data-list-url="{{ url_for('inbox.list_fragment', folder=folder, company=company_id, batch=batch_id) }}"
+     data-folder="{{ folder }}"
+     data-selected-id="{{ selected.id if selected else '' }}">
   <aside class="inbox-folders">
     <a class="btn btn-primary btn-block" href="{{ url_for('imports.index') }}">Import recruiters</a>
     <nav class="folder-list">
@@ -37,9 +41,11 @@
   <section class="inbox-list">
     <div class="list-head">
       <span class="list-title">{{ dict(folders)[folder] }}{% if batch_id %} <span class="tag">batch {{ batch_id }} · <a href="{{ url_for('inbox.inbox', folder=folder, company=company_id) }}">clear</a></span>{% endif %}</span>
-      <span class="muted small">{{ messages | length }}</span>
+      <span class="muted small" id="list-count">{{ messages | length }}</span>
     </div>
+    <div id="list-slot">
     {% include "inbox/_message_list.html" %}
+    </div>
   </section>
 
   <section class="inbox-pane" id="pane">

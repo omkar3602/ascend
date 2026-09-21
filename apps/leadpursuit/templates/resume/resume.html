@@ -59,8 +59,23 @@
   <p class="summary">{{ resume.summary }}</p>
   {% endif %}
 
+  {% if resume.education %}
+  <h2>Education</h2>
+  {% for edu in resume.education %}
+  <div class="entry">
+    <div class="entry-head">
+      <div>
+        <span class="entry-title">{{ edu.school }}</span>{% if edu.degree or edu.field %}<span class="entry-sub"> — {{ edu.degree }}{% if edu.degree and edu.field %}, {% endif %}{{ edu.field }}</span>{% endif %}
+      </div>
+      <div class="entry-dates">{{ edu.start }}{% if edu.start and edu.end %} – {% endif %}{{ edu.end }}</div>
+    </div>
+    {% if edu.details %}<div class="entry-sub">{{ edu.details }}</div>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
   {% if resume.skills %}
-  <h2>Skills</h2>
+  <h2>Technical Skills</h2>
   <p class="skills">{% for skill in resume.skills %}<span>{{ skill }}</span>{% endfor %}</p>
   {% endif %}
 
@@ -93,21 +108,6 @@
     {% if project.bullets %}
     <ul>{% for b in project.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
     {% endif %}
-  </div>
-  {% endfor %}
-  {% endif %}
-
-  {% if resume.education %}
-  <h2>Education</h2>
-  {% for edu in resume.education %}
-  <div class="entry">
-    <div class="entry-head">
-      <div>
-        <span class="entry-title">{{ edu.school }}</span>{% if edu.degree or edu.field %}<span class="entry-sub"> — {{ edu.degree }}{% if edu.degree and edu.field %}, {% endif %}{{ edu.field }}</span>{% endif %}
-      </div>
-      <div class="entry-dates">{{ edu.start }}{% if edu.start and edu.end %} – {% endif %}{{ edu.end }}</div>
-    </div>
-    {% if edu.details %}<div class="entry-sub">{{ edu.details }}</div>{% endif %}
   </div>
   {% endfor %}
   {% endif %}

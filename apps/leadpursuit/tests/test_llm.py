@@ -128,6 +128,27 @@ def test_complete_json_raises_on_a_content_filter_stop(monkeypatch):
         llm.complete_json("sys", "user", DraftEmail)
 
 
+def test_complete_json_distinguishes_truncation_from_noncompliance(monkeypatch):
+    """A finish_reason of 'length' means the model ran out of room, not that
+    it ignored the instruction - the error should say so, and the retry
+    should get more tokens rather than repeating with the same budget."""
+    fake = _FakeClient([_Response("partial reasoning that never reache", finish_reason="length"), _Response(GOOD_JSON)])
+    monkeypatch.setattr(llm, "get_client", lambda: fake)
+    result = llm.complete_json("sys", "user", DraftEmail, max_tokens=100)
+    assert result.subject == "Backend role"
+    assert fake.chat.calls[0]["max_tokens"] == 100
+    assert fake.chat.calls[1]["max_tokens"] == 200  # doubled after the truncation
+    correction = fake.chat.calls[1]["messages"][-1]["content"]
+    assert "ran out of output tokens" in correction and "cut off mid-answer" in correction
+
+
+def test_complete_json_caps_the_doubled_token_budget(monkeypatch):
+    fake = _FakeClient([_Response("x", finish_reason="length"), _Response(GOOD_JSON)])
+    monkeypatch.setattr(llm, "get_client", lambda: fake)
+    llm.complete_json("sys", "user", DraftEmail, max_tokens=30000)
+    assert fake.chat.calls[1]["max_tokens"] == 32000  # capped, not 60000
+
+
 def test_complete_json_passes_plugins_through(monkeypatch):
     fake = _FakeClient([_Response(GOOD_JSON)])
     monkeypatch.setattr(llm, "get_client", lambda: fake)

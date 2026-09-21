@@ -1,31 +1,35 @@
 """Draft the one email a batch sends about a role.
 
-The model sees the candidate profile, the company, and the chosen opening
-(or none). It never sees a recruiter: the same body goes to every selected
+The email follows a fixed template - subject, opening line, background line,
+closing, and sign-off are all assembled here in Python, word for word the
+same shape every time. The one thing that has to change per role is the
+paragraph that actually persuades: naming a specific project or skill and
+tying it to this opening. That's the only piece an LLM call generates.
+
+The model never sees a recruiter: the same body goes to every selected
 contact, and only the greeting line changes per copy. The body therefore
-must start with the literal placeholder line `Hi {first_name},` which
+starts with the literal placeholder line `Hi {first_name},` which
 instantiate() fills in per recipient.
 """
 import json
 
 from services import llm
-from services.llm_schema import DraftEmail
+from services.llm_schema import PersuasionLine
 
 GREETING_PLACEHOLDER = "{first_name}"
 
-SYSTEM_PROMPT = """You write one short, specific cold-outreach email from a job seeker to a recruiting team at a company. The same email will be sent to several recruiters there, so it must be about the candidate and the role - never about any individual recruiter.
+SUBJECT_MAX_CHARS = 70
 
-Hard rules:
-- Plain text only. No markdown, no bullet points, no square-bracket placeholders.
-- The body's first line must be exactly: Hi {first_name},
-  (keep the curly braces; the app fills in each recipient's name). Then a blank line.
-- Body is 110-170 words after the greeting: one line on who the candidate is, one or two lines tying their most relevant experience to this company (and to the specific opening if one is given), one clear ask, sign-off with the candidate's first name.
-- Use ONLY facts present in the candidate profile. Never invent experience, numbers, schools, or skills.
-- If an opening is given: name it once by title, say the candidate has applied or is applying through the official posting, and that a resume tailored to it is attached.
-- If no opening is given: say the candidate is interested in roles of the kind described in their notes/headline, ask whether anything is opening up, and mention the attached resume.
-- The ask is exactly one of: a 15-minute chat, or passing the resume to the hiring team. Pick whichever fits.
-- Do not flatter, do not apologize for reaching out, do not mention that this email was drafted with AI.
-- Subject line: under 70 characters, specific, no clickbait. Include the role title if there is an opening, otherwise the candidate's target role and the company name."""
+PERSUASION_SYSTEM_PROMPT = """You write exactly one or two sentences that get inserted into a fixed cold-outreach email, in place of this instruction: "one or two sentences on why the candidate's experience fits this specific role."
+
+This is the only part of the email that changes per role, and it's the part that actually persuades - so be concrete. Name ONE specific project, skill, or piece of experience from the candidate's profile (by name - the project's name, the technology, the outcome) and tie it directly to what this role or company needs. Never write a generic line like "I have relevant experience" or "my background aligns well with this role" - those are exactly the throwaway lines this exists to replace.
+
+Rules:
+- Plain text, one or two sentences, no line breaks, no markdown, no greeting or sign-off.
+- Use ONLY facts already in the candidate's profile. Never invent a project, number, technology, or outcome.
+- If an opening is given, connect the named project/skill to something about it (its stack, domain, or a stated requirement).
+- If no opening is given, connect the named project/skill to the kind of role in the candidate's headline or notes instead.
+- Do not restate the candidate's degree, school, or general background - the email already covers that elsewhere."""
 
 
 def _profile_block(profile):
@@ -57,7 +61,8 @@ def _profile_block(profile):
 
 
 def build_prompt(profile, company, opening=None):
-    """Kept separate from the API call so prompt assembly is unit-testable."""
+    """Prompt for the one LLM-generated piece: the persuasion line. Kept
+    separate from the API call so prompt assembly is unit-testable."""
     parts = [
         "Candidate profile (JSON):",
         _profile_block(profile),
@@ -80,30 +85,89 @@ def build_prompt(profile, company, opening=None):
         ]
     else:
         parts.append("Opening: none - write general interest outreach.")
-    parts += ["", "Write the email now."]
+    parts += ["", "Write the persuasion line now."]
     return "\n".join(parts)
 
 
-def _ensure_placeholder(body):
-    """The prompt asks for the placeholder line, but guarantee it: if the
-    model wrote a concrete greeting instead, replace that first line."""
-    body = body.strip()
-    if body.startswith(f"Hi {GREETING_PLACEHOLDER}"):
-        return body
-    lines = body.split("\n")
-    first = lines[0].strip().lower()
-    if first.startswith(("hi ", "hello", "hey ", "dear ")) and len(first) < 60:
-        lines[0] = f"Hi {GREETING_PLACEHOLDER},"
-        return "\n".join(lines)
-    return f"Hi {GREETING_PLACEHOLDER},\n\n{body}"
+def _first_name(full_name):
+    return (full_name or "").strip().split(" ")[0] or None
+
+
+def _join_natural(items):
+    items = [i for i in items if i]
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _background_line(profile):
+    """The one factual sentence about who the candidate is - built from
+    whatever the profile actually has, not asked of the model, so it never
+    drifts from what's true."""
+    skills_phrase = _join_natural([s for s in (profile.get("skills") or []) if s][:3])
+    education = profile.get("education") or []
+    edu = education[0] if education else None
+    if edu and (edu.get("school") or edu.get("degree")):
+        degree_field = " ".join(p for p in [edu.get("degree"), f"in {edu['field']}" if edu.get("field") else None] if p)
+        if degree_field and edu.get("school"):
+            base = f"I recently completed my {degree_field} at {edu['school']}"
+        elif edu.get("school"):
+            base = f"I studied at {edu['school']}"
+        else:
+            base = f"I recently completed my {degree_field}"
+        return f"{base}, with a background in {skills_phrase}." if skills_phrase else f"{base}."
+    headline = (profile.get("headline") or "").strip()
+    if headline and skills_phrase:
+        return f"I'm a {headline} with a background in {skills_phrase}."
+    if headline:
+        return f"I'm a {headline}."
+    if skills_phrase:
+        return f"My background is in {skills_phrase}."
+    return ""
+
+
+def _intro_line(company_name, opening):
+    if opening and opening.get("title"):
+        return f"I came across the {opening['title']} opening at {company_name} and wanted to reach out directly."
+    return f"I wanted to reach out directly about opportunities at {company_name}."
+
+
+def _subject(profile, company_name, opening):
+    if opening and opening.get("title"):
+        subject = f"{opening['title']} Opening at {company_name}"
+    else:
+        target = (profile.get("headline") or "").strip() or "New Grad"
+        subject = f"{target} Opportunities at {company_name}"
+    return subject[:SUBJECT_MAX_CHARS]
+
+
+def _persuasion_line(profile, company, opening):
+    result = llm.complete_json(
+        PERSUASION_SYSTEM_PROMPT, build_prompt(profile, company, opening), PersuasionLine, max_tokens=400, temperature=0.6
+    )
+    return " ".join(result.text.split())  # collapse any stray line breaks the model added anyway
 
 
 def draft_role_email(profile, company, opening=None):
     """Returns {"subject", "body_template"}. Raises on API failure."""
-    draft = llm.complete_json(
-        SYSTEM_PROMPT, build_prompt(profile, company, opening), DraftEmail, max_tokens=2000, temperature=0.6
+    company_name = company.get("name") or "your company"
+    persuasion = _persuasion_line(profile, company, opening)
+    sender_name = _first_name(profile.get("full_name")) or profile.get("full_name") or ""
+
+    body = "\n\n".join(
+        part
+        for part in [
+            f"Hi {GREETING_PLACEHOLDER},",
+            " ".join(p for p in [_intro_line(company_name, opening), _background_line(profile)] if p),
+            persuasion,
+            "I've attached my resume and would welcome the chance to discuss how I could contribute to the team. Happy to jump on a quick call at your convenience.",
+            f"Thanks for your time,\n{sender_name}",
+        ]
+        if part
     )
-    return {"subject": draft.subject.strip(), "body_template": _ensure_placeholder(draft.body_text)}
+    return {"subject": _subject(profile, company_name, opening), "body_template": body}
 
 
 def instantiate(body_template, first_name):

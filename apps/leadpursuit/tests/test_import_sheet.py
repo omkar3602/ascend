@@ -51,6 +51,43 @@ def test_xlsx_parsing():
     assert import_sheet.parse_upload("old.xls", b"").errors
 
 
+def test_unrecognized_url_header_is_still_used_when_the_column_looks_like_links():
+    """The bug this guards against: a sheet with a link column titled
+    something we've never added to HEADER_ALIASES used to silently produce
+    general outreach for every row instead of erroring or asking."""
+    csv_text = (
+        "Company,Job Posting Weblink,Recruiter,Email\n"
+        "Stripe,https://stripe.com/jobs/1,Jane Doe,jane@stripe.com\n"
+        "Stripe,https://stripe.com/jobs/1,Sam Roe,sam@stripe.com\n"
+    )
+    parsed = import_sheet.parse_csv_text(csv_text)
+    assert not parsed.errors
+    assert parsed.columns["url"].startswith('"Job Posting Weblink"')
+    assert all(r.url == "https://stripe.com/jobs/1" for r in parsed.good_rows)
+
+
+def test_url_guessing_ignores_a_column_that_isnt_mostly_links():
+    csv_text = (
+        "Company,Notes,Recruiter,Email\n"
+        "Stripe,Met at a career fair,Jane Doe,jane@stripe.com\n"
+        "Stripe,Referred by a friend,Sam Roe,sam@stripe.com\n"
+    )
+    parsed = import_sheet.parse_csv_text(csv_text)
+    assert not parsed.errors
+    assert "url" not in parsed.columns
+    assert all(r.url == "" for r in parsed.good_rows)
+
+
+def test_url_guessing_never_overrides_a_column_already_matched_by_name():
+    csv_text = (
+        "Company,Opening link,Notes,Recruiter,Email\n"
+        "Stripe,https://stripe.com/jobs/1,https://not-the-link.example,Jane Doe,jane@stripe.com\n"
+    )
+    parsed = import_sheet.parse_csv_text(csv_text)
+    assert parsed.columns["url"] == "Opening link"
+    assert parsed.good_rows[0].url == "https://stripe.com/jobs/1"
+
+
 def test_split_name():
     assert import_sheet.split_name("Jane Doe") == ("Jane", "Doe")
     assert import_sheet.split_name("Priya") == ("Priya", "")

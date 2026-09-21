@@ -150,14 +150,24 @@ def complete_json(system, user_content, schema_cls, max_tokens=4000, temperature
         if choice.finish_reason == "content_filter":
             raise RuntimeError("model declined the request (content filter)")
 
-        parsed = extract_json(text)
-        if parsed is not None:
-            try:
-                return schema_cls.model_validate(parsed)
-            except ValidationError as exc:
-                last_error = f"validation error: {exc}"
+        if choice.finish_reason == "length":
+            # Ran out of output tokens before finishing - most likely a
+            # verbose/reasoning model that burned its budget on a preamble
+            # and never reached the JSON. Distinguish this from "the model
+            # ignored the instruction" (same symptom, different fix) and
+            # give the retry more room rather than repeating with the same
+            # budget that already wasn't enough.
+            last_error = f"ran out of output tokens (max_tokens={max_tokens}) before finishing - the response was cut off mid-answer, not just non-compliant"
+            max_tokens = min(max_tokens * 2, 32000)
         else:
-            last_error = f"response was not valid JSON: {text[:200]!r}"
+            parsed = extract_json(text)
+            if parsed is not None:
+                try:
+                    return schema_cls.model_validate(parsed)
+                except ValidationError as exc:
+                    last_error = f"validation error: {exc}"
+            else:
+                last_error = f"response was not valid JSON: {text[:200]!r}"
 
         if attempt < MAX_REPAIR_ATTEMPTS:
             messages.append({"role": "assistant", "content": text})

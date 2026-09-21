@@ -227,6 +227,10 @@ class EmailMessage(db.Model):
     status_message = db.Column(db.Text)
     gmail_message_id = db.Column(db.String(64), index=True)
     gmail_thread_id = db.Column(db.String(64), index=True)
+    # Set while this is a Gmail draft; cleared once sent (the draft object
+    # stops existing on Gmail's side at that point - gmail_message_id/
+    # gmail_thread_id carry on as the sent record).
+    gmail_draft_id = db.Column(db.String(64), index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     sent_at = db.Column(db.DateTime)
     updated_at = db.Column(

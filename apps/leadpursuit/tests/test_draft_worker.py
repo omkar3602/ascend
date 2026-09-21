@@ -36,11 +36,12 @@ def _stub_services(monkeypatch, tmp_path, jane_id):
         import os
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "wb").write(b"%PDF-fake")
-        return path
+        return path, 1
     monkeypatch.setattr(draft_worker.resume_render, "render_resume_pdf", fake_render)
     monkeypatch.setattr(draft_worker.drafting, "draft_role_email",
                         lambda profile, company, opening: {"subject": f"{opening['title'] if opening else 'Hello'} - Omkar", "body_template": "Hi {first_name},\n\nSame body.\n\nOmkar"})
     monkeypatch.setattr(draft_worker.config, "RESUMES_DIR", str(tmp_path))
+    monkeypatch.setattr(draft_worker.gmail_client, "is_connected", lambda: False)
 
 
 def test_batch_skips_contacts_with_no_email_and_drafts_the_rest(app, seeded, monkeypatch, tmp_path):
@@ -54,7 +55,8 @@ def test_batch_skips_contacts_with_no_email_and_drafts_the_rest(app, seeded, mon
     batch = db.session.get(DraftBatch, batch.id)
     assert batch.status == "completed_with_errors"  # Sam had no email -> noted
     assert batch.contacts_selected == 2 and batch.emails_found == 1 and batch.drafts_created == 1
-    assert batch.resume_variant == "tailored" and batch.resume_file_path.endswith("tailored.pdf")
+    # on-disk name doubles as the "save" download name: <full name>_<company>.pdf
+    assert batch.resume_variant == "tailored" and batch.resume_file_path.endswith("Omkar_J_Stripe.pdf")
     assert "No email on file for Sam Roe" in batch.step_log
     msgs = EmailMessage.query.filter_by(draft_batch_id=batch.id).all()
     assert len(msgs) == 1
@@ -148,3 +150,150 @@ def test_unreadable_posting_degrades_to_title_only(app, seeded, monkeypatch, tmp
     batch = db.session.get(DraftBatch, batch.id)
     assert batch.status == "completed_with_errors" and "doesn't look like a live posting" in batch.step_log
     assert batch.drafts_created == 1
+
+
+def test_batch_pushes_a_matching_gmail_draft_when_connected(app, seeded, monkeypatch, tmp_path):
+    company, run, opening, jane, sam, other = seeded
+    _stub_services(monkeypatch, tmp_path, jane.id)
+    monkeypatch.setattr(draft_worker.gmail_client, "is_connected", lambda: True)
+    calls = []
+
+    def fake_create_draft(**kw):
+        calls.append(kw)
+        return "draft-1", "gmsg-1", "gthread-1"
+
+    monkeypatch.setattr(draft_worker.gmail_client, "create_draft", fake_create_draft)
+    batch = DraftBatch(company_id=company.id, search_run_id=run.id, job_opening_id=opening.id, contact_ids_json=json.dumps([jane.id]))
+    db.session.add(batch); db.session.commit()
+
+    draft_worker._process_batch(app, batch.id)
+
+    assert len(calls) == 1
+    assert calls[0]["to_email"] == "jane@stripe.com"
+    # the emailed attachment name never carries the company - only the on-disk/download name does
+    assert calls[0]["attachment_filename"] == "Omkar_J.pdf"
+    msg = EmailMessage.query.filter_by(draft_batch_id=batch.id).one()
+    assert msg.gmail_draft_id == "draft-1" and msg.gmail_message_id == "gmsg-1" and msg.gmail_thread_id == "gthread-1"
+    assert db.session.get(DraftBatch, batch.id).status == "completed"
+
+
+def test_gmail_draft_failure_does_not_fail_the_batch(app, seeded, monkeypatch, tmp_path):
+    company, run, opening, jane, sam, other = seeded
+    _stub_services(monkeypatch, tmp_path, jane.id)
+    monkeypatch.setattr(draft_worker.gmail_client, "is_connected", lambda: True)
+    def raise_it(**kw):
+        raise RuntimeError("403 insufficient scope")
+    monkeypatch.setattr(draft_worker.gmail_client, "create_draft", raise_it)
+    batch = DraftBatch(company_id=company.id, search_run_id=run.id, job_opening_id=opening.id, contact_ids_json=json.dumps([jane.id]))
+    db.session.add(batch); db.session.commit()
+
+    draft_worker._process_batch(app, batch.id)
+
+    batch = db.session.get(DraftBatch, batch.id)
+    assert batch.status == "completed_with_errors"
+    assert "Couldn't save a Gmail draft for Jane Doe" in batch.step_log
+    msg = EmailMessage.query.filter_by(draft_batch_id=batch.id).one()
+    assert msg.gmail_draft_id is None  # the in-app draft is still complete and usable
+
+
+def test_overlong_resume_is_rephrased_and_rerendered_instead_of_shrunk(app, seeded, monkeypatch, tmp_path):
+    """The old behaviour shrank the print scale until it fit. Now a long
+    resume should get shortened by the model and re-rendered at full size -
+    confirmed here by asserting render is called more than once and that
+    the content passed the second time differs from the first."""
+    from services.llm_schema import ShortenedResumeContent
+
+    company, run, opening, jane, sam, other = seeded
+    _stub_services(monkeypatch, tmp_path, jane.id)
+
+    render_calls = []
+
+    def fake_render(content, path):
+        import os
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").write(b"%PDF-fake")
+        render_calls.append(dict(content))
+        # 2 pages the first time, 1 page after the shorten pass fixes it
+        return path, (2 if len(render_calls) == 1 else 1)
+
+    monkeypatch.setattr(draft_worker.resume_render, "render_resume_pdf", fake_render)
+    monkeypatch.setattr(
+        draft_worker.resume_tailor, "shorten_resume",
+        lambda profile, opening: ShortenedResumeContent(summary="Shorter.", experience_rewrites=[], project_rewrites=[], drop_project_indices=[]),
+    )
+
+    batch = DraftBatch(company_id=company.id, search_run_id=run.id, job_opening_id=opening.id, contact_ids_json=json.dumps([jane.id]))
+    db.session.add(batch); db.session.commit()
+
+    draft_worker._process_batch(app, batch.id)
+
+    assert len(render_calls) == 2
+    assert render_calls[0]["summary"] != render_calls[1]["summary"]
+    assert render_calls[1]["summary"] == "Shorter."
+    batch = db.session.get(DraftBatch, batch.id)
+    # any step-log note (even a benign "it needed a pass" one) marks a batch
+    # completed_with_errors so it's visibly imperfect on the company page -
+    # same as the old scale-shrink note did.
+    assert batch.status == "completed_with_errors"
+    assert "rephrased" in batch.step_log
+    assert batch.drafts_created == 1
+
+
+def test_gives_up_after_max_shorten_attempts_and_sends_the_resume_anyway(app, seeded, monkeypatch, tmp_path):
+    from services.llm_schema import ShortenedResumeContent
+
+    company, run, opening, jane, sam, other = seeded
+    _stub_services(monkeypatch, tmp_path, jane.id)
+
+    render_calls = []
+
+    def fake_render(content, path):
+        import os
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").write(b"%PDF-fake")
+        render_calls.append(1)
+        return path, 2  # never satisfied
+
+    monkeypatch.setattr(draft_worker.resume_render, "render_resume_pdf", fake_render)
+    monkeypatch.setattr(
+        draft_worker.resume_tailor, "shorten_resume",
+        lambda profile, opening: ShortenedResumeContent(summary="Still long.", experience_rewrites=[], project_rewrites=[], drop_project_indices=[]),
+    )
+
+    batch = DraftBatch(company_id=company.id, search_run_id=run.id, job_opening_id=opening.id, contact_ids_json=json.dumps([jane.id]))
+    db.session.add(batch); db.session.commit()
+
+    draft_worker._process_batch(app, batch.id)
+
+    # one initial render + MAX_SHORTEN_ATTEMPTS retries, then give up and keep the last PDF
+    assert len(render_calls) == 1 + draft_worker.MAX_SHORTEN_ATTEMPTS
+    batch = db.session.get(DraftBatch, batch.id)
+    assert batch.resume_file_path is not None  # still attached, just not one page
+    assert "still 2 pages" in batch.step_log
+
+
+def test_shorten_failure_keeps_the_already_rendered_resume(app, seeded, monkeypatch, tmp_path):
+    company, run, opening, jane, sam, other = seeded
+    _stub_services(monkeypatch, tmp_path, jane.id)
+
+    def fake_render(content, path):
+        import os
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").write(b"%PDF-fake")
+        return path, 2
+
+    monkeypatch.setattr(draft_worker.resume_render, "render_resume_pdf", fake_render)
+
+    def raise_it(profile, opening):
+        raise RuntimeError("model unavailable")
+
+    monkeypatch.setattr(draft_worker.resume_tailor, "shorten_resume", raise_it)
+
+    batch = DraftBatch(company_id=company.id, search_run_id=run.id, job_opening_id=opening.id, contact_ids_json=json.dumps([jane.id]))
+    db.session.add(batch); db.session.commit()
+
+    draft_worker._process_batch(app, batch.id)
+
+    batch = db.session.get(DraftBatch, batch.id)
+    assert batch.resume_file_path is not None
+    assert "Resume shortening failed" in batch.step_log

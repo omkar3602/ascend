@@ -113,4 +113,11 @@ if __name__ == "__main__":
     # would be reachable from other devices, and it can execute code.
     debug = os.environ.get("EMAIL_SENDER_DEBUG", "").lower() == "true"
     port = int(os.environ.get("PORT", "8001"))
-    app.run(debug=debug, use_reloader=False, port=port)
+    # threaded=True matters here specifically: every inbox/pane render calls
+    # gmail_client.is_connected(), which can hit Google's token-refresh
+    # endpoint over the network. A single-threaded dev server means one slow
+    # or hung Google request (a flaky connection, not just an outage) blocks
+    # every other request - including the live-inbox poll - until it times
+    # out or resolves. Threaded mode means a stuck Gmail check only stalls
+    # its own request.
+    app.run(debug=debug, use_reloader=False, port=port, threaded=True)

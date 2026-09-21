@@ -167,7 +167,7 @@ def preview_pdf():
 
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "preview.pdf")
-        resume_render.render_resume_pdf(profile.to_dict(), path)
+        resume_render.render_resume_pdf(profile.to_dict(), path)  # (path, pages) - this preview shows it at full size even if it runs long
         with open(path, "rb") as fh:
             data = fh.read()
     return send_file(io.BytesIO(data), mimetype="application/pdf", download_name="resume-preview.pdf")

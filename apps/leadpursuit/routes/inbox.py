@@ -1,4 +1,5 @@
 """The inbox: folders, message list, reading pane, edit/send/discard."""
+import logging
 import os
 from datetime import datetime
 
@@ -14,6 +15,8 @@ from flask import (
     url_for,
 )
 
+from sqlalchemy import func
+
 from automation import gmail_poller
 from db import db
 from models import (
@@ -27,10 +30,11 @@ from models import (
     ResumeProfile,
     ThreadMessage,
 )
-from services import gmail_client
+from services import gmail_client, naming
 from services.gmail_client import GmailNotConnected
 
 inbox_bp = Blueprint("inbox", __name__, url_prefix="/inbox")
+log = logging.getLogger(__name__)
 
 FOLDERS = [
     ("drafts", "Drafts"),
@@ -100,6 +104,42 @@ def _render_inbox(folder, selected=None, company_id=None, batch_id=None):
     )
 
 
+@inbox_bp.route("/live-status")
+def live_status():
+    """Polled every few seconds so the inbox notices new drafts (a batch
+    finishing) and new replies (the Gmail poller landing something) without
+    a manual reload. Cheap by design: one aggregate query, no row bodies."""
+    company_id = request.args.get("company", type=int)
+    folder = request.args.get("folder", "drafts")
+    if folder not in FOLDER_KEYS:
+        folder = "drafts"
+    base = EmailMessage.query.join(Contact)
+    if company_id:
+        base = base.filter(Contact.company_id == company_id)
+    latest_msg = base.with_entities(func.max(EmailMessage.updated_at)).scalar()
+    latest_reply = db.session.query(func.max(ThreadMessage.synced_at)).scalar()
+    total = base.count()
+    signature = f"{total}:{latest_msg.isoformat() if latest_msg else ''}:{latest_reply.isoformat() if latest_reply else ''}"
+    return jsonify({"signature": signature, "counts": _folder_counts(company_id, None), "folder": folder})
+
+
+@inbox_bp.route("/list")
+def list_fragment():
+    """The message-list HTML for the current folder/company/batch filter,
+    for the live-inbox poller to swap in without touching the reading pane."""
+    folder = request.args.get("folder", "drafts")
+    if folder not in FOLDER_KEYS:
+        folder = "drafts"
+    company_id = request.args.get("company", type=int)
+    batch_id = request.args.get("batch", type=int)
+    selected_id = request.args.get("selected", type=int)
+    selected = db.session.get(EmailMessage, selected_id) if selected_id else None
+    messages = _folder_query(folder, company_id, batch_id).all()
+    return render_template(
+        "inbox/_message_list.html", messages=messages, folder=folder, selected=selected, company_id=company_id
+    )
+
+
 @inbox_bp.route("")
 def inbox():
     folder = request.args.get("folder", "drafts")
@@ -150,10 +190,41 @@ def edit(message_id):
         message.status = MSG_DRAFT
         message.status_message = None
     db.session.commit()
+
+    gmail_warning = None
+    if message.gmail_draft_id and gmail_client.is_connected():
+        try:
+            _sync_gmail_draft(message)
+            db.session.commit()
+        except Exception as exc:  # noqa: BLE001 - the in-app edit is already saved regardless
+            gmail_warning = f"Saved here, but couldn't update the Gmail draft: {exc}"
+
     if _wants_json():
-        return jsonify({"ok": True})
-    flash("Draft saved.", "info")
+        return jsonify({"ok": True, "warning": gmail_warning})
+    flash(gmail_warning or "Draft saved.", "error" if gmail_warning else "info")
     return redirect(url_for("inbox.show", message_id=message.id))
+
+
+def _sync_gmail_draft(message):
+    """Overwrite the Gmail draft's content to match this row exactly. Called
+    before every send too, so what actually goes out is never stale even if
+    an earlier edit's sync attempt failed."""
+    contact = message.contact
+    profile = ResumeProfile.get_or_create()
+    attachment = message.resume_file_path if message.resume_file_path and os.path.exists(message.resume_file_path) else None
+    attachment_name = naming.resume_filename(profile.full_name) if attachment else None
+    gmail_msg_id, thread_id = gmail_client.update_draft(
+        message.gmail_draft_id,
+        to_email=contact.email,
+        subject=message.subject,
+        body_text=message.body_text,
+        to_name=contact.display_name if contact.display_name != "Unknown" else None,
+        from_name=profile.full_name or None,
+        attachment_path=attachment,
+        attachment_filename=attachment_name,
+    )
+    message.gmail_message_id = gmail_msg_id
+    message.gmail_thread_id = thread_id
 
 
 @inbox_bp.route("/<int:message_id>/send", methods=["POST"])
@@ -178,15 +249,28 @@ def send(message_id):
     message.status_message = None
     db.session.commit()
     try:
-        gmail_id, thread_id = gmail_client.send_email(
-            to_email=contact.email,
-            subject=message.subject,
-            body_text=message.body_text,
-            to_name=contact.display_name if contact.display_name != "Unknown" else None,
-            from_name=profile.full_name or None,
-            attachment_path=attachment,
-            attachment_filename=attachment_name,
-        )
+        if message.gmail_draft_id:
+            # Push the exact current content before sending, in case the
+            # last edit's sync attempt failed - what's sent must match what's
+            # on screen, not whatever Gmail's copy last happened to be.
+            try:
+                _sync_gmail_draft(message)
+                db.session.commit()
+                gmail_id, thread_id = gmail_client.send_draft(message.gmail_draft_id)
+            except Exception:  # noqa: BLE001 - the draft may have been deleted/edited out from under us in real Gmail
+                gmail_id, thread_id = gmail_client.send_email(
+                    to_email=contact.email, subject=message.subject, body_text=message.body_text,
+                    to_name=contact.display_name if contact.display_name != "Unknown" else None,
+                    from_name=profile.full_name or None,
+                    attachment_path=attachment, attachment_filename=attachment_name,
+                )
+        else:
+            gmail_id, thread_id = gmail_client.send_email(
+                to_email=contact.email, subject=message.subject, body_text=message.body_text,
+                to_name=contact.display_name if contact.display_name != "Unknown" else None,
+                from_name=profile.full_name or None,
+                attachment_path=attachment, attachment_filename=attachment_name,
+            )
     except (GmailNotConnected, Exception) as exc:  # noqa: BLE001 - surface any send failure on the row
         db.session.rollback()
         message = db.session.get(EmailMessage, message_id)
@@ -198,6 +282,7 @@ def send(message_id):
     message.status = MSG_SENT
     message.gmail_message_id = gmail_id
     message.gmail_thread_id = thread_id
+    message.gmail_draft_id = None  # the draft is consumed by sending; nothing left to sync/delete
     message.sent_at = datetime.utcnow()
     db.session.commit()
     # Best-effort: pull our own sent copy into the thread view right away so
@@ -227,6 +312,11 @@ def discard(message_id):
             return jsonify({"ok": False, "error": "Sent messages can't be discarded."}), 409
         flash("Sent messages can't be discarded.", "error")
         return redirect(url_for("inbox.show", message_id=message.id))
+    if message.gmail_draft_id and gmail_client.is_connected():
+        try:
+            gmail_client.delete_draft(message.gmail_draft_id)
+        except Exception as exc:  # noqa: BLE001 - the in-app discard proceeds regardless
+            log.warning("couldn't delete Gmail draft %s: %s", message.gmail_draft_id, exc)
     folder = _folder_for(message)
     db.session.delete(message)
     db.session.commit()

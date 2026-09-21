@@ -1,5 +1,3 @@
-import os
-
 from services.resume_render import render_resume_html, render_resume_pdf
 
 SAMPLE = {
@@ -24,9 +22,19 @@ def test_html_has_no_external_asset_links(app):
     assert "Omkar J" in html and "Did A" in html and "linkedin.com/in/omkar" in html
 
 
-def test_pdf_renders_through_headless_chrome(app, tmp_path):
+def test_pdf_renders_at_full_scale_through_headless_chrome(app, tmp_path):
     out = tmp_path / "resume.pdf"
-    render_resume_pdf(SAMPLE, str(out))
+    path, pages = render_resume_pdf(SAMPLE, str(out))
     data = out.read_bytes()
     assert data[:4] == b"%PDF"
     assert len(data) > 5000
+    assert path == str(out)
+    assert pages == 1  # this sample easily fits on one page
+
+
+def test_page_count_reads_the_written_pdf(app, tmp_path):
+    out = tmp_path / "resume.pdf"
+    render_resume_pdf(SAMPLE, str(out))
+    from services.resume_render import page_count
+
+    assert page_count(str(out)) == 1
