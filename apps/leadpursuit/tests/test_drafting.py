@@ -26,14 +26,22 @@ def test_instantiate_fills_or_falls_back():
 # --- fixed template pieces ---------------------------------------------------
 
 def test_intro_line_names_the_opening_when_given():
-    assert _intro_line("Stripe", {"title": "Backend Engineer"}) == (
+    tone_cfg = drafting.TONES["direct"]
+    assert _intro_line("Stripe", {"title": "Backend Engineer"}, tone_cfg) == (
         "I came across the Backend Engineer opening at Stripe and wanted to reach out directly."
     )
 
 
 def test_intro_line_falls_back_to_general_interest_without_an_opening():
-    line = _intro_line("Stripe", None)
+    line = _intro_line("Stripe", None, drafting.TONES["direct"])
     assert "Stripe" in line and "opening" not in line.lower()
+
+
+def test_intro_line_varies_by_tone():
+    formal = _intro_line("Stripe", {"title": "Backend Engineer"}, drafting.TONES["formal"])
+    casual = _intro_line("Stripe", {"title": "Backend Engineer"}, drafting.TONES["casual"])
+    assert "Backend Engineer" in formal and "Backend Engineer" in casual
+    assert formal != casual
 
 
 def test_background_line_uses_education_and_skills():
@@ -55,6 +63,28 @@ def test_background_line_falls_back_to_headline_without_education():
 
 def test_background_line_handles_a_bare_profile():
     assert _background_line({}) == ""
+
+
+def test_background_line_flattens_grouped_skills():
+    profile = {
+        "skills": [
+            {"category": "Languages", "items": ["Python", "Java"]},
+            {"category": "Frameworks", "items": ["Flask"]},
+        ],
+        "education": [{"degree": "MS", "field": "CS", "school": "Stony Brook"}],
+    }
+    line = _background_line(profile)
+    assert "Python, Java and Flask" in line
+
+
+def test_generic_persuasion_flattens_grouped_skills():
+    profile = {
+        "skills": [
+            {"category": "Languages", "items": ["Python", "Java"]},
+            {"category": "Frameworks", "items": ["Flask"]},
+        ],
+    }
+    assert drafting._generic_persuasion(profile) == "My experience with Python, Java and Flask could translate well to this role."
 
 
 def test_subject_leads_with_the_role_title_when_there_is_an_opening():
@@ -106,3 +136,50 @@ def test_draft_role_email_still_works_with_a_bare_profile_and_no_opening(monkeyp
     draft = draft_role_email({"full_name": "Omkar"}, {"name": "Acme"}, None)
     assert draft["subject"] == "New Grad Opportunities at Acme"
     assert draft["body_template"].startswith("Hi {first_name},\n\n")
+
+
+def test_draft_role_email_uses_a_different_closing_and_signoff_per_tone(monkeypatch):
+    monkeypatch.setattr(drafting.llm, "complete_json", lambda *a, **kw: PersuasionLine(text="X."))
+    profile = {"full_name": "Omkar Jahagirdar"}
+    direct = draft_role_email(profile, COMPANY, None, tone="direct")
+    formal = draft_role_email(profile, COMPANY, None, tone="formal")
+    casual = draft_role_email(profile, COMPANY, None, tone="casual")
+    assert "Thanks for your time,\nOmkar" in direct["body_template"]
+    assert "Thank you for your time and consideration,\nOmkar" in formal["body_template"]
+    assert "Thanks!\nOmkar" in casual["body_template"]
+
+
+def test_draft_role_email_falls_back_to_direct_tone_for_an_unknown_value(monkeypatch):
+    monkeypatch.setattr(drafting.llm, "complete_json", lambda *a, **kw: PersuasionLine(text="X."))
+    draft = draft_role_email({"full_name": "Omkar"}, COMPANY, None, tone="sarcastic")
+    assert "Thanks for your time,\nOmkar" in draft["body_template"]
+
+
+# --- generic persuasion (skip_persuasion / no LLM call) ----------------------
+
+def test_generic_persuasion_uses_the_most_recent_experience_bullet():
+    profile = {
+        "experience": [{"company": "Acme", "bullets": ["Built a thing that scaled to 1M users."]}],
+        "skills": ["Python"],
+    }
+    line = drafting._generic_persuasion(profile)
+    assert line == "At Acme, built a thing that scaled to 1M users."
+
+
+def test_generic_persuasion_falls_back_to_skills_without_experience():
+    line = drafting._generic_persuasion({"skills": ["Python", "Flask", "SQL"]})
+    assert line == "My experience with Python, Flask and SQL could translate well to this role."
+
+
+def test_generic_persuasion_falls_back_to_a_plain_line_for_a_bare_profile():
+    assert drafting._generic_persuasion({}) == "I'd welcome the chance to share more about how my experience could apply here."
+
+
+def test_draft_role_email_with_use_generic_persuasion_never_calls_the_model(monkeypatch):
+    def boom(*a, **kw):
+        raise AssertionError("should not call the LLM when use_generic_persuasion is set")
+
+    monkeypatch.setattr(drafting.llm, "complete_json", boom)
+    profile = {"full_name": "Omkar", "experience": [{"company": "Acme", "bullets": ["Shipped X."]}]}
+    draft = draft_role_email(profile, COMPANY, {"title": "Backend Engineer"}, use_generic_persuasion=True)
+    assert "At Acme, shipped X." in draft["body_template"]

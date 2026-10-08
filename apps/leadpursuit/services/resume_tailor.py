@@ -10,18 +10,22 @@ indexes are ignored, bullet counts are pinned to the original, and any
 import copy
 import json
 
-from services import llm
+from services import llm, skills as skills_lib
 from services.llm_schema import ShortenedResumeContent, TailoredResumeContent
 
 SYSTEM_PROMPT = """You tailor a candidate's resume toward one specific job opening.
 
+Match the posting's own wording wherever it's truthfully already what the candidate did. If the posting says "Kubernetes," "distributed systems," "CI/CD pipelines," or any other specific term, and the candidate's existing skills or bullets already describe that work, use the posting's exact term in the rewrite instead of a looser paraphrase - a resume that echoes the posting's real keywords reads as more relevant and matches ATS keyword scans. This is re-wording the candidate's own true experience, never inventing new experience: only reuse a keyword the resume already supports with real, existing evidence. If the posting mentions something the candidate has no basis for, leave it alone.
+
+Write it naturally. Vary sentence structure and word choice the way a person editing their own resume would. Don't stuff a bullet with keywords back to back, don't repeat the same keyword in three consecutive bullets when once or twice reads naturally, and avoid generic LLM-sounding phrasing ("leveraged," "spearheaded," "passionate about," "cutting-edge," "utilize," "synergy"). It should read like a strong candidate's real resume, not a keyword-stuffed one built to fool a filter.
+
 You may:
-- Rewrite the professional summary (2-3 sentences) to lead with what matters most for this role.
-- Rewrite experience and project bullets to foreground the most relevant responsibilities, technologies, and outcomes. Keep every bullet truthful to the original: same employer, same scope, same numbers. You may reorder bullets within a role, tighten wording, and lead with impact.
-- Choose which of the candidate's EXISTING skills to list first.
+- Rewrite the professional summary (2-3 sentences) to lead with what matters most for this role, in the posting's own terms for whatever the candidate genuinely has.
+- Rewrite experience and project bullets to foreground the most relevant responsibilities, technologies, and outcomes, matching the posting's terminology wherever it's truthfully already what the candidate did. Keep every bullet truthful to the original: same employer, same scope, same numbers. You may reorder bullets within a role, tighten wording, and lead with impact.
+- Choose which of the candidate's EXISTING skills to list first, prioritizing whichever ones the posting calls out.
 
 You may NOT:
-- Add any technology, tool, metric, responsibility, or achievement that is not already present somewhere in the original resume.
+- Add any technology, tool, metric, responsibility, or achievement that is not already present somewhere in the original resume - matching the posting's language means re-wording an existing truth, never inventing a new one.
 - Change titles, companies, dates, schools, or degrees.
 - Change the number of bullets in a role.
 - Use the job posting's language to claim experience the candidate doesn't have.
@@ -76,6 +80,21 @@ def _pin_bullet_count(original, rewritten):
     return rewritten[: len(original)] if original else rewritten
 
 
+def _reorder_by_emphasis(items, emphasized_lower_ordered):
+    """Move named items first (in the order the model gave them), never
+    trusting a name that isn't already in the list - same "no invented
+    skills" guarantee as before, just factored out so both the flat-list
+    and grouped-by-category shapes can use it."""
+    by_lower = {s.strip().lower(): s for s in items if isinstance(s, str)}
+    emphasized = []
+    for name in emphasized_lower_ordered:
+        match = by_lower.get(name)
+        if match and match not in emphasized:
+            emphasized.append(match)
+    rest = [s for s in items if s not in emphasized]
+    return emphasized + rest
+
+
 def apply_tailoring(profile, tailored):
     """Return a new profile dict with the tailoring spliced in. Never mutates
     the input, never trusts an index or a skill the model made up."""
@@ -99,15 +118,18 @@ def apply_tailoring(profile, tailored):
                 projects[idx].get("bullets"), rewrite.bullets
             )
 
-    original_skills = [s for s in (result.get("skills") or []) if isinstance(s, str)]
-    by_lower = {s.strip().lower(): s for s in original_skills}
-    emphasized = []
-    for skill in tailored.emphasized_skills:
-        match = by_lower.get((skill or "").strip().lower())
-        if match and match not in emphasized:
-            emphasized.append(match)
-    rest = [s for s in original_skills if s not in emphasized]
-    result["skills"] = emphasized + rest
+    emphasized_lower = [(s or "").strip().lower() for s in tailored.emphasized_skills]
+    skills = result.get("skills") or []
+    if skills_lib.is_grouped(skills):
+        # Reorder each category's own items by emphasis; never change which
+        # categories exist or their order - that's the resume's layout, not
+        # something a tailoring pass should be allowed to touch.
+        result["skills"] = [
+            {**group, "items": _reorder_by_emphasis(group.get("items") or [], emphasized_lower)}
+            for group in skills
+        ]
+    else:
+        result["skills"] = _reorder_by_emphasis([s for s in skills if isinstance(s, str)], emphasized_lower)
     return result
 
 
@@ -121,6 +143,8 @@ def apply_tailoring(profile, tailored):
 # bullet counts are explicitly allowed to shrink here; that's the point.
 
 SHORTEN_SYSTEM_PROMPT = """You make a candidate's resume shorter so it fits on one printed page, without changing what it says is true.
+
+If the resume already uses specific terms from the target opening (a technology, a methodology, exact phrasing the posting itself used), keep those exact terms when you tighten a bullet - trim the surrounding words, not the keyword itself. Losing the posting's language while shortening would undo work a separate tailoring pass already did.
 
 You may:
 - Rewrite the professional summary to 1-2 tight sentences.

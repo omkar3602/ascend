@@ -66,6 +66,45 @@
     if (a.getAttribute("data-action") === "select-all") { e.preventDefault(); setAll(true); }
     if (a.getAttribute("data-action") === "select-none") { e.preventDefault(); setAll(false); }
   });
+  // "Use a generic persuasion line" reveals an editable box holding exactly
+  // what that generic email would say - fetched from the server (it needs
+  // the real profile data) whenever the box is checked or "reset" is
+  // clicked, using whichever role/tone is currently selected.
+  var skipPersuasion = form.querySelector('input[name="skip_persuasion"]');
+  var overrideBox = document.getElementById("body-override-box");
+  var overrideText = document.getElementById("body-override-text");
+  var overrideStatus = document.getElementById("body-override-status");
+  var toneSelect = document.getElementById("draft-tone");
+
+  function fetchDefaultBody() {
+    if (!overrideBox) return;
+    var url = overrideBox.getAttribute("data-preview-url");
+    var role = form.querySelector('input[name="opening_id"]:checked');
+    var params = [];
+    if (role && role.value) params.push("opening_id=" + encodeURIComponent(role.value));
+    if (toneSelect) params.push("tone=" + encodeURIComponent(toneSelect.value));
+    if (params.length) url += "?" + params.join("&");
+    overrideStatus.textContent = "Loading the default text…";
+    ES.get(url).then(function (data) {
+      if (data.error) { overrideStatus.textContent = data.error; return; }
+      overrideText.value = data.body;
+      overrideStatus.textContent = "";
+    });
+  }
+
+  if (skipPersuasion && overrideBox) {
+    skipPersuasion.addEventListener("change", function () {
+      overrideBox.hidden = !skipPersuasion.checked;
+      if (skipPersuasion.checked && !overrideText.value) fetchDefaultBody();
+    });
+    overrideBox.addEventListener("click", function (e) {
+      var a = e.target.closest('[data-action="reset-body-override"]');
+      if (!a) return;
+      e.preventDefault();
+      fetchDefaultBody();
+    });
+  }
+
   form.addEventListener("submit", function (e) {
     var n = selected().length;
     if (n === 0) { e.preventDefault(); return; }

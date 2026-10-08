@@ -12,6 +12,7 @@ greeting filled in.
 import json
 import logging
 import os
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -100,6 +101,13 @@ def _process_batch(app, batch_id):
         return
     ctx = StepLogger(app, batch, LABEL)
     company, opening = batch.company, batch.opening
+    # force_general_outreach keeps job_opening_id on the record (so the link
+    # stays visible) but the rest of the pipeline treats this batch exactly
+    # like general outreach - no fetch, no tailoring toward it, no mention
+    # of it in the drafted email.
+    if batch.force_general_outreach and opening is not None:
+        ctx.note(f"Drafting as general outreach - ignoring the linked opening ({opening.title})")
+        opening = None
     app.logger.info("[%s] batch %s: starting for %r (%s)", LABEL, batch.id, company.name, batch.role_label)
 
     try:
@@ -131,10 +139,13 @@ def _process_batch(app, batch_id):
 
         _step_fetch_opening(ctx, company, opening)
         snapshot = _step_resume(ctx, company, opening, profile)
-        if not _step_draft(ctx, company, opening, profile):
-            _finish(ctx, RUN_FAILED)
-            return
-        _step_instantiate(ctx, reachable, opening, snapshot, profile)
+        if batch.resume_only:
+            ctx.note("Resume-only batch - no email drafted")
+        else:
+            if not _step_draft(ctx, company, opening, profile):
+                _finish(ctx, RUN_FAILED)
+                return
+            _step_instantiate(ctx, reachable, opening, snapshot, profile)
     except Exception as exc:  # noqa: BLE001
         app.logger.exception("[%s] batch %s: unexpected failure", LABEL, batch.id)
         batch.error_message = f"Unexpected failure: {exc}"
@@ -196,7 +207,9 @@ def _step_resume(ctx, company, opening, profile):
     batch = ctx.row
     content = profile.to_dict()
     variant = "default"
-    if opening is not None:
+    if opening is not None and batch.skip_tailoring:
+        ctx.note("Skipping resume tailoring - sending the default resume as-is")
+    elif opening is not None:
         try:
             tailored = resume_tailor.tailor_resume(content, _opening_dict(opening))
             content = resume_tailor.apply_tailoring(content, tailored)
@@ -208,7 +221,38 @@ def _step_resume(ctx, company, opening, profile):
         config.RESUMES_DIR, str(company.id), f"batch-{batch.id}", naming.resume_filename(profile.full_name, company.name)
     )
     try:
-        content = _render_fitting_one_page(ctx, content, opening, out_path)
+        if variant == "default":
+            # No AI touched the resume - whether because tailoring was
+            # skipped, there was no opening to tailor toward, or tailoring
+            # itself failed. "Default" should mean the user's actual resume,
+            # byte for byte - attach the file they uploaded rather than a
+            # re-render of ResumeProfile, which is a lossy, format-drifting
+            # reconstruction of it. The fitting/shortening loop never runs
+            # here either: that's an AI rewrite, which "default" exists to
+            # avoid.
+            if os.path.exists(config.DEFAULT_RESUME_PATH):
+                os.makedirs(os.path.dirname(out_path), exist_ok=True)
+                shutil.copyfile(config.DEFAULT_RESUME_PATH, out_path)
+            else:
+                ctx.note("No default resume file on record (Settings) - rendering from your profile instead")
+                _, pages = resume_render.render_resume_pdf(content, out_path)
+                if pages > resume_render.MAX_PAGES:
+                    ctx.note(f"Default resume is {pages} pages - attached as-is since tailoring/shortening is skipped")
+        else:
+            # Hard check lives in resume_render.fit_to_one_page(): a
+            # tailored resume that's still over one page after several
+            # rewrite passes is rejected outright, not sent as-is. content
+            # comes back None when it fell back to the exact default resume
+            # file instead - nothing derived from `content` was actually
+            # used, so relabel the variant to match what's really attached.
+            content, pages, notes = resume_render.fit_to_one_page(
+                content, out_path, _opening_dict(opening), config.DEFAULT_RESUME_PATH
+            )
+            for note in notes:
+                ctx.note(note)
+            if content is None:
+                variant = "default"
+                content = profile.to_dict()
         batch.resume_file_path = out_path
     except Exception as exc:  # noqa: BLE001
         ctx.note(f"Resume PDF rendering failed ({exc}); drafts have no attachment")
@@ -219,44 +263,22 @@ def _step_resume(ctx, company, opening, profile):
     return content
 
 
-MAX_SHORTEN_ATTEMPTS = 3
-
-
-def _render_fitting_one_page(ctx, content, opening, out_path):
-    """Render, and if it runs long, ask the model to say the same things in
-    less space and re-render at full size - rather than shrinking the print
-    scale, which fits the page but makes the resume small and cramped.
-    Raises only on the first render's failure; once we have *a* rendered
-    PDF, a failed shortening attempt just means we keep what we have."""
-    _, pages = resume_render.render_resume_pdf(content, out_path)
-    attempt = 0
-    while pages > resume_render.MAX_PAGES and attempt < MAX_SHORTEN_ATTEMPTS:
-        attempt += 1
-        try:
-            shortened = resume_tailor.shorten_resume(content, _opening_dict(opening) if opening else None)
-            content = resume_tailor.apply_shortening(content, shortened)
-        except Exception as exc:  # noqa: BLE001
-            ctx.note(f"Resume shortening failed ({exc}); sending it at {pages} pages")
-            break
-        _, pages = resume_render.render_resume_pdf(content, out_path)
-    if pages > resume_render.MAX_PAGES:
-        ctx.note(f"Resume is still {pages} pages after {attempt} rewrite attempt(s); sending it as-is")
-    elif attempt:
-        ctx.note(f"Resume was rephrased ({attempt} pass{'es' if attempt > 1 else ''}) to fit one page")
-    return content
-
-
 def _step_draft(ctx, company, opening, profile):
     batch = ctx.row
     try:
         draft = drafting.draft_role_email(
-            profile.to_dict(), {"name": company.name, "domain": company.domain}, _opening_dict(opening)
+            profile.to_dict(), {"name": company.name, "domain": company.domain}, _opening_dict(opening),
+            tone=batch.tone, use_generic_persuasion=batch.skip_persuasion,
         )
     except Exception as exc:  # noqa: BLE001
         batch.error_message = f"Drafting failed: {exc}"
         return False
     batch.subject = draft["subject"][:500]
-    batch.body_template = draft["body_template"]
+    if batch.skip_persuasion and (batch.body_override or "").strip():
+        batch.body_template = batch.body_override.strip()
+        ctx.note("Using your edited email body instead of the auto-drafted one")
+    else:
+        batch.body_template = draft["body_template"]
     commit_with_retry(ctx.app)
     return True
 

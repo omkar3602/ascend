@@ -23,6 +23,13 @@ os.makedirs(RESUMES_DIR, exist_ok=True)
 GMAIL_CLIENT_SECRET_PATH = os.path.join(INSTANCE_DIR, "gmail_client_secret.json")
 GMAIL_TOKEN_PATH = os.path.join(INSTANCE_DIR, "gmail_token.json")
 
+# The user's real resume PDF, uploaded once via Settings (or dropped in by
+# hand). When a batch skips tailoring, this exact file is attached - no
+# re-rendering from ResumeProfile, so there's no way for it to drift from
+# what the user actually wrote. Lives outside the database on purpose: a DB
+# wipe should never take the one thing that's expensive to reproduce.
+DEFAULT_RESUME_PATH = os.path.join(INSTANCE_DIR, "default_resume.pdf")
+
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 
 # Any model slug from openrouter.ai/models - Claude, GPT, Gemini, Llama,

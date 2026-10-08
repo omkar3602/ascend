@@ -1,6 +1,7 @@
 """Resume profile editor, API key status, and the Gmail OAuth handshake."""
 import io
 import json
+import os
 
 from flask import (
     Blueprint,
@@ -19,7 +20,8 @@ import config
 from automation import gmail_poller
 from db import db
 from models import ResumeProfile
-from services import gmail_client, llm, resume_import, resume_render
+from services import gmail_client, llm, naming, resume_import, resume_render
+from services import skills as skills_lib
 from services.gmail_client import GmailNotConnected
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
@@ -36,6 +38,17 @@ def _gmail_status():
     return status
 
 
+def _default_resume_status():
+    if not os.path.exists(config.DEFAULT_RESUME_PATH):
+        return None
+    stat = os.stat(config.DEFAULT_RESUME_PATH)
+    from datetime import datetime
+
+    # naive UTC, matching every other timestamp in this app (see app.py's
+    # local_dt filter, which assumes exactly this and converts for display)
+    return {"size_kb": max(1, stat.st_size // 1024), "modified": datetime.utcfromtimestamp(stat.st_mtime)}
+
+
 def _render(profile, form=None, import_result=None):
     return render_template(
         "settings/settings.html",
@@ -48,7 +61,20 @@ def _render(profile, form=None, import_result=None):
         gmail=_gmail_status(),
         poller=gmail_poller.get_status(),
         client_secret_path=config.GMAIL_CLIENT_SECRET_PATH,
+        default_resume=_default_resume_status(),
     )
+
+
+def _skills_for_editing(skills):
+    """Editable JSON for the settings textarea - always the grouped shape
+    (a flat list becomes one group with no category label), so this field
+    round-trips through the same "list of objects" validator as
+    experience/education/projects rather than needing its own format."""
+    if not skills:
+        return []
+    if skills_lib.is_grouped(skills):
+        return skills
+    return [{"category": "", "items": skills}]
 
 
 def _form_from_profile(profile):
@@ -62,7 +88,7 @@ def _form_from_profile(profile):
         "headline": profile.headline or "",
         "summary": profile.summary or "",
         "outreach_notes": profile.outreach_notes or "",
-        "skills": ", ".join(profile.skills),
+        "skills_json": json.dumps(_skills_for_editing(profile.skills), indent=2) if profile.skills else "",
         "experience_json": json.dumps(profile.experience, indent=2) if profile.experience else "",
         "education_json": json.dumps(profile.education, indent=2) if profile.education else "",
         "projects_json": json.dumps(profile.projects, indent=2) if profile.projects else "",
@@ -80,7 +106,7 @@ def _form_from_import(data):
         "headline": data.get("headline") or "",
         "summary": data.get("summary") or "",
         "outreach_notes": "",
-        "skills": ", ".join(data.get("skills") or []),
+        "skills_json": json.dumps(_skills_for_editing(data.get("skills")), indent=2),
         "experience_json": json.dumps(data.get("experience") or [], indent=2),
         "education_json": json.dumps(data.get("education") or [], indent=2),
         "projects_json": json.dumps(data.get("projects") or [], indent=2),
@@ -112,6 +138,7 @@ def save_resume():
     profile = ResumeProfile.get_or_create()
     form = {k: (request.form.get(k) or "") for k in _form_from_profile(profile)}
     errors = []
+    skills = _parse_json_list(form["skills_json"], "Skills", errors)
     experience = _parse_json_list(form["experience_json"], "Experience", errors)
     education = _parse_json_list(form["education_json"], "Education", errors)
     projects = _parse_json_list(form["projects_json"], "Projects", errors)
@@ -129,7 +156,7 @@ def save_resume():
     profile.headline = form["headline"].strip() or None
     profile.summary = form["summary"].strip() or None
     profile.outreach_notes = form["outreach_notes"].strip() or None
-    profile.skills_json = json.dumps([s.strip() for s in form["skills"].split(",") if s.strip()])
+    profile.skills_json = json.dumps(skills)
     profile.experience_json = json.dumps(experience)
     profile.education_json = json.dumps(education)
     profile.projects_json = json.dumps(projects)
@@ -162,15 +189,51 @@ def preview_pdf():
     profile = ResumeProfile.get_or_create()
     if not profile.is_filled_in:
         abort(404)
-    import os
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "preview.pdf")
-        resume_render.render_resume_pdf(profile.to_dict(), path)  # (path, pages) - this preview shows it at full size even if it runs long
+        # Same hard one-page check a real batch gets - this preview should
+        # never show something a batch would reject.
+        resume_render.fit_to_one_page(profile.to_dict(), path, default_resume_path=config.DEFAULT_RESUME_PATH)
         with open(path, "rb") as fh:
             data = fh.read()
     return send_file(io.BytesIO(data), mimetype="application/pdf", download_name="resume-preview.pdf")
+
+
+@settings_bp.route("/resume/default.pdf")
+def default_resume_file():
+    """The exact file uploaded below - what a batch attaches whenever it
+    doesn't tailor (see automation/draft_worker.py's `variant == "default"`
+    branch)."""
+    if not os.path.exists(config.DEFAULT_RESUME_PATH):
+        abort(404)
+    profile = ResumeProfile.get_or_create()
+    return send_file(
+        config.DEFAULT_RESUME_PATH, mimetype="application/pdf",
+        download_name=naming.resume_filename(profile.full_name),
+    )
+
+
+@settings_bp.route("/resume/default", methods=["POST"])
+def upload_default_resume():
+    upload = request.files.get("default_resume_pdf")
+    if not upload or not upload.filename:
+        flash("Choose a PDF file first.", "error")
+        return redirect(url_for("settings.index"))
+    if not upload.filename.lower().endswith(".pdf"):
+        flash("That doesn't look like a PDF - save it as one first.", "error")
+        return redirect(url_for("settings.index"))
+    upload.save(config.DEFAULT_RESUME_PATH)
+    flash("Default resume saved - it's attached exactly as-is whenever a batch doesn't tailor.", "info")
+    return redirect(url_for("settings.index"))
+
+
+@settings_bp.route("/resume/default", methods=["DELETE"])
+def delete_default_resume():
+    if os.path.exists(config.DEFAULT_RESUME_PATH):
+        os.remove(config.DEFAULT_RESUME_PATH)
+    return jsonify({"ok": True})
 
 
 # --- Gmail OAuth -----------------------------------------------------------

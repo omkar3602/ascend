@@ -241,6 +241,9 @@ h3 { font-size: 15px; margin: 0; }
 .form-field textarea { resize: vertical; line-height: 1.5; }
 .form-field textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 .form-field input:focus, .form-field textarea:focus { outline: 2px solid var(--ink); outline-offset: -1px; border-color: var(--ink); }
+.form-field.checkbox-field { flex-direction: row; align-items: center; gap: 8px; }
+.form-field.checkbox-field input { width: auto; }
+.form-field.checkbox-field > span { font-weight: 400; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; }
 .inline-form { display: inline; }
 .pane-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

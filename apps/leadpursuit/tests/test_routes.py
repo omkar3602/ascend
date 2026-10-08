@@ -113,6 +113,101 @@ def test_draft_batch_requires_a_recruiter(client, app):
     assert DraftBatch.query.count() == 0
 
 
+def test_draft_batch_form_reads_the_customization_options(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+    resp = client.post(f"/companies/{company.id}/draft-batches", data={
+        "contact_ids": [str(contact.id)], "opening_id": str(opening.id),
+        "skip_tailoring": "1", "resume_only": "1", "skip_persuasion": "1",
+        "force_general_outreach": "1", "tone": "formal",
+    })
+    assert resp.status_code == 302
+    batch = DraftBatch.query.one()
+    assert batch.skip_tailoring and batch.resume_only and batch.skip_persuasion and batch.force_general_outreach
+    assert batch.tone == "formal"
+
+
+def test_draft_batch_form_defaults_and_rejects_a_bad_tone(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+    resp = client.post(f"/companies/{company.id}/draft-batches", data={
+        "contact_ids": [str(contact.id)], "opening_id": str(opening.id), "tone": "sarcastic",
+    })
+    assert resp.status_code == 302
+    batch = DraftBatch.query.one()
+    assert batch.tone == "direct"  # unknown value falls back rather than getting stored as-is
+    assert not batch.skip_tailoring and not batch.resume_only and not batch.skip_persuasion and not batch.force_general_outreach
+
+
+def test_draft_batch_form_ignores_body_override_without_skip_persuasion(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+
+    # Without skip_persuasion, an override in the form is ignored - it's
+    # only ever offered/used alongside that checkbox.
+    resp = client.post(f"/companies/{company.id}/draft-batches", data={
+        "contact_ids": [str(contact.id)], "opening_id": str(opening.id),
+        "body_override": "Hi {first_name},\n\nCustom text.\n\nOmkar",
+    })
+    assert resp.status_code == 302
+    assert DraftBatch.query.one().body_override is None
+
+
+def test_draft_batch_form_stores_body_override_with_skip_persuasion(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+
+    resp = client.post(f"/companies/{company.id}/draft-batches", data={
+        "contact_ids": [str(contact.id)], "opening_id": str(opening.id), "skip_persuasion": "1",
+        "body_override": "Hi {first_name},\n\nCustom text.\n\nOmkar",
+    })
+    assert resp.status_code == 302
+    assert DraftBatch.query.one().body_override == "Hi {first_name},\n\nCustom text.\n\nOmkar"
+
+
+def _fill_profile():
+    from db import db
+    from models import ResumeProfile
+
+    profile = ResumeProfile.get_or_create()
+    profile.full_name = "Omkar Jahagirdar"
+    profile.skills_json = '["Python", "Flask"]'
+    db.session.commit()
+    return profile
+
+
+def test_draft_email_preview_returns_the_generic_default_email(client, app):
+    company, run, contact, msg = _seed()
+    opening = JobOpening.query.one()
+    _fill_profile()
+
+    resp = client.get(f"/companies/{company.id}/draft-email-preview?opening_id={opening.id}&tone=direct")
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert "Backend Engineer" in data["subject"]
+    assert data["body"].startswith("Hi {first_name},")
+
+
+def test_draft_email_preview_requires_a_filled_in_profile(client, app):
+    company, run, contact, msg = _seed()
+    resp = client.get(f"/companies/{company.id}/draft-email-preview")
+    assert resp.status_code == 400
+    assert "error" in resp.get_json()
+
+
+def test_draft_email_preview_ignores_a_foreign_opening_id(client, app):
+    company, run, contact, msg = _seed()
+    _fill_profile()
+    other = Company(name="Other", normalized_name="other")
+    db.session.add(other); db.session.commit()
+    foreign_opening = JobOpening(company_id=other.id, title="Elsewhere")
+    db.session.add(foreign_opening); db.session.commit()
+
+    resp = client.get(f"/companies/{company.id}/draft-email-preview?opening_id={foreign_opening.id}")
+    assert resp.status_code == 200
+    assert "Elsewhere" not in resp.get_json()["subject"]
+
+
 def test_inbox_can_filter_by_batch(client, app):
     company, run, contact, msg = _seed()
     batch = DraftBatch(company_id=company.id, contact_ids_json="[1]", status="completed", drafts_created=1)

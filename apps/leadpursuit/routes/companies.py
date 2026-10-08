@@ -21,9 +21,10 @@ from models import (
     DraftBatch,
     EmailMessage,
     JobOpening,
+    ResumeProfile,
     SearchRun,
 )
-from services import dedupe
+from services import dedupe, drafting
 
 companies_bp = Blueprint("companies", __name__, url_prefix="/companies")
 
@@ -129,6 +130,7 @@ def detail(company_id):
         highlight_run=request.args.get("run", type=int),
         highlight_batch=request.args.get("batch", type=int),
         warn_above=config.BATCH_WARN_ABOVE,
+        tones=drafting.TONES,
     )
 
 
@@ -180,6 +182,40 @@ def add_opening(company_id):
     return redirect(url_for("companies.detail", company_id=company.id, role=opening.id))
 
 
+@companies_bp.route("/<int:company_id>/draft-email-preview")
+def draft_email_preview(company_id):
+    """What a batch would draft with the generic (non-AI-personalized)
+    persuasion line - the starting point the "Use a generic persuasion
+    line" checkbox lets you edit before it's used for the whole batch."""
+    company = db.session.get(Company, company_id) or abort(404)
+    profile = ResumeProfile.get_or_create()
+    if not profile.is_filled_in:
+        return jsonify({"error": "Your resume profile is empty - fill it in on the Settings page first."}), 400
+
+    opening = None
+    opening_id = request.args.get("opening_id", type=int)
+    if opening_id:
+        opening = db.session.get(JobOpening, opening_id)
+        if opening is None or opening.company_id != company.id:
+            opening = None
+    opening_dict = None
+    if opening is not None:
+        opening_dict = {"title": opening.title, "url": opening.url, "location": opening.location, "description_snippet": opening.description_snippet}
+
+    tone = request.args.get("tone") or "direct"
+    if tone not in drafting.TONES:
+        tone = "direct"
+
+    try:
+        draft = drafting.draft_role_email(
+            profile.to_dict(), {"name": company.name, "domain": company.domain}, opening_dict,
+            tone=tone, use_generic_persuasion=True,
+        )
+    except Exception as exc:  # noqa: BLE001 - the generic path has no LLM call, but stay defensive
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"subject": draft["subject"], "body": draft["body_template"]})
+
+
 @companies_bp.route("/<int:company_id>/draft-batches", methods=["POST"])
 def create_batch(company_id):
     company = db.session.get(Company, company_id) or abort(404)
@@ -209,12 +245,23 @@ def create_batch(company_id):
             flash("That role doesn't belong to this company.", "error")
             return redirect(url_for("companies.detail", company_id=company.id))
 
+    tone = request.form.get("tone") or "direct"
+    if tone not in drafting.TONES:
+        tone = "direct"
+    skip_persuasion = bool(request.form.get("skip_persuasion"))
+
     batch = DraftBatch(
         company_id=company.id,
         search_run_id=company.latest_run.id if company.latest_run else None,
         job_opening_id=opening.id if opening else None,
         contact_ids_json=json.dumps(contact_ids),
         contacts_selected=len(contact_ids),
+        skip_tailoring=bool(request.form.get("skip_tailoring")),
+        resume_only=bool(request.form.get("resume_only")),
+        skip_persuasion=skip_persuasion,
+        force_general_outreach=bool(request.form.get("force_general_outreach")) if opening else False,
+        tone=tone,
+        body_override=(request.form.get("body_override") or "").strip() or None if skip_persuasion else None,
     )
     db.session.add(batch)
     db.session.commit()

@@ -6,38 +6,40 @@
 <style>
   /* Self-contained on purpose: rendered via page.set_content() with no
      access to /static. Same restraint as the app theme - system font,
-     near-black ink, hairline rules, no color. */
+     near-black ink, hairline rules, no color. Two-row entry layout (bold
+     title + right-aligned date on row one, italic subtitle + the other of
+     date/location on row two) matches the format the user standardized on. */
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     color: #1a1a1a;
     font-size: 10.5pt;
-    line-height: 1.38;
+    line-height: 1.25;
   }
-  .header { text-align: center; margin-bottom: 10pt; }
+  .header { text-align: center; margin-bottom: 8pt; }
   .name { font-size: 20pt; font-weight: 700; letter-spacing: 0.2pt; }
   .headline { font-size: 11pt; color: #444; margin-top: 2pt; }
-  .contact { font-size: 9.5pt; color: #444; margin-top: 4pt; }
-  .contact span + span::before { content: "  ·  "; color: #999; }
+  .contact { font-size: 9.5pt; color: #444; margin-top: 3pt; }
+  .contact span + span::before { content: "  |  "; color: #999; }
   h2 {
     font-size: 10.5pt;
     text-transform: uppercase;
     letter-spacing: 0.8pt;
-    margin: 12pt 0 4pt;
+    margin: 9pt 0 3pt;
     padding-bottom: 2pt;
     border-bottom: 1px solid #1a1a1a;
   }
   .summary { margin: 0; }
-  .entry { margin-bottom: 7pt; page-break-inside: avoid; }
-  .entry-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .entry { margin-bottom: 5pt; page-break-inside: avoid; }
+  .entry-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; }
   .entry-title { font-weight: 700; }
-  .entry-sub { color: #444; }
-  .entry-dates { color: #444; font-size: 9.5pt; white-space: nowrap; margin-left: 12pt; }
+  .entry-sub { color: #333; font-style: italic; }
+  .entry-side { color: #444; font-size: 9.5pt; white-space: nowrap; }
   ul { margin: 2pt 0 0; padding-left: 14pt; }
   li { margin-bottom: 1.5pt; }
-  .skills { margin: 0; }
-  .skills span + span::before { content: "  ·  "; color: #999; }
+  .skill-line { margin: 0 0 2pt; }
+  .skill-line .skill-category { font-weight: 700; }
   a { color: inherit; text-decoration: none; }
 </style>
 </head>
@@ -47,8 +49,8 @@
     {% if resume.headline %}<div class="headline">{{ resume.headline }}</div>{% endif %}
     <div class="contact">
       {% if resume.location %}<span>{{ resume.location }}</span>{% endif %}
-      {% if resume.email %}<span>{{ resume.email }}</span>{% endif %}
       {% if resume.phone %}<span>{{ resume.phone }}</span>{% endif %}
+      {% if resume.email %}<span>{{ resume.email }}</span>{% endif %}
       {% if resume.linkedin_url %}<span><a href="{{ resume.linkedin_url }}">{{ resume.linkedin_url | replace("https://", "") | replace("http://", "") | replace("www.", "") }}</a></span>{% endif %}
       {% if resume.website_url %}<span><a href="{{ resume.website_url }}">{{ resume.website_url | replace("https://", "") | replace("http://", "") | replace("www.", "") }}</a></span>{% endif %}
     </div>
@@ -63,12 +65,16 @@
   <h2>Education</h2>
   {% for edu in resume.education %}
   <div class="entry">
-    <div class="entry-head">
-      <div>
-        <span class="entry-title">{{ edu.school }}</span>{% if edu.degree or edu.field %}<span class="entry-sub"> — {{ edu.degree }}{% if edu.degree and edu.field %}, {% endif %}{{ edu.field }}</span>{% endif %}
-      </div>
-      <div class="entry-dates">{{ edu.start }}{% if edu.start and edu.end %} – {% endif %}{{ edu.end }}</div>
+    <div class="entry-row">
+      <span class="entry-title">{{ edu.school }}</span>
+      <span class="entry-side">{{ edu.location }}</span>
     </div>
+    {% if edu.degree or edu.field %}
+    <div class="entry-row">
+      <span class="entry-sub">{{ edu.degree }}{% if edu.degree and edu.field %} in {% endif %}{{ edu.field }}</span>
+      <span class="entry-side">{{ edu.start }}{% if edu.start and edu.end %} – {% endif %}{{ edu.end }}</span>
+    </div>
+    {% endif %}
     {% if edu.details %}<div class="entry-sub">{{ edu.details }}</div>{% endif %}
   </div>
   {% endfor %}
@@ -76,19 +82,30 @@
 
   {% if resume.skills %}
   <h2>Technical Skills</h2>
-  <p class="skills">{% for skill in resume.skills %}<span>{{ skill }}</span>{% endfor %}</p>
+  {% if resume.skills[0] is mapping %}
+    {% for group in resume.skills %}
+    {# group["items"], not group.items - dict.items is a builtin method, so the dot form would silently return that instead of the list #}
+    <p class="skill-line">{% if group.category %}<span class="skill-category">{{ group.category }}</span>: {% endif %}{{ group["items"] | join(", ") }}</p>
+    {% endfor %}
+  {% else %}
+    <p class="skill-line">{{ resume.skills | join(", ") }}</p>
+  {% endif %}
   {% endif %}
 
   {% if resume.experience %}
   <h2>Experience</h2>
   {% for job in resume.experience %}
   <div class="entry">
-    <div class="entry-head">
-      <div>
-        <span class="entry-title">{{ job.title }}</span>{% if job.company %}<span class="entry-sub"> — {{ job.company }}</span>{% endif %}{% if job.location %}<span class="entry-sub">, {{ job.location }}</span>{% endif %}
-      </div>
-      <div class="entry-dates">{{ job.start }}{% if job.start or job.end %} – {% endif %}{{ job.end or "Present" if job.start else job.end }}</div>
+    <div class="entry-row">
+      <span class="entry-title">{{ job.title }}</span>
+      <span class="entry-side">{{ job.start }}{% if job.start or job.end %} – {% endif %}{{ job.end or "Present" if job.start else job.end }}</span>
     </div>
+    {% if job.company or job.location %}
+    <div class="entry-row">
+      <span class="entry-sub">{{ job.company }}</span>
+      <span class="entry-side">{{ job.location }}</span>
+    </div>
+    {% endif %}
     {% if job.bullets %}
     <ul>{% for b in job.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
     {% endif %}
@@ -100,10 +117,10 @@
   <h2>Projects</h2>
   {% for project in resume.projects %}
   <div class="entry">
-    <div class="entry-head">
-      <div>
-        <span class="entry-title">{% if project.url %}<a href="{{ project.url }}">{{ project.name }}</a>{% else %}{{ project.name }}{% endif %}</span>{% if project.description %}<span class="entry-sub"> — {{ project.description }}</span>{% endif %}
-      </div>
+    <div class="entry-row">
+      <span>
+        <span class="entry-title">{% if project.url %}<a href="{{ project.url }}">{{ project.name }}</a>{% else %}{{ project.name }}{% endif %}</span>{% if project.description %} <span class="entry-sub">| {{ project.description }}</span>{% endif %}
+      </span>
     </div>
     {% if project.bullets %}
     <ul>{% for b in project.bullets %}<li>{{ b }}</li>{% endfor %}</ul>

@@ -65,6 +65,45 @@ def test_prompt_contains_profile_and_opening():
     assert "Did A" in prompt
 
 
+# --- grouped (categorized) skills --------------------------------------------
+
+GROUPED_PROFILE = dict(
+    PROFILE,
+    skills=[
+        {"category": "Languages", "items": ["Python", "Java", "SQL"]},
+        {"category": "Frameworks", "items": ["Flask", "Django"]},
+    ],
+)
+
+
+def test_emphasis_reorders_items_within_their_own_category_only():
+    t = _tailored(emphasized_skills=["sql", "django"])
+    out = apply_tailoring(GROUPED_PROFILE, t)
+    assert out["skills"] == [
+        {"category": "Languages", "items": ["SQL", "Python", "Java"]},
+        {"category": "Frameworks", "items": ["Django", "Flask"]},
+    ]
+
+
+def test_grouped_skills_keep_their_categories_and_order_even_with_no_emphasis():
+    t = _tailored(emphasized_skills=[])
+    out = apply_tailoring(GROUPED_PROFILE, t)
+    assert [g["category"] for g in out["skills"]] == ["Languages", "Frameworks"]
+    assert out["skills"][0]["items"] == ["Python", "Java", "SQL"]
+
+
+def test_grouped_skills_ignore_an_invented_emphasis_name():
+    t = _tailored(emphasized_skills=["Kubernetes"])
+    out = apply_tailoring(GROUPED_PROFILE, t)
+    assert out["skills"] == GROUPED_PROFILE["skills"]
+
+
+def test_grouped_skills_input_is_not_mutated():
+    t = _tailored(emphasized_skills=["sql"])
+    apply_tailoring(GROUPED_PROFILE, t)
+    assert GROUPED_PROFILE["skills"][0]["items"] == ["Python", "Java", "SQL"]
+
+
 # --- shortening (fit-to-one-page by rephrasing) -----------------------------
 
 def _shortened(**kw):

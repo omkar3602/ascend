@@ -117,6 +117,47 @@
         </tbody>
       </table>
 
+      <details class="add-role-box">
+        <summary>Batch options</summary>
+        <div class="form-grid">
+          <label class="form-field checkbox-field">
+            <input type="checkbox" name="skip_tailoring" value="1">
+            <span>Skip tailoring - use my default resume as-is</span>
+          </label>
+          <label class="form-field checkbox-field">
+            <input type="checkbox" name="resume_only" value="1">
+            <span>Resume only - don't draft an email</span>
+          </label>
+          <label class="form-field checkbox-field">
+            <input type="checkbox" name="skip_persuasion" value="1">
+            <span>Use a generic persuasion line (skip that one LLM call)</span>
+          </label>
+          {% if preselected_role_id %}
+          <label class="form-field checkbox-field">
+            <input type="checkbox" name="force_general_outreach" value="1">
+            <span>Treat as general outreach (ignore the opening link above)</span>
+          </label>
+          {% endif %}
+          <label class="form-field">
+            <span>Tone</span>
+            <select name="tone" id="draft-tone">
+              {% for key, cfg in tones.items() %}
+              <option value="{{ key }}" {% if key == 'direct' %}selected{% endif %}>{{ cfg.label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+
+        <div id="body-override-box" hidden data-preview-url="{{ url_for('companies.draft_email_preview', company_id=company.id) }}">
+          <label class="form-field">
+            <span>Email body <span class="muted">(starts as the generic version above - edit it, and this exact text is used for every recipient, with {{ '{first_name}' }} filled in per copy)</span></span>
+            <textarea name="body_override" id="body-override-text" rows="8"></textarea>
+          </label>
+          <a href="#" class="small" data-action="reset-body-override">Reset to the generic default</a>
+          <span class="muted small" id="body-override-status"></span>
+        </div>
+      </details>
+
       <div class="pane-actions draft-actions">
         <button class="btn btn-primary" type="submit" id="draft-submit" disabled {% if active %}title="Wait for the running job to finish"{% endif %}>Draft emails for <span id="selected-count">0</span> selected</button>
         <span class="muted small" id="draft-hint">Tick at least one recruiter.</span>
@@ -162,6 +203,9 @@
       <span class="pill">{{ batch.emails_found }} email{{ 's' if batch.emails_found != 1 }} found</span>
       <span class="pill">{{ batch.drafts_created }} draft{{ 's' if batch.drafts_created != 1 }}</span>
       <span class="tag">{{ batch.resume_variant }} resume</span>
+      {% if batch.resume_only %}<span class="tag tag-dark">resume only</span>{% endif %}
+      {% if batch.tone and batch.tone != 'direct' %}<span class="tag">{{ batch.tone }} tone</span>{% endif %}
+      {% if batch.skip_persuasion %}<span class="tag">generic persuasion line</span>{% endif %}
     </div>
     {% if batch.error_message %}<div class="error-msg">{{ batch.error_message }}</div>{% endif %}
     {% if batch.step_log_lines %}

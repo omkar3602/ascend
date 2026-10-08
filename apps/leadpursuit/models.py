@@ -308,6 +308,30 @@ class DraftBatch(db.Model):
     started_at = db.Column(db.DateTime)
     finished_at = db.Column(db.DateTime)
 
+    # --- per-batch customization (all default to today's behavior) --------
+    # Skip resume_tailor entirely and attach the base profile resume as-is,
+    # even when there's an opening to tailor toward.
+    skip_tailoring = db.Column(db.Boolean, nullable=False, default=False)
+    # Render (and one-page-fit) the resume, but stop before drafting any
+    # email - useful when you just want a tailored PDF, not outreach yet.
+    resume_only = db.Column(db.Boolean, nullable=False, default=False)
+    # Skip the persuasion-line LLM call and use a fixed line built straight
+    # from the profile (a real bullet from the most recent role) instead of
+    # one tailored to the specific opening.
+    skip_persuasion = db.Column(db.Boolean, nullable=False, default=False)
+    # One of services.drafting.TONES' keys.
+    tone = db.Column(db.String(20), nullable=False, default="direct")
+    # Draft as general outreach even though job_opening_id is set - keeps
+    # the link on the record without tailoring or fetching toward it.
+    force_general_outreach = db.Column(db.Boolean, nullable=False, default=False)
+    # Hand-edited replacement for the whole email body (still containing the
+    # {first_name} placeholder, filled in per recipient same as always).
+    # Only takes effect when skip_persuasion is set - it's offered there
+    # because that's the one option that already tells you up front what a
+    # non-AI-personalized body would look like, so editing it is editing a
+    # real preview rather than guessing at the auto-drafted text.
+    body_override = db.Column(db.Text)
+
     company = db.relationship("Company", backref=db.backref("batches", order_by="desc(DraftBatch.created_at)"))
     opening = db.relationship("JobOpening")
     messages = db.relationship("EmailMessage", back_populates="batch")
@@ -332,6 +356,8 @@ class DraftBatch(db.Model):
 
     @property
     def role_label(self):
+        if self.force_general_outreach:
+            return "General outreach (opening on file, ignored)" if self.opening else "General outreach"
         return self.opening.title if self.opening else "General outreach"
 
 

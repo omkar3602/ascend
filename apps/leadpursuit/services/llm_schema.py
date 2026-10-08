@@ -101,6 +101,7 @@ class ExperienceEntry(_Strict):
 
 class EducationEntry(_Strict):
     school: str
+    location: Optional[str] = None
     degree: Optional[str] = None
     field: Optional[str] = None
     start: Optional[str] = None

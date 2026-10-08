@@ -29,12 +29,61 @@
   <ul class="step-log">{% for r in bad_rows %}<li>Line {{ r.line }}: {{ r.problems | join(', ') }}</li>{% endfor %}</ul>
   {% endif %}
 
-  <form method="post" action="{{ url_for('imports.confirm') }}" class="pane-actions">
+  <form method="post" action="{{ url_for('imports.confirm') }}">
     <input type="hidden" name="filename" value="{{ filename }}">
     <input type="hidden" name="payload" value='{{ payload }}'>
-    <button class="btn btn-primary" type="submit">Create {{ groups | length }} draft batch{{ 'es' if groups | length != 1 }}</button>
-    <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Cancel</a>
+
+    <details class="add-role-box">
+      <summary>Batch options (applied to every batch this import creates)</summary>
+      <div class="form-grid">
+        <label class="form-field checkbox-field">
+          <input type="checkbox" name="skip_tailoring" value="1">
+          <span>Skip tailoring - use my default resume as-is</span>
+        </label>
+        <label class="form-field checkbox-field">
+          <input type="checkbox" name="resume_only" value="1">
+          <span>Resume only - don't draft an email</span>
+        </label>
+        <label class="form-field checkbox-field">
+          <input type="checkbox" name="skip_persuasion" value="1">
+          <span>Use a generic persuasion line (skip that one LLM call)</span>
+        </label>
+        <label class="form-field checkbox-field">
+          <input type="checkbox" name="force_general_outreach" value="1">
+          <span>Treat as general outreach (ignore any opening links in the sheet)</span>
+        </label>
+        <label class="form-field">
+          <span>Tone</span>
+          <select name="tone" id="import-draft-tone">
+            {% for key, cfg in tones.items() %}
+            <option value="{{ key }}" {% if key == 'direct' %}selected{% endif %}>{{ cfg.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      {% if groups | length == 1 %}
+      <div id="body-override-box" hidden
+           data-preview-url="{{ url_for('imports.draft_email_preview') }}"
+           data-company="{{ groups[0].company }}" data-title="{{ groups[0].title or '' }}">
+        <label class="form-field">
+          <span>Email body <span class="muted">(starts as the generic version above - edit it, and this exact text is used for every recipient, with {{ '{first_name}' }} filled in per copy)</span></span>
+          <textarea name="body_override" id="import-body-override-text" rows="8"></textarea>
+        </label>
+        <a href="#" class="small" data-action="reset-body-override">Reset to the generic default</a>
+        <span class="muted small" id="import-body-override-status"></span>
+      </div>
+      {% else %}
+      <p class="muted small" id="body-override-unavailable" hidden>Editing the email body isn't available here - this import creates batches for {{ groups | length }} different companies, so one edited email can't be reused across all of them.</p>
+      {% endif %}
+    </details>
+
+    <div class="pane-actions">
+      <button class="btn btn-primary" type="submit">Create {{ groups | length }} draft batch{{ 'es' if groups | length != 1 }}</button>
+      <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Cancel</a>
+    </div>
   </form>
   <p class="muted small">Drafting starts right away in the background. No Apollo or Hunter credits are used - emails come from your sheet.</p>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/import_preview.js') }}"></script>{% endblock %}
