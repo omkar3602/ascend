@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Find startups · Email Sender{% endblock %}
+{% block content %}
+<div class="tab-header">
+  <div>
+    <h1>Find startups</h1>
+    <div class="muted small">Y Combinator companies that are hiring right now.</div>
+  </div>
+</div>
+
+<form class="filters startup-filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search: fintech, AI, devtools…">
+  <select name="where">{% for k, label in where_choices %}<option value="{{ k }}" {% if k == where %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="team">{% for k, label in team_choices %}<option value="{{ k }}" {% if k == team %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="since">
+    <option value="">Any batch</option>
+    {% for y in [2026, 2025, 2024, 2022, 2020] %}<option value="{{ y }}" {% if since == y %}selected{% endif %}>{{ y }} or later</option>{% endfor %}
+  </select>
+  <button class="btn btn-primary" type="submit">Search</button>
+</form>
+
+{% if error %}<div class="error-msg">{{ error }}</div>{% endif %}
+{% if not error %}<p class="muted small">{{ total }} match{{ 'es' if total != 1 }}{% if total > rows | length %} · showing the newest {{ rows | length }}{% endif %}</p>{% endif %}
+
+<div class="lead-list">
+  {% for s in rows %}
+  <article class="lead-card">
+    <div class="lead-main">
+      <span class="company-avatar">{{ s.name[0] | upper }}</span>
+      <div class="lead-text">
+        <div class="lead-name">{{ s.name }} <span class="tag">{{ s.batch }}</span></div>
+        <div class="small startup-pitch">{{ s.one_liner }}</div>
+        <div class="muted small lead-sub">{{ s.location or 'Location not listed' }}{% if s.team_size %} · {{ s.team_size }} people{% endif %}{% if s.industry %} · {{ s.industry }}{% endif %}</div>
+        <div class="small lead-sub"><a href="{{ s.jobs_url }}" target="_blank" rel="noopener">Open roles ↗</a>{% if s.website %} · <a href="{{ s.website }}" target="_blank" rel="noopener">{{ s.domain }}</a>{% endif %}</div>
+      </div>
+    </div>
+    <div class="lead-actions">
+      {% if s.added %}
+      <span class="status-badge status-sent">On your board</span>
+      {% else %}
+      <form method="post" action="{{ url_for('startups.add') }}">
+        <input type="hidden" name="slug" value="{{ s.slug }}">
+        <button class="btn btn-primary" type="submit">Add to leads</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  {% if not error %}<div class="empty-state">No startups match. Try loosening the filters.</div>{% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from db import db
-from models import Company, Contact, EmailMessage, MergeLog, SearchRun
+from models import Company, Contact, EmailMessage, SearchRun
 from services.dedupe import merge_companies
 
 
@@ -30,8 +30,8 @@ def _contact(company, run, key, **kw):
 def test_same_recruiter_cannot_be_inserted_twice_for_one_company(app):
     company = _company("Stripe")
     run = _run(company)
-    _contact(company, run, "apollo:1", full_name="Jane Doe")
-    db.session.add(Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="apollo:1"))
+    _contact(company, run, "email:jane@stripe.com", full_name="Jane Doe")
+    db.session.add(Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:jane@stripe.com"))
     with pytest.raises(IntegrityError):
         db.session.commit()
     db.session.rollback()
@@ -42,9 +42,9 @@ def test_merge_moves_everything_and_folds_duplicate_contacts(app):
     source = _company("Stripe Payments")
     t_run, s_run = _run(target), _run(source)
 
-    kept = _contact(target, t_run, "apollo:1", full_name="Jane Doe")
-    dup = _contact(source, s_run, "apollo:1", full_name="Jane Doe", email="jane@stripe.com", email_source="apollo")
-    only_source = _contact(source, s_run, "apollo:2", full_name="Sam Roe")
+    kept = _contact(target, t_run, "email:jane@stripe.com", full_name="Jane Doe")
+    dup = _contact(source, s_run, "email:jane@stripe.com", full_name="Jane Doe", email="jane@stripe.com", email_source="import")
+    only_source = _contact(source, s_run, "email:sam@stripe.com", full_name="Sam Roe")
     msg = EmailMessage(contact_id=dup.id, search_run_id=s_run.id, subject="Hi", body_text="...")
     db.session.add(msg)
     source.domain = "stripe.com"
@@ -61,8 +61,6 @@ def test_merge_moves_everything_and_folds_duplicate_contacts(app):
     assert db.session.get(Contact, only_source.id).company_id == target.id
     assert {r.company_id for r in SearchRun.query.all()} == {target.id}
     assert merged.domain == "stripe.com"
-    log = MergeLog.query.one()
-    assert log.absorbed_name_snapshot == "Stripe Payments"
 
 
 def test_merge_refuses_self(app):

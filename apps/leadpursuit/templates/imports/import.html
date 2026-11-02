@@ -2,8 +2,8 @@
 {% block title %}Import · Email Sender{% endblock %}
 {% block content %}
 <div class="search-page">
-  <h1>Import recruiters from a spreadsheet</h1>
-  <p class="lede">Bring your own list and skip the Apollo step entirely. Each row is one recruiter; rows with the same company and opening link become one batch: the posting is read, your resume is tailored to it once, one email is written about the role, and every recruiter on that row group gets a copy with their first name in the greeting. Drafts land in the inbox for review.</p>
+  <h1>Add leads</h1>
+  <p class="lede">Upload a spreadsheet or paste rows: company, recruiter email, and optionally a job link. Each lead lands on your board ready to draft.</p>
 
   <form class="import-form" method="post" action="{{ url_for('imports.preview') }}" enctype="multipart/form-data">
     <label class="form-field">
@@ -18,10 +18,10 @@ Stripe,https://stripe.com/jobs/listing/123,Jane Doe,jane@stripe.com
 Stripe,https://stripe.com/jobs/listing/123,Sam Roe,sam@stripe.com
 Datadog,,Priya N,priya@datadoghq.com"></textarea>
     </label>
-    <button class="btn btn-primary" type="submit">Preview</button>
+    <button class="btn btn-primary" type="submit">Continue</button>
   </form>
 
-  <h3 class="section-heading">Columns</h3>
+  <details class="add-role-box"><summary>Which columns are understood?</summary>
   <table class="history-table compact">
     <thead><tr><th>Column</th><th>Header names understood</th><th></th></tr></thead>
     <tbody>
@@ -31,7 +31,7 @@ Datadog,,Priya N,priya@datadoghq.com"></textarea>
       <tr><td>Recruiter email</td><td class="muted">Email, Recruiter email, Email address</td><td>required</td></tr>
       <tr><td>Role title</td><td class="muted">Role, Job title, Position</td><td class="muted">optional; read from the posting otherwise</td></tr>
     </tbody>
-  </table>
+  </table></details>
 
   {% if bad_rows %}
   <h3 class="section-heading">Rows that would be skipped</h3>

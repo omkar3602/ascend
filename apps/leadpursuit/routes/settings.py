@@ -7,7 +7,6 @@ from flask import (
     Blueprint,
     abort,
     flash,
-    jsonify,
     redirect,
     render_template,
     request,
@@ -20,7 +19,7 @@ import config
 from automation import gmail_poller
 from db import db
 from models import ResumeProfile
-from services import gmail_client, llm, naming, resume_import, resume_render
+from services import gmail_client, llm, naming, resume_import, resume_library, resume_render
 from services import skills as skills_lib
 from services.gmail_client import GmailNotConnected
 
@@ -38,15 +37,12 @@ def _gmail_status():
     return status
 
 
-def _default_resume_status():
-    if not os.path.exists(config.DEFAULT_RESUME_PATH):
-        return None
-    stat = os.stat(config.DEFAULT_RESUME_PATH)
-    from datetime import datetime
-
-    # naive UTC, matching every other timestamp in this app (see app.py's
-    # local_dt filter, which assumes exactly this and converts for display)
-    return {"size_kb": max(1, stat.st_size // 1024), "modified": datetime.utcfromtimestamp(stat.st_mtime)}
+def _library_status(profile):
+    default = resume_library.default_entry()
+    return [
+        {"entry": e, "size_kb": max(1, os.path.getsize(e.path) // 1024), "is_default": default is not None and e.key == default.key}
+        for e in resume_library.entries()
+    ]
 
 
 def _render(profile, form=None, import_result=None):
@@ -61,7 +57,7 @@ def _render(profile, form=None, import_result=None):
         gmail=_gmail_status(),
         poller=gmail_poller.get_status(),
         client_secret_path=config.GMAIL_CLIENT_SECRET_PATH,
-        default_resume=_default_resume_status(),
+        library=_library_status(profile),
     )
 
 
@@ -195,45 +191,46 @@ def preview_pdf():
         path = os.path.join(tmp, "preview.pdf")
         # Same hard one-page check a real batch gets - this preview should
         # never show something a batch would reject.
-        resume_render.fit_to_one_page(profile.to_dict(), path, default_resume_path=config.DEFAULT_RESUME_PATH)
+        resume_render.fit_to_one_page(profile.to_dict(), path, default_resume_path=resume_library.default_path())
         with open(path, "rb") as fh:
             data = fh.read()
     return send_file(io.BytesIO(data), mimetype="application/pdf", download_name="resume-preview.pdf")
 
 
-@settings_bp.route("/resume/default.pdf")
-def default_resume_file():
-    """The exact file uploaded below - what a batch attaches whenever it
-    doesn't tailor (see automation/draft_worker.py's `variant == "default"`
-    branch)."""
-    if not os.path.exists(config.DEFAULT_RESUME_PATH):
-        abort(404)
+@settings_bp.route("/resumes/<key>.pdf")
+def library_file(key):
+    entry = resume_library.get(key) or abort(404)
     profile = ResumeProfile.get_or_create()
-    return send_file(
-        config.DEFAULT_RESUME_PATH, mimetype="application/pdf",
-        download_name=naming.resume_filename(profile.full_name),
-    )
+    return send_file(entry.path, mimetype="application/pdf", download_name=naming.resume_filename(profile.full_name))
 
 
-@settings_bp.route("/resume/default", methods=["POST"])
-def upload_default_resume():
-    upload = request.files.get("default_resume_pdf")
+@settings_bp.route("/resumes/default", methods=["POST"])
+def set_default_resume():
+    entry = resume_library.get(request.form.get("key") or "")
+    if entry is None:
+        flash("That resume isn't in your library.", "error")
+    else:
+        ResumeProfile.get_or_create().default_resume_key = entry.key
+        db.session.commit()
+        flash(f"{entry.label} is now your default resume.", "info")
+    return redirect(url_for("settings.index") + "#resume-library")
+
+
+@settings_bp.route("/resumes", methods=["POST"])
+def upload_library_resume():
+    """Add a resume to the library, or replace the one with the same name."""
+    upload = request.files.get("resume_pdf")
     if not upload or not upload.filename:
         flash("Choose a PDF file first.", "error")
-        return redirect(url_for("settings.index"))
-    if not upload.filename.lower().endswith(".pdf"):
+    elif not upload.filename.lower().endswith(".pdf"):
         flash("That doesn't look like a PDF - save it as one first.", "error")
-        return redirect(url_for("settings.index"))
-    upload.save(config.DEFAULT_RESUME_PATH)
-    flash("Default resume saved - it's attached exactly as-is whenever a batch doesn't tailor.", "info")
-    return redirect(url_for("settings.index"))
-
-
-@settings_bp.route("/resume/default", methods=["DELETE"])
-def delete_default_resume():
-    if os.path.exists(config.DEFAULT_RESUME_PATH):
-        os.remove(config.DEFAULT_RESUME_PATH)
-    return jsonify({"ok": True})
+    else:
+        try:
+            key = resume_library.save_upload(request.form.get("label"), upload, ResumeProfile.get_or_create().full_name)
+            flash(f"Saved {key.replace('_', ' ')} - it's attached exactly as-is.", "info")
+        except ValueError as exc:
+            flash(str(exc), "error")
+    return redirect(url_for("settings.index") + "#resume-library")
 
 
 # --- Gmail OAuth -----------------------------------------------------------
@@ -286,8 +283,3 @@ def gmail_disconnect():
     gmail_client.disconnect()
     flash("Gmail disconnected.", "info")
     return redirect(url_for("settings.index"))
-
-
-@settings_bp.route("/status.json")
-def status_json():
-    return jsonify({"openrouter": llm.is_configured(), "gmail": _gmail_status()})

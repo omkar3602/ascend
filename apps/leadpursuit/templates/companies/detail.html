@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_resume_select.html" import resume_select with context %}
 {% block title %}{{ company.name }} · Email Sender{% endblock %}
 {% block content %}
 <div class="detail-page detail-wide">
-  <a class="back-link" href="{{ url_for('companies.list_companies') }}">← History</a>
+  <a class="back-link" href="{{ url_for('leads.board') }}">← Leads</a>
 
   <div class="tab-header">
     <div>
@@ -11,7 +12,7 @@
         {% if company.domain %}<a href="https://{{ company.domain }}" target="_blank" rel="noopener">{{ company.domain }}</a>{% endif %}
         {% if company.careers_url %} · <a href="{{ company.careers_url }}" target="_blank" rel="noopener">Careers page</a>{% endif %}
         · {{ contacts | length }} contact{{ 's' if contacts | length != 1 }}
-        · first searched {{ company.created_at | local_date }}
+        · added {{ company.created_at | local_date }}
       </div>
     </div>
     <div class="detail-actions-inline">
@@ -42,13 +43,13 @@
   {% if contacts %}
   <section class="draft-card" id="draft">
     <h2>Draft emails</h2>
-    <p class="muted">Pick the recruiters to email and the role to write about. Only recruiters with a known email can be drafted - anyone without one (shown greyed out) needs to come in through another import first. One email is written for the role; every recruiter gets the same text with their first name in the greeting, and each copy is still editable in the inbox.</p>
+    <p class="muted">Tick who to email and pick a role. Everyone gets the same email with their own first name, and you can still edit each copy before sending.</p>
 
     <form method="post" action="{{ url_for('companies.create_batch', company_id=company.id) }}" id="draft-form" data-warn-above="{{ warn_above }}">
       <h3 class="section-heading">Role to tailor for</h3>
       <div class="role-list">
         <label class="role-option {% if not preselected_role_id %}selected{% endif %}">
-          <input type="radio" name="opening_id" value="" {% if not preselected_role_id %}checked{% endif %}>
+          <input type="radio" name="opening_id" value="" {% if not preselected_role_id %}checked{% endif %} data-resume="{{ resume_default or '' }}">
           <span class="role-body">
             <span class="role-title">General outreach</span>
             <span class="muted small">No specific role · default resume attached · asks what's opening up</span>
@@ -56,13 +57,12 @@
         </label>
         {% for role in roles %}
         <label class="role-option {% if role.id == preselected_role_id %}selected{% endif %}">
-          <input type="radio" name="opening_id" value="{{ role.id }}" {% if role.id == preselected_role_id %}checked{% endif %}>
+          <input type="radio" name="opening_id" value="{{ role.id }}" {% if role.id == preselected_role_id %}checked{% endif %} data-resume="{{ resume_for.get(role.id, resume_default) or '' }}">
           <span class="role-body">
             <span class="role-title">{{ role.title }}</span>
             <span class="role-meta">
               {% if role.is_manual %}<span class="tag tag-dark">added by you</span>{% elif role.is_import %}<span class="tag tag-dark">imported</span> <span class="badge badge-board">{{ role.source_board or 'Unknown' }}</span>{% else %}<span class="badge badge-board">{{ role.source_board or 'Unknown' }}</span>{% endif %}
               {% if role.needs_fetch %}<span class="muted small">posting is read when a batch runs</span>{% endif %}
-              {% if role.relevance_score is not none %}<span class="tag fit-{{ 'high' if role.relevance_score >= 70 else ('mid' if role.relevance_score >= 40 else 'low') }}">{{ role.relevance_score }}% fit</span>{% endif %}
               {% if role.location %}<span class="muted small">{{ role.location }}</span>{% endif %}
               {% if role.url %}<a class="small" href="{{ role.url }}" target="_blank" rel="noopener">posting ↗</a>{% endif %}
               {% if role.run %}<span class="muted small">· found {{ role.run.started_at | local_date }}</span>{% endif %}
@@ -89,22 +89,21 @@
           {% for c in contacts %}
           {% set last = c.last_sent_message %}
           <tr class="{% if not c.email %}row-no-email{% endif %}">
-            <td class="col-check"><input type="checkbox" name="contact_ids" value="{{ c.id }}" class="contact-check" {% if not c.email %}disabled title="No email on file"{% endif %}></td>
+            <td class="col-check"><input type="checkbox" name="contact_ids" value="{{ c.id }}" class="contact-check" {% if not c.email %}disabled title="No email on file"{% elif c.is_bounced %}disabled title="The last email to this address bounced"{% endif %}></td>
             <td>
               <div>{{ c.display_name }}</div>
-              {% if runs and c.first_surfaced_run_id == runs[0].id %}<div class="muted small">new this import</div>{% endif %}
             </td>
             <td class="muted">{{ c.title or '—' }}</td>
             <td>
               {% if c.email %}
-                <span class="small">{{ c.email }}</span> <span class="tag">{{ c.email_source }}{% if c.email_status %} · {{ c.email_status }}{% endif %}</span>
+                <span class="small">{{ c.email }}</span>{% if c.email_source %} <span class="tag">{{ 'added by you' if c.email_source == 'manual' else 'imported' }}</span>{% endif %}
               {% else %}
                 <span class="muted small">no email on file</span>
               {% endif %}
             </td>
             <td>
               {% if last %}
-                <span class="status-badge status-sent">sent</span> <span class="muted small">{{ last.sent_at | local_date }}</span>{% if last.has_replies %} <span class="tag tag-dark">replied</span>{% endif %}
+                <span class="status-badge status-sent">sent</span> <span class="muted small">{{ last.sent_at | local_date }}</span>{% if last.has_replies %} <span class="tag tag-dark">replied</span>{% elif c.is_bounced %} <span class="tag tag-bad">bounced</span>{% endif %}
               {% elif c.pending_draft_count %}
                 <span class="status-badge status-draft">draft pending</span>
               {% else %}
@@ -120,10 +119,12 @@
       <details class="add-role-box">
         <summary>Batch options</summary>
         <div class="form-grid">
+          {% if not resume_library_entries %}
           <label class="form-field checkbox-field">
             <input type="checkbox" name="skip_tailoring" value="1">
             <span>Skip tailoring - use my default resume as-is</span>
           </label>
+          {% endif %}
           <label class="form-field checkbox-field">
             <input type="checkbox" name="resume_only" value="1">
             <span>Resume only - don't draft an email</span>
@@ -158,6 +159,12 @@
         </div>
       </details>
 
+      {% if resume_library_entries %}
+      <label class="form-field resume-field">
+        <span>Resume to attach</span>
+        {{ resume_select('resume', resume_selected, tailor=roles|length > 0, attrs='id="resume-select" data-default="' ~ (resume_default or '') ~ '"') }}
+      </label>
+      {% endif %}
       <div class="pane-actions draft-actions">
         <button class="btn btn-primary" type="submit" id="draft-submit" disabled {% if active %}title="Wait for the running job to finish"{% endif %}>Draft emails for <span id="selected-count">0</span> selected</button>
         <span class="muted small" id="draft-hint">Tick at least one recruiter.</span>
@@ -165,7 +172,7 @@
     </form>
 
     <details class="add-role-box" {% if request.args.get('add_role') %}open{% endif %}>
-      <summary>Add a role discovery missed</summary>
+      <summary>Add a role by hand</summary>
       <form method="post" action="{{ url_for('companies.add_opening', company_id=company.id) }}" class="add-role-form">
         <div class="form-grid">
           <label class="form-field"><span>Title</span><input type="text" name="title" required placeholder="Software Engineer, New Grad"></label>
@@ -179,9 +186,13 @@
   {% elif not active %}
   <section class="draft-card">
     <h2>No recruiters yet</h2>
-    <p class="muted"><a href="{{ url_for('imports.index') }}">Import a spreadsheet</a> with this company's recruiters to get started.</p>
+    <p class="muted">Add a recruiter's email from this company's card in the <a href="{{ url_for('leads.board') }}">Need email</a> column, or <a href="{{ url_for('imports.index') }}">import a list</a>.</p>
   </section>
   {% endif %}
+
+  {% if batches or runs or other_companies %}
+  <details class="more-box" id="more" {% if highlight_batch or highlight_run %}open{% endif %}>
+    <summary>More <span class="muted">· {% if batches %}{{ batches | length }} draft batch{{ 'es' if batches | length != 1 }}{% endif %}{% if batches and runs %}, {% endif %}{% if runs %}{{ runs | length }} import{{ 's' if runs | length != 1 }}{% endif %}{% if other_companies %}{% if batches or runs %}, {% endif %}merge{% endif %}</span></summary>
 
   {# ---------- Batches ---------- #}
   {% if batches %}
@@ -202,7 +213,7 @@
       <span class="pill">{{ batch.contacts_selected }} selected</span>
       <span class="pill">{{ batch.emails_found }} email{{ 's' if batch.emails_found != 1 }} found</span>
       <span class="pill">{{ batch.drafts_created }} draft{{ 's' if batch.drafts_created != 1 }}</span>
-      <span class="tag">{{ batch.resume_variant }} resume</span>
+      <span class="tag">{{ batch.resume_label }} resume</span>
       {% if batch.resume_only %}<span class="tag tag-dark">resume only</span>{% endif %}
       {% if batch.tone and batch.tone != 'direct' %}<span class="tag">{{ batch.tone }} tone</span>{% endif %}
       {% if batch.skip_persuasion %}<span class="tag">generic persuasion line</span>{% endif %}
@@ -255,10 +266,8 @@
     <h3 class="section-heading">Openings found</h3>
     <ul class="openings">
       {% for opening in run.openings %}
-      <li class="{% if opening.is_best_match %}opening-best{% endif %}">
+      <li>
         {% if opening.url %}<a href="{{ opening.url }}" target="_blank" rel="noopener">{{ opening.title }}</a>{% else %}{{ opening.title }}{% endif %}
-        {% if opening.is_best_match %}<span class="tag tag-dark">best fit</span>{% endif %}
-        {% if opening.relevance_score is not none %}<span class="tag">{{ opening.relevance_score }}% fit</span>{% endif %}
         <span class="badge badge-board">{{ opening.source_board or 'Unknown' }}</span>
         {% if opening.location %}<span class="muted">· {{ opening.location }}</span>{% endif %}
         {% if opening.description_snippet %}<div class="muted small">{{ opening.description_snippet }}</div>{% endif %}
@@ -291,6 +300,8 @@
       </select>
       <button class="btn btn-secondary" type="submit" {% if active %}disabled{% endif %}>Merge</button>
     </form>
+  </details>
+  {% endif %}
   </details>
   {% endif %}
 </div>

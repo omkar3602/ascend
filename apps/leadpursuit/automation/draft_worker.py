@@ -2,9 +2,8 @@
 per-recipient EmailMessage drafts.
 
 Claim-before-work queue, same pattern as the rest of this app's background
-work. Contacts arrive from /import with an email already attached - there is
-no Apollo/Hunter reveal step here; anyone without an email is simply not
-draftable. Order of operations: partition by who has an email, fetch the
+work. Contacts arrive (from an import or the leads board) with an email
+already attached; anyone without one is simply not draftable. Order of operations: partition by who has an email, fetch the
 posting if the role is an imported link, tailor and render the resume once,
 write a single role-level email, then copy it per recipient with the
 greeting filled in.
@@ -32,7 +31,7 @@ from models import (
     ResumeProfile,
 )
 from ats_boards import ats_name
-from services import drafting, gmail_client, llm, naming, opening_fetch, resume_render, resume_tailor
+from services import drafting, gmail_client, llm, naming, opening_fetch, resume_library, resume_render, resume_tailor
 
 log = logging.getLogger(__name__)
 
@@ -131,7 +130,7 @@ def _process_batch(app, batch_id):
             _finish(ctx, RUN_FAILED)
             return
 
-        reachable = _step_reveal(ctx, contacts)
+        reachable = _step_reachable(ctx, contacts)
         if not reachable:
             ctx.note("None of the selected contacts has an email on file - no drafts created")
             _finish(ctx, RUN_COMPLETED_WITH_ERRORS)
@@ -164,12 +163,15 @@ def _finish(ctx, status):
 
 # --- steps -----------------------------------------------------------------
 
-def _step_reveal(ctx, contacts):
+def _step_reachable(ctx, contacts):
     """Partition the selected contacts by whether they have an email.
     Nothing is looked up here - imported contacts always arrive with one;
     anyone without one just can't be drafted."""
-    reachable = [c for c in contacts if c.email]
+    reachable = [c for c in contacts if c.email and not c.is_bounced]
     missing = [c for c in contacts if not c.email]
+    bounced = [c for c in contacts if c.email and c.is_bounced]
+    if bounced:
+        ctx.note(f"Last email bounced for {', '.join(c.display_name for c in bounced)} - not drafted")
     if missing:
         ctx.note(f"No email on file for {', '.join(c.display_name for c in missing)} - not drafted")
     ctx.row.emails_found = len(reachable)
@@ -202,39 +204,60 @@ def _step_fetch_opening(ctx, company, opening):
 
 
 def _step_resume(ctx, company, opening, profile):
-    """Tailor (if there's a role) and render once. Returns the content that
-    was rendered, for the per-message snapshot."""
+    """Pick and prepare the one resume the whole batch attaches. Returns the
+    content that was rendered, for the per-message snapshot.
+
+    batch.resume_choice (the dropdown) decides: a library resume is attached
+    byte for byte; "auto" matches the role title against the library;
+    "tailor" (or no choice, unless skip_tailoring) AI-tailors the profile."""
     batch = ctx.row
     content = profile.to_dict()
     variant = "default"
-    if opening is not None and batch.skip_tailoring:
+    title = opening.title if opening else None
+    choice = batch.resume_choice
+    entry = None
+    if choice and choice != resume_library.TAILOR:
+        entry = resume_library.pick(choice, title)
+        if entry is None:
+            ctx.note(f"\"{choice}\" isn't in your resume library any more - attaching your default resume")
+    wants_tailoring = opening is not None and choice in (None, resume_library.TAILOR)
+    if choice == resume_library.TAILOR and opening is None:
+        ctx.note("No posting to tailor to - attaching a resume from your library instead")
+        entry = resume_library.pick(resume_library.AUTO)
+    if opening is not None and batch.skip_tailoring and choice is None:
         ctx.note("Skipping resume tailoring - sending the default resume as-is")
-    elif opening is not None:
+        wants_tailoring = False
+    if wants_tailoring:
         try:
             tailored = resume_tailor.tailor_resume(content, _opening_dict(opening))
             content = resume_tailor.apply_tailoring(content, tailored)
             variant = "tailored"
         except Exception as exc:  # noqa: BLE001
             ctx.note(f"Resume tailoring failed ({exc}); using the default resume")
+            entry = resume_library.pick(resume_library.AUTO, title)
 
+    # If tailoring can't produce one page, fall back to the library resume
+    # that best fits this role rather than a generic default.
+    fallback = resume_library.pick(resume_library.AUTO, title)
+    fallback_path = fallback.path if fallback else resume_library.default_path()
     out_path = os.path.join(
         config.RESUMES_DIR, str(company.id), f"batch-{batch.id}", naming.resume_filename(profile.full_name, company.name)
     )
     try:
         if variant == "default":
-            # No AI touched the resume - whether because tailoring was
-            # skipped, there was no opening to tailor toward, or tailoring
-            # itself failed. "Default" should mean the user's actual resume,
-            # byte for byte - attach the file they uploaded rather than a
-            # re-render of ResumeProfile, which is a lossy, format-drifting
-            # reconstruction of it. The fitting/shortening loop never runs
-            # here either: that's an AI rewrite, which "default" exists to
-            # avoid.
-            if os.path.exists(config.DEFAULT_RESUME_PATH):
+            # No AI touched the resume. Attach a real file byte for byte -
+            # never a re-render of ResumeProfile, which is a lossy,
+            # format-drifting reconstruction of it - and never run the
+            # shortening loop, which is an AI rewrite.
+            source = entry.path if entry else resume_library.default_path()
+            if source:
                 os.makedirs(os.path.dirname(out_path), exist_ok=True)
-                shutil.copyfile(config.DEFAULT_RESUME_PATH, out_path)
+                shutil.copyfile(source, out_path)
+                if entry:
+                    variant = "library"
+                    batch.resume_name = entry.label
             else:
-                ctx.note("No default resume file on record (Settings) - rendering from your profile instead")
+                ctx.note("No resume in your library (Settings) - rendering from your profile instead")
                 _, pages = resume_render.render_resume_pdf(content, out_path)
                 if pages > resume_render.MAX_PAGES:
                     ctx.note(f"Default resume is {pages} pages - attached as-is since tailoring/shortening is skipped")
@@ -242,16 +265,15 @@ def _step_resume(ctx, company, opening, profile):
             # Hard check lives in resume_render.fit_to_one_page(): a
             # tailored resume that's still over one page after several
             # rewrite passes is rejected outright, not sent as-is. content
-            # comes back None when it fell back to the exact default resume
-            # file instead - nothing derived from `content` was actually
-            # used, so relabel the variant to match what's really attached.
+            # comes back None when it fell back to the fallback file instead.
             content, pages, notes = resume_render.fit_to_one_page(
-                content, out_path, _opening_dict(opening), config.DEFAULT_RESUME_PATH
+                content, out_path, _opening_dict(opening), fallback_path
             )
             for note in notes:
                 ctx.note(note)
             if content is None:
-                variant = "default"
+                variant = "library" if fallback else "default"
+                batch.resume_name = fallback.label if fallback else None
                 content = profile.to_dict()
         batch.resume_file_path = out_path
     except Exception as exc:  # noqa: BLE001

@@ -1,21 +1,18 @@
-"""Past-companies list, the company page (where recruiters and a role get
-picked and drafted), manual roles, draft batches, and merging.
+"""The company page (where recruiters and a role get picked and drafted),
+manual roles, draft batches, and merging.
 
-Companies, contacts, and openings all arrive via /import now - there is no
-Apollo/Hunter-backed search here anymore. This module only reads and acts on
-what import already created.
+Companies, contacts, and openings arrive from /import, Find startups, or the
+leads board. This module only reads and acts on what those created.
 """
 import json
 import os
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
-from sqlalchemy import func
 
 import config
 from ats_boards import ats_name
 from db import db
 from models import (
-    MSG_SENT,
     Company,
     Contact,
     DraftBatch,
@@ -24,51 +21,9 @@ from models import (
     ResumeProfile,
     SearchRun,
 )
-from services import dedupe, drafting
+from services import dedupe, drafting, resume_library
 
 companies_bp = Blueprint("companies", __name__, url_prefix="/companies")
-
-
-@companies_bp.route("")
-def list_companies():
-    q = (request.args.get("q") or "").strip()
-    query = Company.query
-    if q:
-        query = query.filter(Company.name.ilike(f"%{q}%"))
-    companies = query.order_by(Company.updated_at.desc()).all()
-
-    run_counts = dict(
-        db.session.query(SearchRun.company_id, func.count(SearchRun.id)).group_by(SearchRun.company_id).all()
-    )
-    contact_counts = dict(
-        db.session.query(Contact.company_id, func.count(Contact.id)).group_by(Contact.company_id).all()
-    )
-    sent_counts = dict(
-        db.session.query(Contact.company_id, func.count(EmailMessage.id))
-        .join(EmailMessage, EmailMessage.contact_id == Contact.id)
-        .filter(EmailMessage.status == MSG_SENT)
-        .group_by(Contact.company_id)
-        .all()
-    )
-    draft_counts = dict(
-        db.session.query(Contact.company_id, func.count(EmailMessage.id))
-        .join(EmailMessage, EmailMessage.contact_id == Contact.id)
-        .filter(EmailMessage.status != MSG_SENT)
-        .group_by(Contact.company_id)
-        .all()
-    )
-    rows = [
-        {
-            "company": c,
-            "runs": run_counts.get(c.id, 0),
-            "contacts": contact_counts.get(c.id, 0),
-            "sent": sent_counts.get(c.id, 0),
-            "drafts": draft_counts.get(c.id, 0),
-            "latest": c.latest_run,
-        }
-        for c in companies
-    ]
-    return render_template("companies/list.html", rows=rows, q=q)
 
 
 def _active_batch(company):
@@ -80,17 +35,17 @@ def _role_choices(company):
     role imported twice shows once."""
     seen, choices = set(), []
     openings = JobOpening.query.filter_by(company_id=company.id).all()
-    # Visit the best-scored, then newest, copy of each role first so that's
-    # the one that survives de-duplication.
-    openings.sort(key=lambda o: (-(o.relevance_score or -1), -o.created_at.timestamp()))
+    # Visit the newest copy of each role first so that's the one that
+    # survives de-duplication.
+    openings.sort(key=lambda o: -o.created_at.timestamp())
     for opening in openings:
         key = ((opening.title or "").strip().lower(), (opening.url or "").strip().lower())
         if key in seen:
             continue
         seen.add(key)
         choices.append(opening)
-    # Manual roles first (the user added them on purpose), then by fit.
-    choices.sort(key=lambda o: (not o.is_manual, -(o.relevance_score or -1), -o.created_at.timestamp()))
+    # Manual roles first (the user added them on purpose), then newest.
+    choices.sort(key=lambda o: (not o.is_manual, -o.created_at.timestamp()))
     return choices
 
 
@@ -110,10 +65,15 @@ def detail(company_id):
         contacts_by_run.setdefault(contact.first_surfaced_run_id, []).append(contact)
 
     roles = _role_choices(company)
-    preselected = None
-    if runs and runs[0].best_opening is not None:
-        best = runs[0].best_opening
-        preselected = next((r.id for r in roles if r.title == best.title and r.url == best.url), None)
+    # Same default as the leads board's one-tap draft: the newest posting link.
+    linked = [r for r in roles if r.url]
+    preselected = max(linked, key=lambda r: r.id).id if linked else None
+    # The resume dropdown follows the role picker: each role suggests the
+    # library resume matching its title, general outreach the default.
+    default = resume_library.default_entry()
+    resume_for = {r.id: (resume_library.guess(r.title) or default) for r in roles}
+    resume_for = {k: v.key for k, v in resume_for.items() if v}
+    resume_default = default.key if default else None
 
     others = Company.query.filter(Company.id != company.id).order_by(Company.name.asc()).all()
     return render_template(
@@ -126,6 +86,9 @@ def detail(company_id):
         contacts_by_run=contacts_by_run,
         roles=roles,
         preselected_role_id=preselected,
+        resume_for=resume_for,
+        resume_default=resume_default,
+        resume_selected=resume_for.get(preselected, resume_default),
         other_companies=others,
         highlight_run=request.args.get("run", type=int),
         highlight_batch=request.args.get("batch", type=int),
@@ -257,6 +220,7 @@ def create_batch(company_id):
         contact_ids_json=json.dumps(contact_ids),
         contacts_selected=len(contact_ids),
         skip_tailoring=bool(request.form.get("skip_tailoring")),
+        resume_choice=resume_library.valid_choice(request.form.get("resume")),
         resume_only=bool(request.form.get("resume_only")),
         skip_persuasion=skip_persuasion,
         force_general_outreach=bool(request.form.get("force_general_outreach")) if opening else False,

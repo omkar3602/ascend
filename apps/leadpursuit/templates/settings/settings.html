@@ -36,24 +36,34 @@
     {% endif %}
   </div>
 
-  <h2 class="section-heading">Default resume PDF</h2>
-  <p class="muted">The exact file attached whenever a batch doesn't tailor - "Skip tailoring," general outreach with no role selected, or tailoring that failed. Uploaded once here, never regenerated, so it can't drift from what you actually wrote.</p>
-  <div class="card">
-    {% if default_resume %}
-      <div>On file: {{ default_resume.size_kb }} KB, uploaded {{ default_resume.modified | timeago }}.
-        <a href="{{ url_for('settings.default_resume_file') }}" target="_blank" rel="noopener">Download</a>
-      </div>
-    {% else %}
-      <div class="muted">No default resume uploaded yet - until you do, "Skip tailoring" batches fall back to rendering from the structured fields below.</div>
-    {% endif %}
-    <form method="post" action="{{ url_for('settings.upload_default_resume') }}" enctype="multipart/form-data" class="inline-form" style="margin-top:8px">
-      <input type="file" name="default_resume_pdf" accept="application/pdf" required>
-      <button class="btn btn-secondary" type="submit">{% if default_resume %}Replace{% else %}Upload{% endif %}</button>
+  <h2 class="section-heading" id="resume-library">Resume library</h2>
+  <p class="muted">Your finished resumes, one per kind of role. Whichever you pick when drafting is attached exactly as-is. "Auto-match" picks the one whose name matches the job title, falling back to your default.</p>
+  <div class="card library-card">
+    {% if library %}
+    <form method="post" action="{{ url_for('settings.set_default_resume') }}" class="library-list">
+      {% for row in library %}
+      <label class="library-row">
+        <input type="radio" name="key" value="{{ row.entry.key }}" {% if row.is_default %}checked{% endif %} onchange="this.form.submit()">
+        <span class="library-name">{{ row.entry.label }}</span>
+        {% if row.is_default %}<span class="tag tag-good">default</span>{% endif %}
+        <span class="muted small">{{ row.size_kb }} KB</span>
+        <a class="small" href="{{ url_for('settings.library_file', key=row.entry.key) }}" target="_blank" rel="noopener">View</a>
+      </label>
+      {% endfor %}
     </form>
+    {% else %}
+    <div class="muted">No resumes yet. Add one below - until you do, untailored emails are rendered from your profile.</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('settings.upload_library_resume') }}" enctype="multipart/form-data" class="library-upload">
+      <input type="text" name="label" placeholder="Role, e.g. Software Engineer" required autocomplete="off">
+      <input type="file" name="resume_pdf" accept="application/pdf" required>
+      <button class="btn btn-secondary" type="submit">Add or replace</button>
+    </form>
+    <div class="muted small">Same name replaces that resume. Files live in <code>instance/resume_library/</code>; to remove one, delete its folder there.</div>
   </div>
 
   <h2 class="section-heading">Resume profile</h2>
-  <p class="muted">Used for AI tailoring and for the email's background/persuasion lines - not for the attachment when the default resume PDF above is on file. The tailoring step may rewrite your summary and bullet wording for a specific opening, but it can't add facts that aren't here.</p>
+  <p class="muted">Used for the email's background/persuasion lines, and for "Tailor to the posting" resumes - not when you attach one from the library above. The tailoring step may rewrite your summary and bullet wording for a specific opening, but it can't add facts that aren't here.</p>
 
   <details class="import-box" {% if not profile.is_filled_in %}open{% endif %}>
     <summary>Import from pasted resume text</summary>

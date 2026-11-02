@@ -28,12 +28,13 @@
   </header>
 
   {% if message.status_message %}<div class="error-msg">{{ message.status_message }}</div>{% endif %}
+  {% if message.bounced %}<div class="error-msg">This email bounced, so {{ contact.email }} didn't receive it. Add a different address from this lead's card on the Leads board.</div>{% endif %}
 
   <div class="attachment-box">
     <div>
       <strong>Resume:</strong>
       {% if message.resume_file_path %}
-        <a href="{{ url_for('inbox.resume_pdf', message_id=message.id) }}" target="_blank" rel="noopener">{{ message.resume_variant }}.pdf</a>
+        <a href="{{ url_for('inbox.resume_pdf', message_id=message.id) }}" target="_blank" rel="noopener">{{ message.resume_label }}.pdf</a>
         {% if message.resume_variant == 'tailored' and message.opening %}<span class="muted">· tailored for {{ message.opening.title }}</span>{% endif %}
       {% else %}
         <span class="error-text">none attached</span> <span class="muted">(fill in your resume on Settings and draft again)</span>
@@ -69,9 +70,9 @@
   <div class="thread">
     {% if message.thread_messages %}
       {% for tm in message.thread_messages %}
-      <div class="thread-msg thread-{{ tm.direction }}">
+      <div class="thread-msg thread-{{ tm.direction }}{% if tm.delivery_notice %} thread-notice{% endif %}">
         <div class="thread-meta">
-          <strong>{{ 'You' if tm.direction == 'outbound' else (tm.from_address or contact.display_name) }}</strong>
+          <strong>{{ 'You' if tm.direction == 'outbound' else (tm.from_address or contact.display_name) }}</strong>{% if tm.delivery_notice %} <span class="tag {{ 'tag-bad' if tm.delivery_notice == 'bounce' else 'tag-warn' }}">{{ 'automatic: bounced' if tm.delivery_notice == 'bounce' else 'automatic: delayed' }}</span>{% endif %}
           <span class="muted">{{ tm.internal_date | local_dt }}</span>
         </div>
         {% if tm.subject and tm.subject != message.subject %}<div class="thread-subject">{{ tm.subject }}</div>{% endif %}
@@ -85,7 +86,7 @@
         <div class="thread-body">{{ message.body_text }}</div>
       </div>
     {% endif %}
-    {% if message.status == 'sent' and not message.has_replies %}
+    {% if message.status == 'sent' and not message.has_replies and not message.bounced %}
     <div class="muted small thread-waiting">No reply yet. Replies are pulled in automatically every couple of minutes.</div>
     {% endif %}
   </div>

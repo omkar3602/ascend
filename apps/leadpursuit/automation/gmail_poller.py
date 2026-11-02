@@ -14,7 +14,7 @@ from datetime import datetime
 
 from db import db
 from models import MSG_SENT, EmailMessage, ThreadMessage
-from services import gmail_client
+from services import bounce, gmail_client
 
 log = logging.getLogger(__name__)
 
@@ -99,12 +99,16 @@ def _sync_thread(app, message, my_email):
             continue
         parsed = gmail_client.parse_message(raw)
         direction = "outbound" if parsed["from_address"] == my_email else "inbound"
+        notice = None
+        if direction == "inbound":
+            notice = bounce.classify(parsed["from_address"], parsed["subject"], parsed["body_text"])
         db.session.add(
             ThreadMessage(
                 email_message_id=message.id,
                 gmail_message_id=parsed["gmail_message_id"],
                 gmail_thread_id=parsed["gmail_thread_id"],
                 direction=direction,
+                delivery_notice=notice,
                 from_address=parsed["from_display"] or parsed["from_address"],
                 to_address=parsed["to_address"],
                 subject=parsed["subject"],
@@ -115,6 +119,6 @@ def _sync_thread(app, message, my_email):
             )
         )
         known.add(raw.get("id"))
-        if direction == "inbound":
+        if direction == "inbound" and not notice:
             new_inbound += 1
     return new_inbound

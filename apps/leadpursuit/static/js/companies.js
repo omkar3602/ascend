@@ -59,6 +59,19 @@
   function setAll(on) { checks.forEach(function (c) { if (!c.disabled) c.checked = on; }); refresh(); }
 
   form.addEventListener("change", refresh);
+
+  // The resume dropdown follows the role picker (each role suggests the
+  // library resume matching its title) until you pick a resume yourself.
+  var resumeSelect = document.getElementById("resume-select");
+  var resumeTouched = false;
+  if (resumeSelect) {
+    resumeSelect.addEventListener("change", function () { resumeTouched = true; });
+    form.addEventListener("change", function (e) {
+      if (resumeTouched || e.target.name !== "opening_id") return;
+      var suggested = e.target.getAttribute("data-resume");
+      if (suggested) resumeSelect.value = suggested;
+    });
+  }
   if (checkAll) checkAll.addEventListener("change", function () { setAll(checkAll.checked); });
   form.parentNode.addEventListener("click", function (e) {
     var a = e.target.closest("[data-action]");

@@ -15,7 +15,7 @@ def _seed():
     )
     db.session.add(run)
     db.session.commit()
-    opening = JobOpening(search_run_id=run.id, company_id=company.id, source="import", title="Backend Engineer", url="https://boards.greenhouse.io/stripe/1", source_board="Greenhouse", is_best_match=True, relevance_score=82)
+    opening = JobOpening(search_run_id=run.id, company_id=company.id, source="import", title="Backend Engineer", url="https://boards.greenhouse.io/stripe/1", source_board="Greenhouse")
     contact = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:jane@stripe.com", first_name="Jane", last_name="Doe", full_name="Jane Doe", title="Recruiter", email="jane@stripe.com", email_source="import", linkedin_url="https://linkedin.com/in/jane")
     db.session.add_all([opening, contact])
     db.session.commit()
@@ -30,14 +30,15 @@ def test_pages_render(client, app):
     opening = JobOpening.query.one()
     for url in ["/", "/inbox", "/inbox?folder=sent", "/inbox?folder=all", f"/inbox/{msg.id}", f"/inbox/{msg.id}/pane",
                 "/inbox/live-status", "/inbox/list",
-                "/companies", "/import", f"/companies/{company.id}", f"/companies/{company.id}/status",
+                "/leads", "/startups", "/import", f"/companies/{company.id}", f"/companies/{company.id}/status",
                 "/settings"]:
         resp = client.get(url, follow_redirects=True)
         assert resp.status_code == 200, url
     page = client.get(f"/companies/{company.id}").get_data(as_text=True)
-    assert "No email on file for Sam Roe" in page and "best fit" in page and "Jane Doe" in page
-    assert 'name="contact_ids"' in page and 'name="opening_id"' in page and "82% fit" in page
-    # the best-fit opening is preselected in the role picker
+    assert "No email on file for Sam Roe" in page and "Jane Doe" in page
+    assert 'name="contact_ids"' in page and 'name="opening_id"' in page
+    assert client.get("/companies").status_code == 404  # the old History page is gone
+    # the newest opening with a link is preselected in the role picker
     assert f'value="{opening.id}" checked' in page
     inbox = client.get(f"/inbox/{msg.id}").get_data(as_text=True)
     assert "Backend Engineer at Stripe" in inbox and "tailored.pdf" not in inbox  # no file on disk yet
@@ -66,7 +67,7 @@ def test_prefix_middleware_serves_both_stripped_and_unstripped_paths(app, client
         unstripped = client.get("/mail/inbox")
         assert stripped.status_code == 200 and unstripped.status_code == 200
         html = stripped.get_data(as_text=True)
-        assert 'href="/mail/import"' in html
+        assert 'href="/mail/leads"' in html
         assert 'href="/mail/static/css/style.css"' in html
     finally:
         app.wsgi_app = original
@@ -77,7 +78,7 @@ def test_manual_role_is_created_and_pickable(client, app):
     resp = client.post(f"/companies/{company.id}/openings", data={"title": "Platform Engineer", "url": "https://jobs.lever.co/stripe/9", "description": "Go services"})
     assert resp.status_code == 302
     manual = JobOpening.query.filter_by(source="manual").one()
-    assert manual.search_run_id is None and manual.source_board == "Lever" and manual.relevance_score is None
+    assert manual.search_run_id is None and manual.source_board == "Lever"
     page = client.get(f"/companies/{company.id}").get_data(as_text=True)
     assert "Platform Engineer" in page and "added by you" in page
     # a bad URL is rejected, a missing title is rejected

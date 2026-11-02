@@ -3,10 +3,10 @@ from datetime import datetime
 
 from db import db
 
-# SearchRun.status values. The status column *is* the work queue: the search
-# worker claims the oldest "queued" row and flips it to "running" before doing
-# any work, so a crash mid-run leaves a visibly stuck row rather than a
-# silently re-runnable one.
+# SearchRun/DraftBatch status values. For DraftBatch the status column *is*
+# the work queue: the draft worker claims the oldest "queued" row and flips it
+# to "running" before doing any work, so a crash mid-run leaves a visibly
+# stuck row rather than a silently re-runnable one.
 RUN_QUEUED = "queued"
 RUN_RUNNING = "running"
 RUN_COMPLETED = "completed"
@@ -31,7 +31,6 @@ class Company(db.Model):
     # The dedup key: lowercase, punctuation stripped, legal suffixes dropped.
     normalized_name = db.Column(db.String(255), nullable=False, unique=True, index=True)
     domain = db.Column(db.String(255), index=True)
-    apollo_organization_id = db.Column(db.String(64), index=True)
     careers_url = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(
@@ -55,9 +54,9 @@ class SearchRun(db.Model):
     company_id = db.Column(
         db.Integer, db.ForeignKey("companies.id"), nullable=False, index=True
     )
-    # "search" = Apollo/discovery run; "import" = rows from a spreadsheet the
-    # user supplied (query_text holds the file name). Imports are created
-    # already completed - the work happens in their draft batches.
+    # How a set of contacts arrived: "import" = rows from a spreadsheet
+    # (query_text holds the file name) or "added by hand" from the board.
+    # Always created already completed - the work happens in draft batches.
     kind = db.Column(db.String(16), nullable=False, default="search")
     query_text = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(24), nullable=False, default=RUN_QUEUED, index=True)
@@ -93,19 +92,10 @@ class SearchRun(db.Model):
     def append_step_log(self, line):
         self.step_log = f"{self.step_log}\n{line}" if self.step_log else line
 
-    @property
-    def best_opening(self):
-        for opening in self.openings:
-            if opening.is_best_match:
-                return opening
-        return None
-
-
 class Contact(db.Model):
     __tablename__ = "contacts"
-    # A recruiter who turns up in two searches of the same company is the
-    # same row both times. dedupe_key is Apollo's stable person id when we
-    # have it, else a normalized "name:first|last" fallback.
+    # The same recruiter imported twice is the same row both times.
+    # dedupe_key is "email:<address>".
     __table_args__ = (
         db.UniqueConstraint("company_id", "dedupe_key", name="uq_contact_company_dedupe_key"),
     )
@@ -117,24 +107,16 @@ class Contact(db.Model):
     first_surfaced_run_id = db.Column(
         db.Integer, db.ForeignKey("search_runs.id"), nullable=False
     )
-    apollo_person_id = db.Column(db.String(64), index=True)
     dedupe_key = db.Column(db.String(320), nullable=False)
     first_name = db.Column(db.String(120))
-    # Full last name is only known after enrichment; Apollo's search response
-    # obfuscates it ("D***"). Keep both so the list is readable before reveal.
     last_name = db.Column(db.String(120))
-    last_name_obfuscated = db.Column(db.String(120))
     full_name = db.Column(db.String(255))
     title = db.Column(db.String(255))
-    # Apollo search says whether it has an email on file, without revealing
-    # it - lets the user prefer contacts that are actually reachable.
-    apollo_has_email = db.Column(db.Boolean)
-    # Display-only convenience link from Apollo's data. Never automated.
+    # Display-only convenience link. Never automated.
     linkedin_url = db.Column(db.Text)
     email = db.Column(db.String(320), index=True)
-    email_source = db.Column(db.String(20))  # "apollo" | "hunter" | None
-    email_status = db.Column(db.String(30))  # provider's verification label, passthrough
-    email_confidence = db.Column(db.Integer)  # Hunter's 0-100 score, when it applies
+    email_source = db.Column(db.String(20))  # "import" | "manual"
+    email_status = db.Column(db.String(30))  # "provided"
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     company = db.relationship("Company", back_populates="contacts")
@@ -142,13 +124,12 @@ class Contact(db.Model):
 
     @property
     def display_name(self):
-        last = self.last_name or self.last_name_obfuscated
-        joined = " ".join(p for p in (self.first_name, last) if p)
+        joined = " ".join(p for p in (self.first_name, self.last_name) if p)
         return self.full_name or joined or "Unknown"
 
     @property
     def initials(self):
-        parts = [p for p in (self.first_name, self.last_name or self.last_name_obfuscated) if p]
+        parts = [p for p in (self.first_name, self.last_name) if p]
         if not parts and self.full_name:
             parts = self.full_name.split()
         return "".join(p[0].upper() for p in parts[:2] if p[0].isalnum()) or "?"
@@ -157,6 +138,14 @@ class Contact(db.Model):
     def last_sent_message(self):
         sent = [m for m in self.messages if m.status == MSG_SENT and m.sent_at]
         return max(sent, key=lambda m: m.sent_at) if sent else None
+
+    @property
+    def is_bounced(self):
+        """The newest email to this address failed and they've never replied."""
+        sent = [m for m in self.messages if m.status == MSG_SENT and m.sent_at]
+        if not sent or any(m.has_replies for m in sent):
+            return False
+        return max(sent, key=lambda m: m.sent_at).bounced
 
     @property
     def pending_draft_count(self):
@@ -172,16 +161,12 @@ class JobOpening(db.Model):
     company_id = db.Column(
         db.Integer, db.ForeignKey("companies.id"), nullable=False, index=True
     )
-    source = db.Column(db.String(20), nullable=False, default="discovered")  # discovered | manual
+    source = db.Column(db.String(20), nullable=False, default="import")  # import | manual
     title = db.Column(db.String(500), nullable=False)
     url = db.Column(db.Text)
     location = db.Column(db.String(255))
     description_snippet = db.Column(db.Text)
     source_board = db.Column(db.String(100))
-    # 0-100 fit against the profile, from discovery. Null for manual roles.
-    relevance_score = db.Column(db.Integer)
-    # Highest-scoring opening of its run; preselected in the role picker.
-    is_best_match = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     run = db.relationship("SearchRun", back_populates="openings")
@@ -253,24 +238,27 @@ class EmailMessage(db.Model):
 
     @property
     def reply_count(self):
-        return sum(1 for m in self.thread_messages if m.direction == "inbound")
+        return sum(1 for m in self.thread_messages if m.direction == "inbound" and not m.delivery_notice)
 
     @property
     def has_replies(self):
         return self.reply_count > 0
 
     @property
-    def is_editable(self):
-        return self.status in (MSG_DRAFT, MSG_FAILED)
+    def bounced(self):
+        return any(m.delivery_notice == "bounce" for m in self.thread_messages)
 
     @property
-    def resume_snapshot(self):
-        if not self.resume_snapshot_json:
-            return None
-        try:
-            return json.loads(self.resume_snapshot_json)
-        except ValueError:
-            return None
+    def delivery_delayed(self):
+        return not self.bounced and any(m.delivery_notice == "delay" for m in self.thread_messages)
+
+    @property
+    def resume_label(self):
+        return self.batch.resume_label if self.batch else self.resume_variant
+
+    @property
+    def is_editable(self):
+        return self.status in (MSG_DRAFT, MSG_FAILED)
 
 
 class DraftBatch(db.Model):
@@ -331,6 +319,12 @@ class DraftBatch(db.Model):
     # non-AI-personalized body would look like, so editing it is editing a
     # real preview rather than guessing at the auto-drafted text.
     body_override = db.Column(db.Text)
+    # The resume dropdown: a resume_library key (attached as-is), "auto"
+    # (match the role title), or "tailor" (AI-tailor the profile). Null =
+    # the older behaviour, driven by skip_tailoring.
+    resume_choice = db.Column(db.String(64))
+    # Label of the library resume actually attached, for display.
+    resume_name = db.Column(db.String(64))
 
     company = db.relationship("Company", backref=db.backref("batches", order_by="desc(DraftBatch.created_at)"))
     opening = db.relationship("JobOpening")
@@ -353,6 +347,10 @@ class DraftBatch(db.Model):
 
     def append_step_log(self, line):
         self.step_log = f"{self.step_log}\n{line}" if self.step_log else line
+
+    @property
+    def resume_label(self):
+        return self.resume_name or self.resume_variant
 
     @property
     def role_label(self):
@@ -378,6 +376,9 @@ class ThreadMessage(db.Model):
     gmail_message_id = db.Column(db.String(64), nullable=False)
     gmail_thread_id = db.Column(db.String(64), nullable=False, index=True)
     direction = db.Column(db.String(10), nullable=False)  # "outbound" | "inbound"
+    # services.bounce.BOUNCE or DELAY for an automatic delivery notice; null
+    # for anything a person wrote. Notices are never counted as replies.
+    delivery_notice = db.Column(db.String(10))
     from_address = db.Column(db.String(320))
     to_address = db.Column(db.String(320))
     subject = db.Column(db.String(500))
@@ -413,6 +414,8 @@ class ResumeProfile(db.Model):
     # Free-text notes the drafter should know (target roles, graduation
     # timeline, work authorization...) that don't belong on the resume itself.
     outreach_notes = db.Column(db.Text)
+    # Which resume_library entry counts as "my default resume".
+    default_resume_key = db.Column(db.String(64))
     updated_at = db.Column(
         db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
     )
@@ -471,17 +474,3 @@ class ResumeProfile(db.Model):
             db.session.add(profile)
             db.session.commit()
         return profile
-
-
-class MergeLog(db.Model):
-    """Audit trail for manual company merges, since the absorbed row is gone."""
-
-    __tablename__ = "merge_log"
-
-    id = db.Column(db.Integer, primary_key=True)
-    absorbed_company_id_snapshot = db.Column(db.Integer, nullable=False)
-    absorbed_name_snapshot = db.Column(db.String(255), nullable=False)
-    target_company_id = db.Column(
-        db.Integer, db.ForeignKey("companies.id"), nullable=False
-    )
-    merged_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

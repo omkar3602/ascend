@@ -1,6 +1,6 @@
-// Inbox: click a row to load its reading pane in place (desktop), send /
-// save / discard from the pane, check for replies on demand, and poll an
-// open sent message for new replies.
+// Inbox: click a row to load its reading pane in place (desktop), check for
+// replies on demand, and poll an open sent message for new replies. Save /
+// send / discard live in pane.js.
 (function () {
   var root = document.getElementById("inbox");
   if (!root) return;
@@ -45,19 +45,7 @@
     if (e.state && e.state.paneUrl) loadPane(e.state.paneUrl);
   });
 
-  // Save draft via fetch so the pane doesn't reload and lose scroll position.
-  document.addEventListener("submit", function (e) {
-    var form = e.target.closest(".edit-form");
-    if (!form) return;
-    e.preventDefault();
-    var btn = form.querySelector('button[type="submit"]');
-    ES.busy(btn, true);
-    ES.post(form.getAttribute("action"), new FormData(form)).then(function (data) {
-      ES.busy(btn, false);
-      if (data.ok) { ES.toast("Draft saved"); updateRowFromForm(form); }
-      else ES.toast(data.error || "Couldn't save", "error");
-    });
-  });
+  ES.bindPane({ onSaved: updateRowFromForm, onDone: removeRowAndReload, refresh: refreshPane });
 
   function updateRowFromForm(form) {
     var pane = form.closest(".pane");
@@ -70,47 +58,15 @@
   }
 
   document.addEventListener("click", function (e) {
-    var btn = e.target.closest("[data-action]");
+    var btn = e.target.closest('[data-action="check-replies"]');
     if (!btn) return;
-    var action = btn.getAttribute("data-action");
-    var pane = btn.closest(".pane");
-
-    if (action === "send" && pane) {
-      var form = pane.querySelector(".edit-form");
-      if (!window.confirm("Send this email now?")) return;
-      ES.busy(btn, true);
-      // Save any edits first so what's sent is what's on screen.
-      var save = form ? ES.post(form.getAttribute("action"), new FormData(form)) : Promise.resolve({ ok: true });
-      save.then(function (saved) {
-        if (!saved.ok) throw new Error(saved.error || "Couldn't save edits");
-        return ES.post(pane.getAttribute("data-send-url"));
-      }).then(function (data) {
-        if (data.ok) { ES.toast("Sent"); removeRowAndReload(pane); }
-        else { ES.toast(data.message || data.error || "Send failed", "error"); refreshPane(); }
-      }).catch(function (err) {
-        ES.busy(btn, false);
-        ES.toast(err.message, "error");
-      });
-    }
-
-    if (action === "discard" && pane) {
-      if (!window.confirm("Discard this draft?")) return;
-      ES.busy(btn, true);
-      ES.post(pane.getAttribute("data-discard-url")).then(function (data) {
-        if (data.ok) { ES.toast("Discarded"); removeRowAndReload(pane); }
-        else { ES.busy(btn, false); ES.toast(data.error || "Couldn't discard", "error"); }
-      });
-    }
-
-    if (action === "check-replies") {
-      ES.busy(btn, true);
-      ES.post(root.getAttribute("data-check-url")).then(function (data) {
-        ES.busy(btn, false);
-        if (!data.ok) { ES.toast(data.error || "Check failed", "error"); return; }
-        ES.toast(data.new_replies ? data.new_replies + " new repl" + (data.new_replies === 1 ? "y" : "ies") : "No new replies");
-        if (data.new_replies) window.location.reload();
-      });
-    }
+    ES.busy(btn, true);
+    ES.post(root.getAttribute("data-check-url")).then(function (data) {
+      ES.busy(btn, false);
+      if (!data.ok) { ES.toast(data.error || "Check failed", "error"); return; }
+      ES.toast(data.new_replies ? data.new_replies + " new repl" + (data.new_replies === 1 ? "y" : "ies") : "No new replies");
+      if (data.new_replies) window.location.reload();
+    });
   });
 
   function removeRowAndReload(pane) {

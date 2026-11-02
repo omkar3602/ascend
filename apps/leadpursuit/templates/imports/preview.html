@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_resume_select.html" import resume_select with context %}
 {% block title %}Import preview · Email Sender{% endblock %}
 {% block content %}
 <div class="detail-page detail-wide">
@@ -36,10 +37,12 @@
     <details class="add-role-box">
       <summary>Batch options (applied to every batch this import creates)</summary>
       <div class="form-grid">
+        {% if not resume_library_entries %}
         <label class="form-field checkbox-field">
           <input type="checkbox" name="skip_tailoring" value="1">
           <span>Skip tailoring - use my default resume as-is</span>
         </label>
+        {% endif %}
         <label class="form-field checkbox-field">
           <input type="checkbox" name="resume_only" value="1">
           <span>Resume only - don't draft an email</span>
@@ -78,12 +81,18 @@
       {% endif %}
     </details>
 
+    {% if resume_library_entries %}
+    <label class="form-field resume-field">
+      <span>Resume to attach</span>
+      {{ resume_select('resume', 'auto', auto=True, tailor=True, tailor_label='Tailor to each posting (AI)') }}
+    </label>
+    {% endif %}
     <div class="pane-actions">
       <button class="btn btn-primary" type="submit">Create {{ groups | length }} draft batch{{ 'es' if groups | length != 1 }}</button>
       <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Cancel</a>
     </div>
   </form>
-  <p class="muted small">Drafting starts right away in the background. No Apollo or Hunter credits are used - emails come from your sheet.</p>
+  <p class="muted small">Drafting starts right away in the background. Each draft shows up under Draft ready on the Leads board.</p>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/import_preview.js') }}"></script>{% endblock %}

@@ -1,2 +1,0 @@
-# TODO
-- [ ] Merge both apps

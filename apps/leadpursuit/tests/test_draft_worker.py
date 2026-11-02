@@ -30,7 +30,7 @@ def seeded(app):
     db.session.add(company); db.session.commit()
     run = SearchRun(company_id=company.id, query_text="Stripe", status="completed")
     db.session.add(run); db.session.commit()
-    opening = JobOpening(search_run_id=run.id, company_id=company.id, title="Backend Engineer", relevance_score=80)
+    opening = JobOpening(search_run_id=run.id, company_id=company.id, title="Backend Engineer")
     jane = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:jane@stripe.com", first_name="Jane", last_name="Doe", full_name="Jane Doe", email="jane@stripe.com", email_source="import")
     sam = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:sam@stripe.com", first_name="Sam", last_name="Roe", full_name="Sam Roe")  # no email - can't be drafted
     other = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:nope@stripe.com", first_name="Nope", email="nope@stripe.com")
@@ -402,7 +402,7 @@ def test_skip_tailoring_falls_back_to_rendering_when_no_default_file_is_uploaded
 
     batch = db.session.get(DraftBatch, batch.id)
     assert batch.resume_file_path is not None
-    assert "No default resume file on record" in batch.step_log
+    assert "No resume in your library" in batch.step_log
     assert "2 pages" in batch.step_log
     assert "attached as-is" in batch.step_log
 

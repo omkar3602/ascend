@@ -75,74 +75,52 @@ def test_form_from_profile_wraps_a_legacy_flat_skill_list_for_editing(client, ap
     assert "&#34;Python&#34;" in page and "&#34;Flask&#34;" in page
 
 
-# --- default resume PDF (upload / download / delete) -------------------------
+# --- resume library (list / upload / default / view) -------------------------
 
-def test_settings_page_shows_no_default_resume_by_default(client, app):
-    assert not os.path.exists(config.DEFAULT_RESUME_PATH)
+def test_settings_page_shows_an_empty_library(client, app):
     page = client.get("/settings").get_data(as_text=True)
-    assert "No default resume uploaded yet" in page
+    assert "Resume library" in page and "No resumes yet" in page
 
 
-def test_upload_default_resume_saves_the_exact_bytes(client, app):
-    original = b"%PDF-1.5 fake resume bytes"
-    resp = client.post(
-        "/settings/resume/default",
-        data={"default_resume_pdf": (io.BytesIO(original), "resume.pdf")},
-        content_type="multipart/form-data",
-    )
+def test_upload_adds_to_the_library_with_the_exact_bytes_and_replaces_by_name(client, app):
+    from services import resume_library
+
+    original = b"%PDF-1.5 software resume"
+    resp = client.post("/settings/resumes", data={"label": "Software Engineer", "resume_pdf": (io.BytesIO(original), "x.pdf")},
+                       content_type="multipart/form-data")
     assert resp.status_code == 302
-    assert os.path.exists(config.DEFAULT_RESUME_PATH)
-    with open(config.DEFAULT_RESUME_PATH, "rb") as fh:
+    entry = resume_library.get("Software_Engineer")
+    with open(entry.path, "rb") as fh:
         assert fh.read() == original
-
+    client.post("/settings/resumes", data={"label": "software engineer!", "resume_pdf": (io.BytesIO(b"%PDF-new"), "y.pdf")},
+                content_type="multipart/form-data")
+    assert [e.key for e in resume_library.entries()] == ["Software_Engineer"]
+    with open(resume_library.get("Software_Engineer").path, "rb") as fh:
+        assert fh.read() == b"%PDF-new"
     page = client.get("/settings").get_data(as_text=True)
-    assert "On file:" in page
+    assert "Software Engineer" in page and "default" in page
 
 
-def test_upload_default_resume_rejects_non_pdf(client, app):
-    resp = client.post(
-        "/settings/resume/default",
-        data={"default_resume_pdf": (io.BytesIO(b"not a pdf"), "resume.txt")},
-        content_type="multipart/form-data",
-    )
-    assert resp.status_code == 302
-    assert not os.path.exists(config.DEFAULT_RESUME_PATH)
+def test_upload_rejects_non_pdf_and_missing_file(client, app):
+    from services import resume_library
+
+    client.post("/settings/resumes", data={"label": "X", "resume_pdf": (io.BytesIO(b"nope"), "x.txt")}, content_type="multipart/form-data")
+    client.post("/settings/resumes", data={"label": "X"}, content_type="multipart/form-data")
+    assert resume_library.entries() == []
 
 
-def test_upload_default_resume_requires_a_file(client, app):
-    resp = client.post("/settings/resume/default", data={}, content_type="multipart/form-data")
-    assert resp.status_code == 302
-    assert not os.path.exists(config.DEFAULT_RESUME_PATH)
-
-
-def test_default_resume_file_download_uses_the_profile_name(client, app):
+def test_set_default_and_view_a_library_resume(client, app, library):
     profile = ResumeProfile.get_or_create()
     profile.full_name = "Omkar Jahagirdar"
     from db import db
     db.session.commit()
 
-    client.post(
-        "/settings/resume/default",
-        data={"default_resume_pdf": (io.BytesIO(b"%PDF-x"), "resume.pdf")},
-        content_type="multipart/form-data",
-    )
-    resp = client.get("/settings/resume/default.pdf")
-    assert resp.status_code == 200
-    assert resp.data == b"%PDF-x"
+    client.post("/settings/resumes/default", data={"key": "Data_Engineer"})
+    assert ResumeProfile.get_or_create().default_resume_key == "Data_Engineer"
+    client.post("/settings/resumes/default", data={"key": "../../etc"})  # not in the library -> ignored
+    assert ResumeProfile.get_or_create().default_resume_key == "Data_Engineer"
+
+    resp = client.get("/settings/resumes/Data_Engineer.pdf")
+    assert resp.status_code == 200 and resp.data == b"%PDF-Data_Engineer"
     assert "Omkar_Jahagirdar.pdf" in resp.headers.get("Content-Disposition", "")
-
-
-def test_default_resume_file_404s_when_none_uploaded(client, app):
-    assert client.get("/settings/resume/default.pdf").status_code == 404
-
-
-def test_delete_default_resume(client, app):
-    client.post(
-        "/settings/resume/default",
-        data={"default_resume_pdf": (io.BytesIO(b"%PDF-x"), "resume.pdf")},
-        content_type="multipart/form-data",
-    )
-    assert os.path.exists(config.DEFAULT_RESUME_PATH)
-    resp = client.delete("/settings/resume/default")
-    assert resp.status_code == 200 and resp.get_json()["ok"] is True
-    assert not os.path.exists(config.DEFAULT_RESUME_PATH)
+    assert client.get("/settings/resumes/Nope.pdf").status_code == 404

@@ -1,6 +1,5 @@
 """Spreadsheet import: you supply company + opening link + recruiter name +
-email; the app fetches the posting, tailors, drafts. Bypasses Apollo/Hunter
-entirely (no credits), and needs no search run first.
+email; the app fetches the posting, tailors, drafts.
 
 Two steps so nothing is created from a mis-read sheet: upload -> preview the
 groups it found (and the rows it will skip) -> confirm. The preview carries
@@ -13,7 +12,7 @@ from flask import Blueprint, flash, jsonify, redirect, render_template, request,
 from ats_boards import ats_name
 from db import db
 from models import RUN_COMPLETED, Company, Contact, DraftBatch, JobOpening, ResumeProfile, SearchRun
-from services import dedupe, drafting, import_sheet
+from services import dedupe, drafting, import_sheet, resume_library
 from services.import_sheet import Row
 
 imports_bp = Blueprint("imports", __name__, url_prefix="/import")
@@ -133,6 +132,7 @@ def confirm():
         body_override = (request.form.get("body_override") or "").strip() or None
     batch_options = dict(
         skip_tailoring=bool(request.form.get("skip_tailoring")),
+        resume_choice=resume_library.valid_choice(request.form.get("resume")),
         resume_only=bool(request.form.get("resume_only")),
         skip_persuasion=skip_persuasion,
         force_general_outreach=bool(request.form.get("force_general_outreach")),

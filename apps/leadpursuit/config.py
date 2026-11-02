@@ -29,6 +29,9 @@ GMAIL_TOKEN_PATH = os.path.join(INSTANCE_DIR, "gmail_token.json")
 # what the user actually wrote. Lives outside the database on purpose: a DB
 # wipe should never take the one thing that's expensive to reproduce.
 DEFAULT_RESUME_PATH = os.path.join(INSTANCE_DIR, "default_resume.pdf")
+# Your own finished resumes, one folder per role (e.g. Software_Engineer/),
+# each holding the PDF to attach as-is. See services/resume_library.py.
+RESUME_LIBRARY_DIR = os.path.join(INSTANCE_DIR, "resume_library")
 
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 
@@ -51,3 +54,7 @@ class Config:
     # with the WAL pragma in db.py.
     SQLALCHEMY_ENGINE_OPTIONS = {"connect_args": {"timeout": 30}}
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-secret")
+
+# Days after an email goes out with no reply before the lead shows up under
+# "Follow up".
+FOLLOW_UP_AFTER_DAYS = int(os.environ.get("FOLLOW_UP_AFTER_DAYS", "6"))

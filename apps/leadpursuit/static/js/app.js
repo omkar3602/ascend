@@ -55,3 +55,14 @@ window.ES = (function () {
 
   return { post: post, get: get, fetchHtml: fetchHtml, toast: toast, busy: busy, poll: poll };
 })();
+
+// Leads board on a phone: the stage chips slide the board sideways to that
+// column instead of jumping the whole page.
+document.addEventListener("click", function (e) {
+  var link = e.target.closest(".kanban-jump a");
+  if (!link) return;
+  var col = document.querySelector(link.getAttribute("href"));
+  if (!col) return;
+  e.preventDefault();
+  col.parentNode.scrollTo({ left: col.offsetLeft - 16, behavior: "smooth" });
+});

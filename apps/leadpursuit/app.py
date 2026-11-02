@@ -13,7 +13,7 @@ from config import Config
 from db import db
 from models import MSG_DRAFT, EmailMessage
 from routes import register_blueprints
-from services import gmail_client
+from services import gmail_client, resume_library
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
 
@@ -66,7 +66,7 @@ def create_app():
 
     @app.route("/")
     def index():
-        return redirect(url_for("inbox.inbox"))
+        return redirect(url_for("leads.board"))
 
     @app.context_processor
     def inject_nav():
@@ -74,7 +74,11 @@ def create_app():
             drafts = EmailMessage.query.filter_by(status=MSG_DRAFT).count()
         except Exception:  # noqa: BLE001 - never let a nav badge break a page
             drafts = 0
-        return {"nav_draft_count": drafts, "nav_gmail_connected": gmail_client.is_connected()}
+        return {
+            "nav_draft_count": drafts,
+            "nav_gmail_connected": gmail_client.is_connected(),
+            "resume_library_entries": resume_library.entries(),
+        }
 
     @app.template_filter("local_dt")
     def local_dt(value, fmt="%b %-d, %Y %-I:%M %p"):

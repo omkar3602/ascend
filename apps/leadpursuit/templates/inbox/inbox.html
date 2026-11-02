@@ -11,7 +11,6 @@
      data-folder="{{ folder }}"
      data-selected-id="{{ selected.id if selected else '' }}">
   <aside class="inbox-folders">
-    <a class="btn btn-primary btn-block" href="{{ url_for('imports.index') }}">Import recruiters</a>
     <nav class="folder-list">
       {% for key, label in folders %}
       <a class="folder {% if key == folder %}active{% endif %}" href="{{ url_for('inbox.inbox', folder=key, company=company_id, batch=batch_id) }}">
@@ -54,10 +53,10 @@
     {% else %}
       <div class="pane-empty">
         <div class="pane-empty-title">Nothing selected</div>
-        <div class="muted">Pick a message on the left{% if folder == 'drafts' and not messages %}, or <a href="{{ url_for('imports.index') }}">import a spreadsheet</a>, then pick recruiters on the company page{% endif %}.</div>
+        <div class="muted">{% if folder == 'drafts' and not messages %}No drafts yet. Tap <strong>Draft email</strong> on a lead in <a href="{{ url_for('leads.board') }}">Leads</a> and it shows up here.{% else %}Pick a message on the left.{% endif %}</div>
       </div>
     {% endif %}
   </section>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/inbox.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/pane.js') }}"></script><script src="{{ url_for('static', filename='js/inbox.js') }}"></script>{% endblock %}

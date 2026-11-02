@@ -65,7 +65,7 @@ def _folder_query(folder, company_id=None, batch_id=None):
     elif folder == "replies":
         replied = (
             db.session.query(ThreadMessage.email_message_id)
-            .filter(ThreadMessage.direction == "inbound")
+            .filter(ThreadMessage.direction == "inbound", ThreadMessage.delivery_notice.is_(None))
             .distinct()
         )
         query = query.filter(EmailMessage.id.in_(replied)).order_by(EmailMessage.updated_at.desc())

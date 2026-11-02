@@ -15,8 +15,9 @@
       <span class="msg-tags">
         {% if m.status == 'failed' %}<span class="status-badge status-failed">failed</span>{% endif %}
         {% if m.status == 'sending' %}<span class="status-badge status-sending">sending</span>{% endif %}
+        {% if m.bounced %}<span class="tag tag-bad">bounced</span>{% elif m.delivery_delayed %}<span class="tag tag-warn">delivery delayed</span>{% endif %}
         {% if m.has_replies %}<span class="tag tag-dark">{{ m.reply_count }} repl{{ 'y' if m.reply_count == 1 else 'ies' }}</span>{% endif %}
-        <span class="tag">{{ m.resume_variant }} resume</span>
+        <span class="tag">{{ m.resume_label }} resume</span>
         {% if m.opening %}<span class="tag">{{ m.opening.title | truncate(36) }}</span>{% endif %}
       </span>
     </span>
