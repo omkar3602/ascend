@@ -5,10 +5,11 @@ Prompts live in prompts/*.md and are re-read on every call.
 """
 import json
 import os
+import re
 
 import config
 from services import latex, llm, pdf_text
-from services.schema import Resume, ShortenResult, TailorResult
+from services.schema import DEFAULT_ORDER, SECTIONS, Resume, ShortenResult, TailorResult
 
 MAX_SHORTEN_ATTEMPTS = 3
 
@@ -59,10 +60,29 @@ def _norm(text):
     return " ".join((text or "").replace("**", "").lower().split())
 
 
+def _same_company(a, b):
+    """Loose match for a company name the model trimmed or expanded
+    ("SculptSoft LLC." vs "SculptSoft")."""
+    a, b = (re.sub(r"[^a-z0-9 ]", "", _norm(x)).split() for x in (a, b))
+    return bool(a and b) and (a[0] == b[0] or set(a) <= set(b) or set(b) <= set(a))
+
+
+def keep_section_order(base, resume):
+    """Sections stay in the base resume's order. A summary the base didn't
+    have (asked for in the instructions) goes first."""
+    order = [s for s in base.get("section_order") or DEFAULT_ORDER if s in SECTIONS]
+    for section in SECTIONS:
+        if section not in order and resume.get(section):
+            order.insert(0, section) if section == "summary" else order.append(section)
+    return order
+
+
 def enforce_facts(base, resume):
     """Put back anything the model isn't allowed to change: the header,
-    education, and each job's title/company/dates/location. A job that
-    doesn't match one in the base resume is dropped. Returns (resume, notes)."""
+    education, the section order, and each job's title/company/dates/
+    location. A job is matched to the base by company + title, then company
+    + dates, then company alone; one that matches nothing is dropped.
+    Returns (resume, notes)."""
     notes = []
     resume = dict(resume)
     resume["name"] = base["name"]
@@ -76,10 +96,15 @@ def enforce_facts(base, resume):
              and _norm(b["company"]) == _norm(job.get("company")) and _norm(b["title"]) == _norm(job.get("title"))),
             None,
         )
-        if match is None:  # titles reworded: fall back to company + dates
+        if match is None:  # title reworded: fall back to company + dates
             match = next(
                 (i for i, b in enumerate(base_jobs) if i not in used
                  and _norm(b["company"]) == _norm(job.get("company")) and _norm(b.get("dates")) == _norm(job.get("dates"))),
+                None,
+            )
+        if match is None:  # title and dates both changed: the first unused job at that company
+            match = next(
+                (i for i, b in enumerate(base_jobs) if i not in used and _same_company(b["company"], job.get("company"))),
                 None,
             )
         if match is None:
@@ -89,8 +114,16 @@ def enforce_facts(base, resume):
         b = base_jobs[match]
         if _norm(b["title"]) != _norm(job.get("title")):
             notes.append(f"Kept your real title \"{b['title']}\" (the model had changed it)")
-        kept.append({**job, **{k: b.get(k, "") for k in ("title", "company", "dates", "location")}})
-    resume["experience"] = kept
+        if _norm(b.get("dates")) != _norm(job.get("dates")):
+            notes.append(f"Kept your real dates for {b['company']} ({b.get('dates')})")
+        kept.append((match, {**job, **{k: b.get(k, "") for k in ("title", "company", "dates", "location")}}))
+    # Jobs stay in the base resume's (reverse-chronological) order.
+    resume["experience"] = [job for _, job in sorted(kept, key=lambda pair: pair[0])]
+    order = keep_section_order(base, resume)
+    asked = [x for x in resume.get("section_order") or [] if x in order]
+    if asked != [x for x in order if x in asked]:
+        notes.append("Kept your sections in their original order")
+    resume["section_order"] = order
     return resume, notes
 
 

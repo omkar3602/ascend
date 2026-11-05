@@ -48,3 +48,50 @@ def test_fit_one_page_asks_the_model_to_cut_until_it_fits(monkeypatch, tmp_path)
     assert pages == 1 and level == 0 and len(calls) == 1
     assert calls[0][0] > 1 and calls[0][1]  # told how far it ran over
     assert "Trimmed each job to two bullets" in notes
+
+
+def test_job_with_changed_title_and_dates_is_restored_not_dropped():
+    base = sample_resume()
+    base["experience"][1]["company"] = "SculptSoft LLC."
+    model = copy.deepcopy(base)
+    job = model["experience"][1]
+    job.update(title="AI/ML Intern (Backend Streaming)", company="SculptSoft", dates="Summer 2025")
+    job["bullets"] = ["Rewritten bullet."]
+
+    fixed, notes = tailor.enforce_facts(base, model)
+    restored = fixed["experience"][1]
+    assert len(fixed["experience"]) == 4
+    assert (restored["title"], restored["company"], restored["dates"]) == (
+        base["experience"][1]["title"], "SculptSoft LLC.", base["experience"][1]["dates"])
+    assert restored["bullets"] == ["Rewritten bullet."]
+    assert any("real title" in n for n in notes) and any("real dates" in n for n in notes)
+    assert not any("Removed" in n for n in notes)
+
+
+def test_jobs_keep_the_base_order():
+    base = sample_resume()
+    model = copy.deepcopy(base)
+    model["experience"].reverse()
+    fixed, _ = tailor.enforce_facts(base, model)
+    assert [j["company"] for j in fixed["experience"]] == [j["company"] for j in base["experience"]]
+
+
+def test_sections_keep_the_base_order():
+    base = sample_resume()
+    model = copy.deepcopy(base)
+    model["section_order"] = ["skills", "experience", "projects", "education"]  # education moved to the end
+    fixed, notes = tailor.enforce_facts(base, model)
+    assert fixed["section_order"] == ["education", "skills", "experience", "projects"]
+    assert "Kept your sections in their original order" in notes
+
+
+def test_a_requested_summary_goes_first_and_unchanged_order_adds_no_note():
+    base = sample_resume()
+    model = copy.deepcopy(base)
+    model["summary"] = "Backend engineer focused on Go services."
+    fixed, notes = tailor.enforce_facts(base, model)
+    assert fixed["section_order"] == ["summary", "education", "skills", "experience", "projects"]
+    assert not any("sections" in n for n in notes)
+    model["summary"] = ""
+    fixed, notes = tailor.enforce_facts(base, model)
+    assert fixed["section_order"] == base["section_order"] and not any("sections" in n for n in notes)
