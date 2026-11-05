@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layout">
+  <section class="card">
+    <h1>Tailor a resume</h1>
+    {% if not entries %}
+    <p class="muted">Add a base resume first on <a href="{{ url_for('library_page') }}">Base resumes</a>.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('create_job') }}" class="stack" id="tailor-form">
+      <label class="field">
+        <span>Base resume</span>
+        <select name="base" required>
+          {% for e in entries %}<option value="{{ e.key }}" {% if prefill.base_key == e.key %}selected{% endif %}>{{ e.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>Job description</span>
+        <textarea name="job_description" rows="14" required placeholder="Paste the full posting - responsibilities, requirements, nice-to-haves.">{{ prefill.job_description or '' }}</textarea>
+      </label>
+      <label class="field">
+        <span>Your instructions <span class="muted">(optional)</span></span>
+        <textarea name="instructions" rows="4" placeholder="e.g. Lead with backend work. Drop the BERT internship. Mention I'm open to relocating to Austin.">{{ prefill.instructions or '' }}</textarea>
+      </label>
+      <button class="btn btn-primary" type="submit" {% if not llm_ready %}disabled{% endif %}>Tailor resume</button>
+      <p class="muted small">Takes about a minute, using {{ model }}. Facts, numbers, titles and dates always come from your base resume.</p>
+    </form>
+    {% endif %}
+  </section>
+  {% include "_history.html" %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // One click: the button stays disabled while the request goes out.
+  document.getElementById("tailor-form")?.addEventListener("submit", function (e) {
+    var btn = e.target.querySelector("button[type=submit]");
+    btn.disabled = true; btn.textContent = "Starting…";
+  });
+</script>
+{% endblock %}

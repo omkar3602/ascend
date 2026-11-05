@@ -1,0 +1,6 @@
+flask
+openai
+pydantic
+python-dotenv
+pypdf
+pdfplumber

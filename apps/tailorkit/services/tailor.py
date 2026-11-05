@@ -1,0 +1,120 @@
+"""The three model calls (read a base resume, tailor, shorten) and the
+one-page loop that ties tailoring to the LaTeX render.
+
+Prompts live in prompts/*.md and are re-read on every call.
+"""
+import json
+import os
+
+import config
+from services import latex, llm, pdf_text
+from services.schema import Resume, ShortenResult, TailorResult
+
+MAX_SHORTEN_ATTEMPTS = 3
+
+
+def load_prompt(name):
+    with open(os.path.join(config.PROMPTS_DIR, f"{name}.md"), encoding="utf-8") as fh:
+        return fh.read().strip()
+
+
+def extract_resume(pdf_path):
+    text, links = pdf_text.extract(pdf_path)
+    user = f"RESUME TEXT:\n{text}\n\nHYPERLINKS IN THE PDF:\n" + ("\n".join(links) or "(none)")
+    result = llm.complete_json(load_prompt("extract"), user, Resume, max_tokens=8000, temperature=0)
+    return result.model_dump()
+
+
+def _block(title, body):
+    return f"=== {title} ===\n{body.strip() if isinstance(body, str) else json.dumps(body, indent=2)}\n"
+
+
+def tailor(base, job_description, instructions, current=None):
+    """Returns a TailorResult. With `current` (a previous tailored resume),
+    the instructions are a revision of that draft rather than a fresh start."""
+    parts = [_block("BASE RESUME", base), _block("JOB DESCRIPTION", job_description)]
+    if current is not None:
+        parts.append(_block("CURRENT TAILORED DRAFT", current))
+        parts.append(_block(
+            "CANDIDATE INSTRUCTIONS",
+            "Revise the CURRENT TAILORED DRAFT as follows, keeping everything else about it the same. "
+            "The BASE RESUME is still the source of truth for facts.\n\n" + (instructions or "(none)"),
+        ))
+    else:
+        parts.append(_block("CANDIDATE INSTRUCTIONS", instructions or "(none)"))
+    return llm.complete_json(load_prompt("tailor"), "\n".join(parts), TailorResult, max_tokens=8000, temperature=0.3)
+
+
+def shorten(resume, job_description, instructions, pages, overflow):
+    parts = [
+        _block("RESUME", resume),
+        _block("JOB DESCRIPTION", job_description),
+        _block("CANDIDATE INSTRUCTIONS", instructions or "(none)"),
+        _block("OVERFLOW", f"Typeset length: {pages} pages. Text that spilled past page one:\n{overflow or '(unknown)'}"),
+    ]
+    return llm.complete_json(load_prompt("shorten"), "\n".join(parts), ShortenResult, max_tokens=8000, temperature=0.2)
+
+
+def _norm(text):
+    return " ".join((text or "").replace("**", "").lower().split())
+
+
+def enforce_facts(base, resume):
+    """Put back anything the model isn't allowed to change: the header,
+    education, and each job's title/company/dates/location. A job that
+    doesn't match one in the base resume is dropped. Returns (resume, notes)."""
+    notes = []
+    resume = dict(resume)
+    resume["name"] = base["name"]
+    resume["contact"] = base.get("contact") or []
+    resume["education"] = base.get("education") or []
+    base_jobs = base.get("experience") or []
+    kept, used = [], set()
+    for job in resume.get("experience") or []:
+        match = next(
+            (i for i, b in enumerate(base_jobs) if i not in used
+             and _norm(b["company"]) == _norm(job.get("company")) and _norm(b["title"]) == _norm(job.get("title"))),
+            None,
+        )
+        if match is None:  # titles reworded: fall back to company + dates
+            match = next(
+                (i for i, b in enumerate(base_jobs) if i not in used
+                 and _norm(b["company"]) == _norm(job.get("company")) and _norm(b.get("dates")) == _norm(job.get("dates"))),
+                None,
+            )
+        if match is None:
+            notes.append(f"Removed \"{job.get('title')} at {job.get('company')}\" - it isn't in your base resume")
+            continue
+        used.add(match)
+        b = base_jobs[match]
+        if _norm(b["title"]) != _norm(job.get("title")):
+            notes.append(f"Kept your real title \"{b['title']}\" (the model had changed it)")
+        kept.append({**job, **{k: b.get(k, "") for k in ("title", "company", "dates", "location")}})
+    resume["experience"] = kept
+    return resume, notes
+
+
+def fit_one_page(resume, out_dir, base, job_description, instructions, progress=lambda step: None):
+    """Render; while it's over a page, ask the model to cut, then fall back to
+    tighter spacing. Returns (resume, pages, level, notes)."""
+    notes = []
+    level = 0
+    pdf = latex.compile_pdf(latex.render_tex(resume, level), out_dir)
+    pages, overflow = latex.page_info(pdf)
+    attempt = 0
+    while pages > 1 and attempt < MAX_SHORTEN_ATTEMPTS:
+        attempt += 1
+        progress(f"Over one page - trimming (pass {attempt})")
+        result = shorten(resume, job_description, instructions, pages, overflow)
+        resume, fact_notes = enforce_facts(base, result.resume.model_dump())
+        notes += result.changes + fact_notes
+        pdf = latex.compile_pdf(latex.render_tex(resume, level), out_dir)
+        pages, overflow = latex.page_info(pdf)
+    while pages > 1 and level < len(latex.LEVELS) - 1:
+        level += 1
+        pdf = latex.compile_pdf(latex.render_tex(resume, level), out_dir)
+        pages, overflow = latex.page_info(pdf)
+        notes.append("Tightened line spacing" + (" and dropped to 10pt type" if latex.LEVELS[level]["font_size"] < 11 else "") + " to fit one page")
+    if pages > 1:
+        notes.append(f"Still {pages} pages after every fitting step - try asking for fewer projects or bullets")
+    return resume, pages, level, notes

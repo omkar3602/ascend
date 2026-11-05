@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ job.company or 'Resume' }} · Resume Tailor{% endblock %}
+{% block content %}
+<div class="layout">
+  <section class="card">
+    <div class="job-head">
+      <div>
+        <h1>{{ job.company or 'Tailored resume' }}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
+        <p class="muted small">From <strong>{{ job.base_label }}</strong> · {{ job.created_at | when }}{% if job.parent_id %} · revision of <a href="{{ url_for('show_job', job_id=job.parent_id) }}">an earlier version</a>{% endif %}</p>
+      </div>
+      {% if job.status == 'done' %}
+      <div class="actions">
+        <a class="btn btn-primary" href="{{ url_for('job_pdf', job_id=job.id, download=1) }}">Download PDF</a>
+        <a class="btn btn-secondary" href="{{ url_for('job_tex', job_id=job.id) }}">.tex</a>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if job.status in ('queued', 'running') %}
+    <div class="working" id="working" data-status-url="{{ url_for('job_status', job_id=job.id) }}">
+      <span class="spinner"></span> <span id="step">{{ job.step }}…</span>
+    </div>
+    {% elif job.status == 'failed' %}
+    <div class="flash flash-error">{{ job.error }}</div>
+    <a class="btn btn-secondary" href="{{ url_for('index', **{'from': job.id}) }}">Edit and try again</a>
+    {% else %}
+    {% if job.pages and job.pages > 1 %}<div class="flash flash-error">This came out at {{ job.pages }} pages. Ask for fewer projects or bullets below.</div>{% endif %}
+    <iframe class="pdf" src="{{ url_for('job_pdf', job_id=job.id) }}#view=FitH" title="Tailored resume"></iframe>
+    <a class="small muted" href="{{ url_for('job_pdf', job_id=job.id) }}" target="_blank" rel="noopener">Open the PDF in a new tab ↗</a>
+
+    <form method="post" action="{{ url_for('revise_job', job_id=job.id) }}" class="stack revise">
+      <label class="field">
+        <span>Revise</span>
+        <textarea name="instructions" rows="3" required placeholder="e.g. Put the AutoApply project first. Make the Sonata bullets more about data engineering."></textarea>
+      </label>
+      <button class="btn btn-secondary" type="submit">Make a revised version</button>
+    </form>
+    {% endif %}
+
+    {% if job.changes %}
+    <h2>What changed</h2>
+    <ul class="notes">{% for c in job.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if job.notes %}
+    <h2>Fitting and checks</h2>
+    <ul class="notes muted">{% for n in job.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    <details class="inputs">
+      <summary>Inputs</summary>
+      {% if job.instructions %}<h3>Instructions</h3><pre>{{ job.instructions }}</pre>{% endif %}
+      <h3>Job description</h3><pre>{{ job.job_description }}</pre>
+      <div class="actions">
+        <a class="btn btn-secondary" href="{{ url_for('index', **{'from': job.id}) }}">Start over from these inputs</a>
+        <form method="post" action="{{ url_for('delete_job', job_id=job.id) }}" onsubmit="return confirm('Delete this resume?')">
+          <button class="btn btn-secondary btn-danger" type="submit">Delete</button>
+        </form>
+      </div>
+    </details>
+  </section>
+  {% include "_history.html" %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  // Poll until the job finishes, then reload to show the PDF.
+  (function () {
+    var box = document.getElementById("working");
+    if (!box) return;
+    var url = box.getAttribute("data-status-url"), stepEl = document.getElementById("step");
+    function tick() {
+      fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === "done" || d.status === "failed") { location.reload(); return; }
+        stepEl.textContent = d.step + "…";
+        setTimeout(tick, 2000);
+      }, function () { setTimeout(tick, 4000); });
+    }
+    setTimeout(tick, 1500);
+  })();
+</script>
+{% endblock %}
