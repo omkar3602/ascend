@@ -38,3 +38,7 @@ def test_tighter_levels_fit_more(tmp_path):
     long = sample_resume(bullets_per_job=6, projects=3)
     counts = [latex.page_info(latex.compile_pdf(latex.render_tex(long, lvl), str(tmp_path / str(lvl))))[0] for lvl in range(3)]
     assert counts[0] > 1 and counts == sorted(counts, reverse=True)
+
+
+def test_control_characters_become_spaces():
+    assert latex.escape("Primary\x14Languages") == "Primary Languages"

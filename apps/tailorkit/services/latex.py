@@ -53,6 +53,10 @@ def _escape_char(ch):
         return _ESCAPES[ch]
     if ch in _UNICODE:
         return _UNICODE[ch]
+    if unicodedata.category(ch) == "Cc":
+        # Control characters (e.g. a garbled em dash coming out as U+0014)
+        # stop pdflatex outright; a space is the safe stand-in.
+        return " "
     if ord(ch) < 128 or ch in _SAFE_UNICODE:
         return ch
     # Anything else: its closest ASCII form, or nothing (pdflatex would
