@@ -222,12 +222,15 @@ def get_profile_email():
 
 
 def _build_mime(to_email, subject, body_text, to_name=None, from_name=None,
-                attachment_path=None, attachment_filename=None):
+                attachment_path=None, attachment_filename=None, extra_headers=None):
     sender = get_profile_email()
     msg = MIMEMultipart("mixed")
     msg["To"] = formataddr((to_name, to_email)) if to_name else to_email
     msg["From"] = formataddr((from_name, sender)) if from_name else sender
     msg["Subject"] = subject
+    for name, value in (extra_headers or {}).items():
+        if value:
+            msg[name] = value
     msg.attach(MIMEText(body_text, "plain", "utf-8"))
 
     if attachment_path:
@@ -250,6 +253,28 @@ def send_email(to_email, subject, body_text, to_name=None, from_name=None,
     gmail_thread_id)."""
     raw = _build_mime(to_email, subject, body_text, to_name, from_name, attachment_path, attachment_filename)
     sent = get_service().users().messages().send(userId="me", body={"raw": raw}).execute()
+    return sent.get("id"), sent.get("threadId")
+
+
+def reply_subject(subject):
+    subject = (subject or "").strip()
+    return subject if subject.lower().startswith("re:") else f"Re: {subject}"
+
+
+def send_reply(thread_id, to_email, subject, body_text, to_name=None, from_name=None):
+    """Reply inside an existing thread. threadId keeps it in the thread on our
+    side; In-Reply-To/References (from the thread's newest message) are what
+    thread it in the recipient's mail client. Returns (gmail_message_id,
+    gmail_thread_id)."""
+    messages = get_thread(thread_id).get("messages") or []
+    headers = ((messages[-1].get("payload") or {}).get("headers") or []) if messages else []
+    parent_id = _header(headers, "Message-ID")
+    references = " ".join(p for p in (_header(headers, "References"), parent_id) if p)
+    raw = _build_mime(
+        to_email, reply_subject(subject), body_text, to_name, from_name,
+        extra_headers={"In-Reply-To": parent_id, "References": references},
+    )
+    sent = get_service().users().messages().send(userId="me", body={"raw": raw, "threadId": thread_id}).execute()
     return sent.get("id"), sent.get("threadId")
 
 

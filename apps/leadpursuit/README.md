@@ -82,8 +82,9 @@ Open **Settings**:
 Every place you draft (a lead card, *Draft all*, the company page, the import
 preview) has a **Resume** dropdown: a specific library resume, *Auto-match*
 (the library resume whose name matches the job title, else your default), or
-*Tailor to the posting (AI)*. Cards and the company page pre-select the
-match for the role.
+*Tailor to the posting (AI)*, or *No resume (email only)*, which attaches
+nothing and swaps the closing line for one that doesn't mention an
+attachment. Cards and the company page pre-select the match for the role.
 
 ## Run
 
@@ -199,7 +200,9 @@ Folders: Drafts, Sent, Replies, Failed, All - filterable by company, and
 refreshed live. Drafts are editable per copy and stay in sync with Gmail
 Drafts; *Send* pushes your edits first and sends with the PDF attached.
 `automation/gmail_poller.py` re-reads every sent thread every two minutes;
-*Check for replies* runs it on demand.
+*Check for replies* runs it on demand. Once someone replies, a reply box
+under the thread answers them from your Gmail in the same thread (to
+whoever wrote last, no attachment).
 
 ## Data
 

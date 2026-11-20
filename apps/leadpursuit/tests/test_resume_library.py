@@ -128,3 +128,17 @@ def test_import_preview_has_the_dropdown_and_confirm_stores_it(client, app, libr
     payload = json.dumps([{"line": 2, "company": "Acme", "url": "", "name": "A", "email": "a@acme.com", "title": ""}])
     client.post("/import/confirm", data={"filename": "x.csv", "payload": payload, "resume": "Data_Scientist"})
     assert DraftBatch.query.one().resume_choice == "Data_Scientist"
+
+
+def test_no_resume_choice_attaches_nothing_and_says_so_in_the_email(app, library, monkeypatch):
+    assert resume_library.valid_choice("none") == "none"
+    batch, company, opening, profile = _batch("none", "Backend Engineer")
+    ctx = _Ctx(app, batch)
+    assert draft_worker._step_resume(ctx, company, opening, profile) is None
+    assert batch.resume_file_path is None and batch.resume_variant == "none" and not ctx.notes
+
+    seen = {}
+    monkeypatch.setattr(draft_worker.drafting, "draft_role_email",
+                        lambda *a, **kw: seen.update(kw) or {"subject": "Hi", "body_template": "Hi {first_name},"})
+    assert draft_worker._step_draft(ctx, company, opening, profile)
+    assert seen["with_resume"] is False

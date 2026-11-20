@@ -87,6 +87,9 @@
     stopThreadPoll = ES.poll(function () {
       if (!document.contains(pane)) return false;
       return ES.get(url).then(function (data) {
+        // Don't wipe a reply you're halfway through typing.
+        var typing = pane.querySelector(".reply-form textarea");
+        if (typing && typing.value.trim()) return true;
         if (data.message_count > known) { refreshPane(); return false; }
         return true;
       });

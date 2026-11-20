@@ -209,8 +209,15 @@ def _step_resume(ctx, company, opening, profile):
 
     batch.resume_choice (the dropdown) decides: a library resume is attached
     byte for byte; "auto" matches the role title against the library;
-    "tailor" (or no choice, unless skip_tailoring) AI-tailors the profile."""
+    "tailor" (or no choice, unless skip_tailoring) AI-tailors the profile;
+    "none" attaches nothing."""
     batch = ctx.row
+    if batch.resume_choice == resume_library.NONE:
+        batch.resume_variant = "none"
+        batch.resume_file_path = None
+        batch.resume_snapshot_json = None
+        commit_with_retry(ctx.app)
+        return None
     content = profile.to_dict()
     variant = "default"
     title = opening.title if opening else None
@@ -291,6 +298,7 @@ def _step_draft(ctx, company, opening, profile):
         draft = drafting.draft_role_email(
             profile.to_dict(), {"name": company.name, "domain": company.domain}, _opening_dict(opening),
             tone=batch.tone, use_generic_persuasion=batch.skip_persuasion,
+            with_resume=batch.resume_choice != resume_library.NONE,
         )
     except Exception as exc:  # noqa: BLE001
         batch.error_message = f"Drafting failed: {exc}"

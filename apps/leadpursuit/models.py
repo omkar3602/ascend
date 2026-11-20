@@ -245,6 +245,12 @@ class EmailMessage(db.Model):
         return self.reply_count > 0
 
     @property
+    def latest_reply(self):
+        """The newest message a person (not a mail server) sent back."""
+        replies = [m for m in self.thread_messages if m.direction == "inbound" and not m.delivery_notice]
+        return replies[-1] if replies else None
+
+    @property
     def bounced(self):
         return any(m.delivery_notice == "bounce" for m in self.thread_messages)
 

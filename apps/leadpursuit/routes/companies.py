@@ -173,6 +173,7 @@ def draft_email_preview(company_id):
         draft = drafting.draft_role_email(
             profile.to_dict(), {"name": company.name, "domain": company.domain}, opening_dict,
             tone=tone, use_generic_persuasion=True,
+            with_resume=request.args.get("resume") != resume_library.NONE,
         )
     except Exception as exc:  # noqa: BLE001 - the generic path has no LLM call, but stay defensive
         return jsonify({"error": str(exc)}), 400

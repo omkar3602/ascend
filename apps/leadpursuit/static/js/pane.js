@@ -2,8 +2,22 @@
 // and the leads board's review drawer. Each page says what happens after:
 //   onSaved(form)   a draft was saved
 //   onDone(pane)    the message was sent or discarded (it changed stage)
-//   refresh(pane)   a send failed; reload the pane to show the error
+//   refresh(pane)   a send failed, or a reply went out; reload the pane
 window.ES.bindPane = function (opts) {
+  // Reply to a recruiter's answer; the pane reloads to show it in the thread.
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest(".reply-form");
+    if (!form) return;
+    e.preventDefault();
+    if (!window.confirm("Send this reply now?")) return;
+    var btn = form.querySelector('button[type="submit"]');
+    ES.busy(btn, true);
+    ES.post(form.getAttribute("action"), new FormData(form)).then(function (data) {
+      if (data.ok) { ES.toast("Reply sent"); opts.refresh(form.closest(".pane")); }
+      else { ES.busy(btn, false); ES.toast(data.message || data.error || "Reply failed", "error"); }
+    });
+  });
+
   // Save draft via fetch so the pane doesn't reload and lose scroll position.
   document.addEventListener("submit", function (e) {
     var form = e.target.closest(".edit-form");

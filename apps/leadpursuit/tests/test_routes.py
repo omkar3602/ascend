@@ -288,3 +288,38 @@ def test_send_falls_back_to_plain_send_if_the_gmail_draft_is_gone(client, app, m
     assert resp.get_json()["ok"]
     sent_msg = db.session.get(EmailMessage, msg.id)
     assert sent_msg.gmail_message_id == "gmsg-fallback" and sent_msg.status == "sent"
+
+
+def test_reply_answers_the_latest_reply_in_the_same_thread(client, app, monkeypatch):
+    from datetime import datetime
+
+    from models import ThreadMessage
+    from services import gmail_client
+
+    _, _, _, msg = _seed()
+    msg.status, msg.sent_at, msg.gmail_thread_id = "sent", datetime.utcnow(), "t1"
+    db.session.add(ThreadMessage(email_message_id=msg.id, gmail_message_id="g1", gmail_thread_id="t1", direction="inbound",
+                                 from_address="Sam Lee <sam@stripe.com>", subject="Re: Backend Engineer at Stripe", body_text="Let's talk."))
+    db.session.commit()
+    assert "Send reply" in client.get(f"/inbox/{msg.id}/pane").get_data(as_text=True)
+
+    monkeypatch.setattr(gmail_client, "is_connected", lambda: True)
+    monkeypatch.setattr(gmail_client, "get_profile_email", lambda: "me@example.com")
+    monkeypatch.setattr(gmail_client, "get_thread", lambda thread_id: {"messages": []})
+    calls = []
+    monkeypatch.setattr(gmail_client, "send_reply", lambda thread_id, **kw: calls.append((thread_id, kw)) or ("g2", "t1"))
+
+    headers = {"X-Requested-With": "fetch"}
+    assert client.post(f"/inbox/{msg.id}/reply", data={"body_text": " "}, headers=headers).status_code == 400
+    resp = client.post(f"/inbox/{msg.id}/reply", data={"body_text": "Tuesday works."}, headers=headers)
+    assert resp.get_json()["ok"]
+    thread_id, kw = calls[0]
+    assert thread_id == "t1" and kw["to_email"] == "sam@stripe.com" and kw["to_name"] == "Sam Lee"
+    assert kw["body_text"] == "Tuesday works." and kw["subject"] == "Re: Backend Engineer at Stripe"
+
+
+def test_reply_needs_a_reply_to_answer(client, app):
+    _, _, _, msg = _seed()
+    resp = client.post(f"/inbox/{msg.id}/reply", data={"body_text": "Hi"}, headers={"X-Requested-With": "fetch"})
+    assert resp.status_code == 409
+    assert "Send reply" not in client.get(f"/inbox/{msg.id}/pane").get_data(as_text=True)

@@ -183,3 +183,10 @@ def test_draft_role_email_with_use_generic_persuasion_never_calls_the_model(monk
     profile = {"full_name": "Omkar", "experience": [{"company": "Acme", "bullets": ["Shipped X."]}]}
     draft = draft_role_email(profile, COMPANY, {"title": "Backend Engineer"}, use_generic_persuasion=True)
     assert "At Acme, shipped X." in draft["body_template"]
+
+
+def test_draft_without_a_resume_does_not_claim_an_attachment():
+    for tone in drafting.TONES:
+        body = draft_role_email(PROFILE, COMPANY, None, tone=tone, use_generic_persuasion=True, with_resume=False)["body_template"]
+        assert "attached" not in body.lower()
+        assert drafting.TONES[tone]["closing_no_resume"] in body

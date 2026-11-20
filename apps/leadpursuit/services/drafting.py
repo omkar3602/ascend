@@ -35,6 +35,7 @@ TONES = {
         "intro_with_opening": "I came across the {title} opening at {company} and wanted to reach out directly.",
         "intro_general": "I wanted to reach out directly about opportunities at {company}.",
         "closing": "I've attached my resume and would welcome the chance to discuss how I could contribute to the team. Happy to jump on a quick call at your convenience.",
+        "closing_no_resume": "I'd welcome the chance to discuss how I could contribute to the team, and I'm happy to send my resume. Happy to jump on a quick call at your convenience.",
         "signoff_lead": "Thanks for your time,",
         "persuasion_style": "Short sentences, plain everyday words, no corporate filler.",
     },
@@ -43,6 +44,7 @@ TONES = {
         "intro_with_opening": "I am writing to express my interest in the {title} position at {company}.",
         "intro_general": "I am writing to inquire about potential opportunities at {company}.",
         "closing": "Please find my resume attached for your consideration. I would welcome the opportunity to discuss my qualifications at a time that suits you.",
+        "closing_no_resume": "I would be glad to share my resume and would welcome the opportunity to discuss my qualifications at a time that suits you.",
         "signoff_lead": "Thank you for your time and consideration,",
         "persuasion_style": "A professional, formal register - complete sentences, no contractions.",
     },
@@ -51,6 +53,7 @@ TONES = {
         "intro_with_opening": "Saw the {title} opening at {company} and wanted to say hi.",
         "intro_general": "Wanted to reach out about opportunities at {company}.",
         "closing": "Resume's attached - happy to chat whenever works for you.",
+        "closing_no_resume": "Happy to send my resume or chat whenever works for you.",
         "signoff_lead": "Thanks!",
         "persuasion_style": "Relaxed and conversational, like a quick note to someone you'd like to work with.",
     },
@@ -210,10 +213,11 @@ def _generic_persuasion(profile):
     return "I'd welcome the chance to share more about how my experience could apply here."
 
 
-def draft_role_email(profile, company, opening=None, tone=DEFAULT_TONE, use_generic_persuasion=False):
+def draft_role_email(profile, company, opening=None, tone=DEFAULT_TONE, use_generic_persuasion=False, with_resume=True):
     """Returns {"subject", "body_template"}. Raises on API failure (unless
     use_generic_persuasion is set, in which case there's no API call to
-    fail)."""
+    fail). with_resume=False swaps the closing for one that doesn't claim an
+    attachment."""
     tone_cfg = _tone_config(tone)
     company_name = company.get("name") or "your company"
     persuasion = _generic_persuasion(profile) if use_generic_persuasion else _persuasion_line(profile, company, opening, tone_cfg)
@@ -225,7 +229,7 @@ def draft_role_email(profile, company, opening=None, tone=DEFAULT_TONE, use_gene
             f"Hi {GREETING_PLACEHOLDER},",
             " ".join(p for p in [_intro_line(company_name, opening, tone_cfg), _background_line(profile)] if p),
             persuasion,
-            tone_cfg["closing"],
+            tone_cfg["closing"] if with_resume else tone_cfg["closing_no_resume"],
             f"{tone_cfg['signoff_lead']}\n{sender_name}",
         ]
         if part

@@ -2,6 +2,7 @@
 import logging
 import os
 from datetime import datetime
+from email.utils import parseaddr
 
 from flask import (
     Blueprint,
@@ -285,16 +286,45 @@ def send(message_id):
     message.gmail_draft_id = None  # the draft is consumed by sending; nothing left to sync/delete
     message.sent_at = datetime.utcnow()
     db.session.commit()
-    # Best-effort: pull our own sent copy into the thread view right away so
-    # the conversation isn't empty until the poller's next pass.
-    try:
-        from automation.gmail_poller import _sync_thread
+    _pull_thread(message)
+    return _send_result(message, True, "Sent.", 200)
 
-        _sync_thread(None, message, gmail_client.get_profile_email())
+
+def _pull_thread(message):
+    """Best-effort: pull what we just sent into the thread view right away so
+    it doesn't wait for the poller's next pass."""
+    try:
+        gmail_poller._sync_thread(None, message, gmail_client.get_profile_email())
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
-    return _send_result(message, True, "Sent.", 200)
+
+
+@inbox_bp.route("/<int:message_id>/reply", methods=["POST"])
+def reply(message_id):
+    """Answer a recruiter's reply from the app, in the same Gmail thread. Goes
+    to whoever wrote last (it may be a colleague of the person you emailed)."""
+    message = db.session.get(EmailMessage, message_id) or abort(404)
+    body = (request.form.get("body_text") or "").strip()
+    latest = message.latest_reply
+    if message.status != MSG_SENT or not message.gmail_thread_id or latest is None:
+        return _send_result(message, False, "There's no reply to answer on this thread.", 409)
+    if not body:
+        return _send_result(message, False, "Write something before sending.", 400)
+    if not gmail_client.is_connected():
+        return _send_result(message, False, "Gmail isn't connected - connect it from Settings.", 400)
+    to_name, to_email = parseaddr(latest.from_address or "")
+    to_email = to_email or message.contact.email
+    profile = ResumeProfile.get_or_create()
+    try:
+        gmail_client.send_reply(
+            message.gmail_thread_id, to_email=to_email, subject=latest.subject or message.subject,
+            body_text=body, to_name=to_name or None, from_name=profile.full_name or None,
+        )
+    except Exception as exc:  # noqa: BLE001 - surface any send failure to the user
+        return _send_result(message, False, f"Reply failed: {exc}", 502)
+    _pull_thread(message)
+    return _send_result(message, True, "Reply sent.", 200)
 
 
 def _send_result(message, ok, text, code):

@@ -1,5 +1,6 @@
 {# The resume dropdown shown wherever an email gets drafted. Library resumes
-   are attached as-is; "auto" matches the role title; "tailor" AI-tailors. #}
+   are attached as-is; "auto" matches the role title; "tailor" AI-tailors;
+   "none" sends the email without an attachment. #}
 {% macro resume_select(name, selected, auto=False, tailor=False, tailor_label="Tailor to the posting (AI)", attrs="") %}
 <select name="{{ name }}" class="resume-select" {{ attrs | safe }}>
   {% if auto %}<option value="auto" {% if selected == 'auto' %}selected{% endif %}>Auto-match each role</option>{% endif %}
@@ -7,5 +8,6 @@
   <option value="{{ e.key }}" {% if selected == e.key %}selected{% endif %}>{{ e.label }}</option>
   {% endfor %}
   {% if tailor %}<option value="tailor" {% if selected == 'tailor' %}selected{% endif %}>{{ tailor_label }}</option>{% endif %}
+  <option value="none" {% if selected == 'none' %}selected{% endif %}>No resume (email only)</option>
 </select>
 {% endmacro %}

@@ -339,6 +339,8 @@ h3 { font-size: 15px; margin: 0; }
 .thread-subject { font-weight: 600; margin-bottom: 6px; }
 .thread-body { white-space: pre-wrap; line-height: 1.55; font-size: 14px; }
 .thread-waiting { padding: 4px 2px; }
+.reply-form { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 16px; }
+.reply-form .pane-actions { align-items: center; }
 
 /* --- phone -------------------------------------------------------------- */
 @media (max-width: 900px) {

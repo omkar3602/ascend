@@ -40,3 +40,34 @@ def test_parse_message_tolerates_missing_pieces():
     assert parsed["gmail_message_id"] == "m2"
     assert parsed["body_text"] == ""
     assert parsed["internal_date"] is None
+
+
+def test_send_reply_threads_onto_the_newest_message(monkeypatch):
+    from email import message_from_bytes
+
+    from services import gmail_client
+
+    thread = {"messages": [
+        {"payload": {"headers": [{"name": "Message-ID", "value": "<first@x>"}]}},
+        {"payload": {"headers": [{"name": "Message-ID", "value": "<second@x>"}, {"name": "References", "value": "<first@x>"}]}},
+    ]}
+    sent = {}
+
+    class _Service:
+        def users(self): return self
+        def messages(self): return self
+        def send(self, userId, body):
+            sent.update(body)
+            return self
+        def execute(self): return {"id": "m3", "threadId": "t1"}
+
+    monkeypatch.setattr(gmail_client, "get_thread", lambda thread_id: thread)
+    monkeypatch.setattr(gmail_client, "get_service", lambda: _Service())
+    monkeypatch.setattr(gmail_client, "get_profile_email", lambda: "me@example.com")
+
+    assert gmail_client.send_reply("t1", "jane@stripe.com", "Backend Engineer", "Thanks!", to_name="Jane") == ("m3", "t1")
+    assert sent["threadId"] == "t1"
+    mime = message_from_bytes(base64.urlsafe_b64decode(sent["raw"]))
+    assert mime["Subject"] == "Re: Backend Engineer"
+    assert mime["In-Reply-To"] == "<second@x>" and mime["References"] == "<first@x> <second@x>"
+    assert gmail_client.reply_subject("RE: hi") == "RE: hi"

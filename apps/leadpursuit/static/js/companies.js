@@ -96,6 +96,7 @@
     var params = [];
     if (role && role.value) params.push("opening_id=" + encodeURIComponent(role.value));
     if (toneSelect) params.push("tone=" + encodeURIComponent(toneSelect.value));
+    if (resumeSelect) params.push("resume=" + encodeURIComponent(resumeSelect.value));
     if (params.length) url += "?" + params.join("&");
     overrideStatus.textContent = "Loading the default text…";
     ES.get(url).then(function (data) {

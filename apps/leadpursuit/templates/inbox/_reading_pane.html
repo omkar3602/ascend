@@ -36,6 +36,8 @@
       {% if message.resume_file_path %}
         <a href="{{ url_for('inbox.resume_pdf', message_id=message.id) }}" target="_blank" rel="noopener">{{ message.resume_label }}.pdf</a>
         {% if message.resume_variant == 'tailored' and message.opening %}<span class="muted">· tailored for {{ message.opening.title }}</span>{% endif %}
+      {% elif message.resume_variant == 'none' %}
+        <span class="muted">none - sent as a plain email</span>
       {% else %}
         <span class="error-text">none attached</span> <span class="muted">(fill in your resume on Settings and draft again)</span>
       {% endif %}
@@ -90,5 +92,17 @@
     <div class="muted small thread-waiting">No reply yet. Replies are pulled in automatically every couple of minutes.</div>
     {% endif %}
   </div>
+  {% if message.status == 'sent' and message.latest_reply %}
+  <form class="reply-form" method="post" action="{{ url_for('inbox.reply', message_id=message.id) }}">
+    <label class="form-field">
+      <span>Reply to {{ message.latest_reply.from_address or contact.email }}</span>
+      <textarea name="body_text" rows="6" required placeholder="Write your reply…"></textarea>
+    </label>
+    <div class="pane-actions">
+      <button class="btn btn-primary" type="submit" {% if not gmail_connected %}disabled title="Connect Gmail in Settings"{% endif %}>Send reply</button>
+      <span class="muted small">Sent from your Gmail in the same thread, no attachment.</span>
+    </div>
+  </form>
+  {% endif %}
   {% endif %}
 </article>

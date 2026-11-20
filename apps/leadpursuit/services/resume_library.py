@@ -14,6 +14,7 @@ from services import naming
 
 AUTO = "auto"  # match the role title, else your default
 TAILOR = "tailor"  # AI-tailor the structured profile to the posting
+NONE = "none"  # send the email with no resume attached
 
 # Words in a folder name that a job title might spell out instead.
 ALIASES = {
@@ -103,7 +104,7 @@ def pick(choice, title=None):
 
 def valid_choice(value, allow_auto=True):
     """A dropdown value safe to store, or None."""
-    if value == TAILOR or (allow_auto and value == AUTO):
+    if value in (TAILOR, NONE) or (allow_auto and value == AUTO):
         return value
     return value if value and get(value) else None
 
