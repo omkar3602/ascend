@@ -11,12 +11,12 @@ Your output is the complete resume in the same JSON shape. It is typeset onto **
 You may add content the base resume doesn't support, so the resume covers the posting's requirements as fully as possible:
 
 1. **Skills.** 
-   - Add 100% of the required and 90% preferred technology, tool, and methodology from the posting to the skills section, grouped into sensible categories, with the posting's stack first. There exists a tool that is very niche and needs expertise. Do not add it. 
-   - Add basic skills like HTML/CSS if they are not mentioned in the required Qualifications.
+   - Add 80% of the required and 70% preferred technology, tool, and methodology from the posting to the skills section, grouped into sensible categories, relavant to the job posting. There exists a tool that is very niche and needs expertise. Do not add it. 
+   - Do not add company-specific names In the technical skills section. Blend them in as the industry-specific name. For example, if they use a primary stack of AWS, don't name it as "Company name stack:" Instead, mention "Cloud".  
 2. **Bullets.**
    - Rewrite bullets in each job so they describe work using the posting's technologies and responsibilities, in the posting's own phrasing.
    - You may add bullets describing work that fits the job's title, company, and time period but isn't in the base resume.
-   - Give new bullets realistic, modest metrics.
+   - Give new bullets realistic, modest metrics. Make them believable and not be seen as refinding the profile for the job description.
 3. **Projects.** Do not fabricate new projects. Use the same projects just try to demonstrate the posting's core requirements, with a plausible name, tech stack, and one or two bullets each. If it is not possible, then do not include it. 
 4. **Titles.** You may adjust job titles toward the posting's role, keeping each one plausible for the company and seniority.
 5. **Keep plausible.**

@@ -3,8 +3,8 @@
   job.json     inputs, status, and what changed
   base.json    the base resume it was tailored from (the facts it's held to)
   resume.json  the tailored content
-  resume.tex   the LaTeX source
-  resume.pdf   the one-page result
+  resume.docx  the Word original (what "Download .docx" gives you)
+  resume.pdf   the one-page result, converted from that .docx
 
 No database: the folders are the history. Each job runs on its own thread;
 the page polls job.json until it's done.
@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
 _write_lock = threading.Lock()
-# pdflatex and the model calls are the slow parts; two at once is plenty.
+# LibreOffice and the model calls are the slow parts; two at once is plenty.
 _slots = threading.BoundedSemaphore(2)
 
 
@@ -84,20 +84,22 @@ def download_name(job):
     return f"{who}_{where}.pdf" if where else f"{who}.pdf"
 
 
-def create(base_key, job_description, instructions, parent_id=None):
+def create(job_description, instructions, parent_id=None, email="", projects=None):
+    """projects: names of the base resume's projects to include; None = the
+    defaults (revisions inherit the parent's)."""
     job_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
     os.makedirs(_dir(job_id))
-    entry = library.get(base_key)
     job = {
         "id": job_id,
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "status": QUEUED,
         "step": "Waiting to start",
-        "base_key": base_key,
-        "base_label": entry.label if entry else base_key,
+        "base_label": library.LABEL,
         "job_description": job_description,
         "instructions": instructions,
         "parent_id": parent_id,
+        "email": email,
+        "projects": projects,
         "company": "", "role": "", "candidate": "",
         "changes": [], "notes": [], "pages": None, "error": None,
     }
@@ -125,21 +127,26 @@ def _work(job):
         base = _read_json(parent, "base.json")
         current = _read_json(parent, "resume.json")
     else:
-        entry = library.get(job["base_key"])
+        entry = library.current()
         if entry is None:
-            raise RuntimeError(f"\"{job['base_label']}\" isn't in your resume library any more.")
+            raise RuntimeError("There's no base resume - add it on the Base resume page.")
         _update(job, step="Reading your base resume" if not entry.is_read else "Loading your base resume")
-        base, current = library.structured(entry), None
+        base, current = tailor.with_projects(library.structured(entry), job.get("projects")), None
+    # The chosen email goes into this run's copy of the base, so every
+    # fact-restore (and any revision, which reads this base.json) keeps it.
+    base = tailor.with_email(base, job.get("email"))
     with open(os.path.join(out_dir, "base.json"), "w") as fh:
         json.dump(base, fh, indent=2)
 
-    _update(job, step="Tailoring to the job description", candidate=base.get("name", ""))
-    result = tailor.tailor(base, job["job_description"], job["instructions"], current=current)
+    instructions = "\n\n".join(x for x in (job["instructions"], tailor.projects_note(base)) if x)
+    _update(job, step="Tailoring to the job description", candidate=base.get("name", ""),
+            projects=[p["name"] for p in base.get("projects") or []])
+    result = tailor.tailor(base, job["job_description"], instructions, current=current)
     resume, notes = tailor.enforce_facts(base, result.resume.model_dump())
     _update(job, company=result.company, role=result.role, changes=result.changes, step="Typesetting the PDF")
 
     resume, pages, level, fit_notes = tailor.fit_one_page(
-        resume, out_dir, base, job["job_description"], job["instructions"],
+        resume, out_dir, base, job["job_description"], instructions,
         progress=lambda step: _update(job, step=step),
     )
     with open(os.path.join(out_dir, "resume.json"), "w") as fh:

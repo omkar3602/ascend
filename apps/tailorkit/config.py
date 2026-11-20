@@ -8,16 +8,16 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 INSTANCE_DIR = os.environ.get("INSTANCE_DIR") or os.path.join(BASE_DIR, "instance")
-# Your base resumes: resume_library/<Role_Name>/<file>.pdf, same layout as
-# email-sender's library. base.json beside each PDF is what the model reads.
-RESUME_LIBRARY_DIR = os.path.join(INSTANCE_DIR, "resume_library")
-# One folder per generated resume: job.json, resume.json, resume.tex, resume.pdf.
+# Your one base resume (the Software Engineer one): base_resume/<file>.pdf.
+# base.json beside the PDF is what the model reads.
+BASE_RESUME_DIR = os.path.join(INSTANCE_DIR, "base_resume")
+# One folder per generated resume: job.json, resume.json, resume.docx, resume.pdf.
 OUTPUTS_DIR = os.path.join(INSTANCE_DIR, "outputs")
 # The system prompts, kept as plain files so they can be read and edited
 # without touching code. Re-read on every call - no restart needed.
 PROMPTS_DIR = os.path.join(BASE_DIR, "prompts")
 
-for path in (INSTANCE_DIR, RESUME_LIBRARY_DIR, OUTPUTS_DIR):
+for path in (INSTANCE_DIR, BASE_RESUME_DIR, OUTPUTS_DIR):
     os.makedirs(path, exist_ok=True)
 
 # Every model call goes to one Azure OpenAI deployment, billed to your Azure
@@ -27,4 +27,15 @@ AZURE_OPENAI_ENDPOINT = os.environ.get("AZURE_OPENAI_ENDPOINT", "").strip()
 AZURE_OPENAI_API_KEY = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
 AZURE_OPENAI_DEPLOYMENT = os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-6.1-sol").strip()
 
-PDFLATEX = os.environ.get("PDFLATEX", "/Library/TeX/texbin/pdflatex")
+# The email addresses you put on resumes, comma-separated. The tailor form
+# offers them as a dropdown; the first is the default. Empty = always use
+# the one in the base resume.
+RESUME_EMAILS = [e.strip() for e in os.environ.get("RESUME_EMAILS", "").split(",") if e.strip()]
+
+# Turns each resume.docx into resume.pdf (and checks it fits one page).
+SOFFICE = os.environ.get("SOFFICE", "/Applications/LibreOffice.app/Contents/MacOS/soffice")
+
+# Projects ticked by default on the tailor form. Each is matched,
+# case-insensitively, against a project's name and bullets in the base resume.
+DEFAULT_PROJECTS = [k.strip().lower() for k in
+                    os.environ.get("DEFAULT_PROJECTS", "mobile application,bridgestone").split(",") if k.strip()]

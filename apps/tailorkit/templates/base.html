@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Resume Tailor{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}">Resume Tailor</a>
   <nav class="tabs">
     <a class="tab-link {% if request.endpoint in ('index', 'show_job') %}active{% endif %}" href="{{ url_for('index') }}">Tailor</a>
-    <a class="tab-link {% if request.endpoint == 'library_page' %}active{% endif %}" href="{{ url_for('library_page') }}">Base resumes</a>
+    <a class="tab-link {% if request.endpoint == 'library_page' %}active{% endif %}" href="{{ url_for('library_page') }}">Base resume</a>
   </nav>
 </header>
 <main class="content">

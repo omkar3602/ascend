@@ -7,7 +7,8 @@ from datetime import datetime
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from services import jobs, latex, library, llm
+import config
+from services import document, jobs, library, llm
 
 MAX_JD_CHARS = 30000
 MAX_INSTRUCTION_CHARS = 5000
@@ -41,7 +42,7 @@ def create_app():
 
     @app.context_processor
     def inject():
-        return {"llm_ready": llm.is_configured(), "model": llm.model_label()}
+        return {"llm_ready": llm.is_configured(), "model": llm.model_label(), "emails": config.RESUME_EMAILS}
 
     @app.template_filter("when")
     def when(iso):
@@ -52,35 +53,54 @@ def create_app():
 
     # --- tailoring ---------------------------------------------------------
 
+    def _index_page(prefill, status=200):
+        base = library.current()
+        names = library.project_names(base)
+        chosen = prefill.get("projects")
+        if names is not None and chosen is None:
+            chosen = library.default_projects(library.structured(base))
+        return render_template("index.html", base=base, history=jobs.all_jobs()[:30], prefill=prefill,
+                               project_names=library.ordered_projects(names, chosen or []) if names is not None else None,
+                               chosen_projects=chosen or []), status
+
     @app.route("/")
     def index():
-        prefill = jobs.load(request.args.get("from", "")) or {}
-        return render_template("index.html", entries=library.entries(), history=jobs.all_jobs()[:30], prefill=prefill)
+        return _index_page(jobs.load(request.args.get("from", "")) or {})
 
     @app.route("/jobs", methods=["POST"])
     def create_job():
-        base_key = request.form.get("base") or ""
         jd = (request.form.get("job_description") or "").strip()
         instructions = (request.form.get("instructions") or "").strip()
+        email = (request.form.get("email") or "").strip()
+        # The checkboxes are only on the form once the base resume has been
+        # read; without them (None) the run uses the default projects.
+        projects = request.form.getlist("projects") if request.form.get("projects_shown") else None
+        known = library.project_names(library.current())
         problem = None
         if not llm.is_configured():
             problem = "Add your Azure endpoint and key to the .env file first."
-        elif library.get(base_key) is None:
-            problem = "Pick a base resume."
+        elif library.current() is None:
+            problem = "Add your base resume first."
         elif len(jd) < 50:
             problem = "Paste the job description (it looks empty)."
         elif len(jd) > MAX_JD_CHARS or len(instructions) > MAX_INSTRUCTION_CHARS:
             problem = "That's too long - trim the job description to the posting itself."
+        elif email and email not in config.RESUME_EMAILS:
+            problem = "Pick one of your emails (RESUME_EMAILS in .env)."
+        elif projects and known is not None and not set(projects) <= set(known):
+            problem = "Your base resume changed - pick the projects again."
+            projects = None
         if problem:
             flash(problem, "error")
-            return render_template("index.html", entries=library.entries(), history=jobs.all_jobs()[:30],
-                                   prefill={"base_key": base_key, "job_description": jd, "instructions": instructions}), 400
-        return redirect(url_for("show_job", job_id=jobs.create(base_key, jd, instructions)))
+            return _index_page({"job_description": jd, "instructions": instructions, "email": email,
+                                "projects": projects}, 400)
+        return redirect(url_for("show_job", job_id=jobs.create(jd, instructions, email=email, projects=projects)))
 
     @app.route("/jobs/<job_id>")
     def show_job(job_id):
         job = _job_or_404(job_id)
-        return render_template("job.html", job=job, history=jobs.all_jobs()[:30])
+        has_docx = os.path.exists(jobs.path(job_id, "resume.docx"))  # older resumes were LaTeX-only
+        return render_template("job.html", job=job, history=jobs.all_jobs()[:30], has_docx=has_docx)
 
     @app.route("/jobs/<job_id>/status")
     def job_status(job_id):
@@ -96,14 +116,14 @@ def create_app():
         return send_file(pdf, mimetype="application/pdf", as_attachment=bool(request.args.get("download")),
                          download_name=jobs.download_name(job))
 
-    @app.route("/jobs/<job_id>/resume.tex")
-    def job_tex(job_id):
+    @app.route("/jobs/<job_id>/resume.docx")
+    def job_docx(job_id):
         job = _job_or_404(job_id)
-        tex = jobs.path(job_id, "resume.tex")
-        if job["status"] != jobs.DONE or not os.path.exists(tex):
+        docx = jobs.path(job_id, "resume.docx")
+        if job["status"] != jobs.DONE or not os.path.exists(docx):
             abort(404)
-        return send_file(tex, mimetype="text/plain", as_attachment=True,
-                         download_name=jobs.download_name(job).replace(".pdf", ".tex"))
+        return send_file(docx, mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                         as_attachment=True, download_name=jobs.download_name(job).replace(".pdf", ".docx"))
 
     @app.route("/jobs/<job_id>/revise", methods=["POST"])
     def revise_job(job_id):
@@ -116,7 +136,8 @@ def create_app():
         elif len(instructions) > MAX_INSTRUCTION_CHARS:
             flash("Those instructions are too long.", "error")
         else:
-            return redirect(url_for("show_job", job_id=jobs.create(job["base_key"], job["job_description"], instructions, parent_id=job_id)))
+            return redirect(url_for("show_job", job_id=jobs.create(job["job_description"], instructions, parent_id=job_id,
+                                                                  email=job.get("email", ""), projects=job.get("projects"))))
         return redirect(url_for("show_job", job_id=job_id))
 
     @app.route("/jobs/<job_id>/delete", methods=["POST"])
@@ -126,11 +147,11 @@ def create_app():
         flash("Deleted.", "info")
         return redirect(url_for("index"))
 
-    # --- base resume library ----------------------------------------------
+    # --- the base resume ---------------------------------------------------
 
     @app.route("/library")
     def library_page():
-        return render_template("library.html", entries=library.entries())
+        return render_template("library.html", base=library.current())
 
     @app.route("/library", methods=["POST"])
     def library_upload():
@@ -138,40 +159,30 @@ def create_app():
         if not upload or not (upload.filename or "").lower().endswith(".pdf"):
             flash("Choose a PDF.", "error")
         else:
-            try:
-                key = library.save_upload(request.form.get("label"), upload)
-                flash(f"Saved {key.replace('_', ' ')}. It's read the first time you tailor from it.", "info")
-            except ValueError as exc:
-                flash(str(exc), "error")
+            library.save_upload(upload)
+            flash("Replaced your base resume. It's read the next time you tailor.", "info")
         return redirect(url_for("library_page"))
 
-    def _entry_or_404(key):
-        return library.get(key) or abort(404)
+    def _base_or_404():
+        return library.current() or abort(404)
 
-    @app.route("/library/<key>/original.pdf")
-    def library_pdf(key):
-        return send_file(_entry_or_404(key).path, mimetype="application/pdf")
+    @app.route("/library/original.pdf")
+    def library_pdf():
+        return send_file(_base_or_404().path, mimetype="application/pdf")
 
-    @app.route("/library/<key>/check.pdf")
-    def library_check(key):
+    @app.route("/library/check.pdf")
+    def library_check():
         """The base resume as this app reads it, typeset with no tailoring -
         compare it with the original to catch anything misread."""
-        entry = _entry_or_404(key)
+        entry = _base_or_404()
         if not llm.is_configured() and not entry.is_read:
             abort(400)
         out_dir = os.path.join(entry.folder, ".check")
         try:
-            pdf = latex.compile_pdf(latex.render_tex(library.structured(entry, refresh=bool(request.args.get("refresh")))), out_dir)
+            pdf = document.build(library.structured(entry, refresh=bool(request.args.get("refresh"))), out_dir)
         except Exception as exc:  # noqa: BLE001
             return f"Couldn't read this resume: {exc}", 502
         return send_file(pdf, mimetype="application/pdf", max_age=0)
-
-    @app.route("/library/<key>/delete", methods=["POST"])
-    def library_delete(key):
-        entry = _entry_or_404(key)
-        library.delete(key)
-        flash(f"Removed {entry.label}.", "info")
-        return redirect(url_for("library_page"))
 
     return app
 

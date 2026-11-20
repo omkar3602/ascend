@@ -1,27 +1,26 @@
-"""Your base resumes: instance/resume_library/<Role_Name>/<file>.pdf, the
-same layout as email-sender's library (the folder name is the label).
+"""Your one base resume: instance/base_resume/<file>.pdf (the Software
+Engineer resume). Every tailored resume starts from it.
 
-The model never sees the PDF itself. The first time a resume is used, its
-text (with bold kept) is read into the structured shape and cached as
-base.json beside the PDF; replacing the PDF invalidates the cache.
+The model never sees the PDF itself. The first time it's used, its text
+(with bold kept) is read into the structured shape and cached as base.json
+beside the PDF; replacing the PDF invalidates the cache.
 """
 import hashlib
 import json
 import os
 import re
-import shutil
 from dataclasses import dataclass
 
 import config
 
 CACHE_NAME = "base.json"
+LABEL = "Software Engineer"
 
 
 @dataclass(frozen=True)
 class Entry:
-    key: str
-    label: str
     path: str
+    label: str = LABEL
 
     @property
     def folder(self):
@@ -33,50 +32,26 @@ class Entry:
 
     @property
     def is_read(self):
-        cached = _load_cache(self)
-        return cached is not None
+        return _load_cache(self) is not None
 
 
-def entries():
-    root = config.RESUME_LIBRARY_DIR
-    found = []
-    for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
-        folder = os.path.join(root, name)
-        if not os.path.isdir(folder):
-            continue
-        pdfs = sorted(f for f in os.listdir(folder) if f.lower().endswith(".pdf") and not f.startswith("."))
-        if pdfs:
-            found.append(Entry(name, name.replace("_", " "), os.path.join(folder, pdfs[0])))
-    return sorted(found, key=lambda e: e.label.lower())
+def current():
+    """The base resume, or None if there's no PDF yet."""
+    folder = config.BASE_RESUME_DIR
+    pdfs = sorted(f for f in os.listdir(folder) if f.lower().endswith(".pdf") and not f.startswith(".")) if os.path.isdir(folder) else []
+    return Entry(os.path.join(folder, pdfs[0])) if pdfs else None
 
 
-def get(key):
-    return next((e for e in entries() if e.key == key), None)
-
-
-def safe_key(label):
-    return re.sub(r"[^A-Za-z0-9]+", "_", (label or "").strip()).strip("_")[:60]
-
-
-def save_upload(label, upload):
-    """Add or replace one base resume. Returns its key."""
-    key = safe_key(label)
-    if not key:
-        raise ValueError("Give the resume a name, like Software Engineer.")
-    key = next((e.key for e in entries() if e.key.lower() == key.lower()), key)
-    folder = os.path.join(config.RESUME_LIBRARY_DIR, key)
+def save_upload(upload):
+    """Replace the base resume with an uploaded PDF."""
+    folder = config.BASE_RESUME_DIR
     os.makedirs(folder, exist_ok=True)
     for old in os.listdir(folder):
-        os.remove(os.path.join(folder, old))
+        path = os.path.join(folder, old)
+        if os.path.isfile(path):
+            os.remove(path)
     filename = os.path.basename(upload.filename or "resume.pdf")
     upload.save(os.path.join(folder, re.sub(r"[^A-Za-z0-9._-]+", "_", filename) or "resume.pdf"))
-    return key
-
-
-def delete(key):
-    entry = get(key)
-    if entry:
-        shutil.rmtree(entry.folder)
 
 
 def _sha(path):
@@ -106,3 +81,31 @@ def structured(entry, refresh=False):
     with open(entry.cache_path, "w") as fh:
         json.dump({"source_sha": _sha(entry.path), "resume": resume}, fh, indent=2)
     return resume
+
+
+def project_names(entry):
+    """The base resume's project names, or None if it hasn't been read yet
+    (the form can't list them until then)."""
+    cached = _load_cache(entry) if entry else None
+    return None if cached is None else [p["name"] for p in cached.get("projects") or []]
+
+
+def default_projects(resume):
+    """Names of the projects ticked by default, in config.DEFAULT_PROJECTS
+    order: each keyword picks the first project whose name or bullets
+    contain it. If none match (the resume changed), all of them."""
+    projects = resume.get("projects") or []
+    picked = []
+    for key in config.DEFAULT_PROJECTS:
+        for p in projects:
+            if p["name"] not in picked and key in " ".join([p["name"], *(p.get("bullets") or [])]).lower():
+                picked.append(p["name"])
+                break
+    return picked or [p["name"] for p in projects]
+
+
+def ordered_projects(names, chosen):
+    """All project names for the form: the chosen ones first, in their
+    order, then the rest in resume order."""
+    chosen = [n for n in chosen if n in names]
+    return chosen + [n for n in names if n not in chosen]

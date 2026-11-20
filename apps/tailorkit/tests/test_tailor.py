@@ -2,7 +2,7 @@ import copy
 
 from services import tailor
 from services.schema import Resume, ShortenResult
-from tests.conftest import needs_latex, sample_resume
+from tests.conftest import needs_office, sample_resume
 
 
 def test_enforce_facts_restores_fixed_fields_and_drops_invented_jobs():
@@ -31,9 +31,9 @@ def test_revision_prompt_carries_the_current_draft(monkeypatch):
     assert "one US Letter page" in seen["system"]  # prompts/tailor.md is what's sent
 
 
-@needs_latex
+@needs_office
 def test_fit_one_page_asks_the_model_to_cut_until_it_fits(monkeypatch, tmp_path):
-    long = sample_resume(bullets_per_job=6, projects=3)
+    long = sample_resume(bullets_per_job=8, projects=4)
     calls = []
 
     def fake_shorten(resume, jd, instructions, pages, overflow):
@@ -95,3 +95,19 @@ def test_a_requested_summary_goes_first_and_unchanged_order_adds_no_note():
     model["summary"] = ""
     fixed, notes = tailor.enforce_facts(base, model)
     assert fixed["section_order"] == base["section_order"] and not any("sections" in n for n in notes)
+
+
+def test_with_email_replaces_the_existing_address():
+    from services.tailor import with_email
+    r = {"contact": [{"text": "555"}, {"text": "old@x.com", "url": "mailto:old@x.com"}, {"text": "linkedin.com/in/j", "url": "https://linkedin.com/in/j"}]}
+    out = with_email(r, "new@y.com")
+    assert out["contact"] == [{"text": "555"}, {"text": "new@y.com", "url": "mailto:new@y.com"},
+                              {"text": "linkedin.com/in/j", "url": "https://linkedin.com/in/j"}]
+    assert r["contact"][1]["text"] == "old@x.com"  # input untouched
+    assert with_email(r, "") is r
+
+
+def test_with_email_adds_one_when_the_base_has_none():
+    from services.tailor import with_email
+    assert with_email({"contact": [{"text": "555"}]}, "a@b.com")["contact"][1]["text"] == "a@b.com"
+    assert with_email({"contact": []}, "a@b.com")["contact"] == [{"text": "a@b.com", "url": "mailto:a@b.com"}]

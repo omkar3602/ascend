@@ -6,12 +6,12 @@
     <div class="job-head">
       <div>
         <h1>{{ job.company or 'Tailored resume' }}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
-        <p class="muted small">From <strong>{{ job.base_label }}</strong> · {{ job.created_at | when }}{% if job.parent_id %} · revision of <a href="{{ url_for('show_job', job_id=job.parent_id) }}">an earlier version</a>{% endif %}</p>
+        <p class="muted small">From <strong>{{ job.base_label }}</strong>{% if job.email %} · {{ job.email }}{% endif %} · {{ job.created_at | when }}{% if job.parent_id %} · revision of <a href="{{ url_for('show_job', job_id=job.parent_id) }}">an earlier version</a>{% endif %}</p>
       </div>
       {% if job.status == 'done' %}
       <div class="actions">
         <a class="btn btn-primary" href="{{ url_for('job_pdf', job_id=job.id, download=1) }}">Download PDF</a>
-        <a class="btn btn-secondary" href="{{ url_for('job_tex', job_id=job.id) }}">.tex</a>
+        {% if has_docx %}<a class="btn btn-secondary" href="{{ url_for('job_docx', job_id=job.id) }}">Word (.docx)</a>{% endif %}
       </div>
       {% endif %}
     </div>
@@ -48,6 +48,7 @@
 
     <details class="inputs">
       <summary>Inputs</summary>
+      {% if job.projects is not none %}<h3>Projects</h3><pre>{{ job.projects | join('\n') if job.projects else 'None' }}</pre>{% endif %}
       {% if job.instructions %}<h3>Instructions</h3><pre>{{ job.instructions }}</pre>{% endif %}
       <h3>Job description</h3><pre>{{ job.job_description }}</pre>
       <div class="actions">

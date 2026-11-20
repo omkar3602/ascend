@@ -1,24 +1,25 @@
 # Resume Tailor
 
 The third app in the job-automation suite, next to [auto-apply](../auto-apply)
-(applying) and [email-sender](../email-sender) (outreach). It takes one of
-your base resumes, a job description and your own instructions, and turns
+(applying) and [email-sender](../email-sender) (outreach). It takes your
+base resume (the Software Engineer one), a job description and your own instructions, and turns
 them into a **one-page PDF** tailored to that job. Use the PDF to apply by
 hand.
 
 Lightweight on purpose: no database, no background service beyond the web
 app itself. Flask, Jinja, an **Azure OpenAI** deployment for the model (billed
-to your Azure credits), and **pdflatex** for the
-PDF. The output uses the same "Jake's Resume" LaTeX layout as your base
-resumes, so a tailored resume looks like your own.
+to your Azure credits), **python-docx** for the Word file and
+**LibreOffice** to turn it into the PDF. The output copies your base resume's
+layout (Calibri, centered name, uppercase section rules, right-aligned
+dates), so a tailored resume looks like your own.
 
 ## How a resume gets made
 
 1. **Read the base resume (once per PDF).** `pdfplumber` pulls the text out
    with bold words marked as `**...**`. The model then structures it
    (`prompts/extract.md`). The result is cached as `base.json` beside the PDF
-   and re-read only if the PDF changes. **Base resumes → Check how it's
-   read** typesets that structured copy with no tailoring, so you can compare
+   and re-read only if the PDF changes. **Base resume → Check how it's
+   read** renders that structured copy with no tailoring, so you can compare
    it with the original.
 2. **Tailor** (`prompts/tailor.md`). One call with the base resume, the job
    description and your instructions returns the full tailored resume, the
@@ -28,18 +29,21 @@ resumes, so a tailored resume looks like your own.
    location are restored from the base resume. A job that isn't in the base
    is removed. Bullets, skills, projects and their order are the parts that
    can change.
-4. **Typeset and fit one page** (`services/latex.py`). Render with pdflatex
-   and count the pages. If it runs over, the model is told what spilled onto
+4. **Build the Word file and fit one page** (`services/document.py`). Write
+   `resume.docx`, convert it to PDF with LibreOffice, and count the pages.
+   Consecutive roles at the same company are grouped under it, like
+   JPMorgan on your base resume. If it runs over, the model is told what spilled onto
    page two and trims (`prompts/shorten.md`), up to 3 passes. Tighter spacing,
-   then 10pt type, are the last resort. Every step is listed under "Fitting
+   then slightly smaller type, are the last resort. Every step is listed under "Fitting
    and checks" on the result page.
 5. **Revise.** Under a finished resume, describe what to change. That makes a
    new version from the current one, still held to the base resume's facts.
 
 Each run is a folder in `instance/outputs/<id>/` holding `job.json`,
-`base.json`, `resume.json`, `resume.tex` and `resume.pdf`. The History list
+`base.json`, `resume.json`, `resume.docx` and `resume.pdf`. The History list
 reads those folders. Downloads are named `Your_Name_Company.pdf`, and the
-`.tex` is downloadable too.
+Word original (`Your_Name_Company.docx`) is downloadable too. The PDF is
+converted from that same .docx, so the two match.
 
 ## The prompts
 
@@ -56,8 +60,9 @@ The JSON shape every call returns is in `services/schema.py`.
 
 ## Setup
 
-Needs **Python 3.12** (Homebrew) and **MacTeX** (`/Library/TeX/texbin/pdflatex`;
-set `PDFLATEX` in `.env` if it's elsewhere).
+Needs **Python 3.12** (Homebrew) and **LibreOffice**
+(`brew install --cask libreoffice`; set `SOFFICE` in `.env` if it isn't at
+`/Applications/LibreOffice.app/Contents/MacOS/soffice`).
 
 ```bash
 cd resume-tailor
@@ -100,13 +105,13 @@ the app drops it automatically.
 On the tailnet it lives at `https://<your-mac>.<tailnet>.ts.net/resume`,
 beside auto-apply at `/` and email-sender at `/mail`.
 
-## Base resumes
+## Base resume
 
-**Base resumes** in the app lists them, and you can add or replace one with a
-name and a PDF. Same name replaces. They're stored like email-sender's
-library: `instance/resume_library/<Role_Name>/<file>.pdf`. The six from
-email-sender were copied in at setup. The two libraries are separate copies,
-so a resume replaced in one isn't replaced in the other.
+There is one base resume: the Software Engineer resume, at
+`instance/base_resume/<file>.pdf`. Every tailored resume starts from it.
+**Base resume** in the app shows it and lets you replace the PDF. It's a
+copy of the one in email-sender's library, so replacing one doesn't replace
+the other.
 
 ## Tests
 
@@ -116,5 +121,5 @@ so a resume replaced in one isn't replaced in the other.
 ```
 
 No network and no key needed, and they use a fictional candidate in a
-temporary instance folder. The model calls are stubbed. pdflatex renders are
-real, and those tests are skipped if pdflatex is missing.
+temporary instance folder. The model calls are stubbed. LibreOffice PDF
+conversions are real, and those tests are skipped if LibreOffice is missing.

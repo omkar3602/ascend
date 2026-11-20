@@ -4,3 +4,4 @@ pydantic
 python-dotenv
 pypdf
 pdfplumber
+python-docx

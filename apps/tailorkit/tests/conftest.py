@@ -14,7 +14,7 @@ import pytest  # noqa: E402
 
 import config  # noqa: E402
 
-needs_latex = pytest.mark.skipif(not os.path.exists(config.PDFLATEX), reason="pdflatex not installed")
+needs_office = pytest.mark.skipif(not os.path.exists(config.SOFFICE), reason="LibreOffice not installed")
 
 
 def sample_resume(bullets_per_job=3, projects=2):
@@ -41,14 +41,18 @@ def sample_resume(bullets_per_job=3, projects=2):
 
 @pytest.fixture
 def library_pdf():
-    """One base resume in the (temporary) library, as a real one-page PDF."""
-    from services import latex
+    """The base resume in the (temporary) instance folder, as a real one-page PDF."""
+    from services import document
 
-    folder = os.path.join(config.RESUME_LIBRARY_DIR, "Backend_Engineer")
+    if not os.path.exists(config.SOFFICE):
+        pytest.skip("LibreOffice not installed")
+
+    folder = config.BASE_RESUME_DIR
     os.makedirs(folder, exist_ok=True)
-    latex.compile_pdf(latex.render_tex(sample_resume()), folder, "Jane_Doe")
+    document.build(sample_resume(), folder, name="Jane_Doe")
     for leftover in os.listdir(folder):
         if not leftover.endswith(".pdf"):
             os.remove(os.path.join(folder, leftover))
     yield os.path.join(folder, "Jane_Doe.pdf")
     shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, exist_ok=True)

@@ -1,25 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Base resumes · Resume Tailor{% endblock %}
+{% block title %}Base resume · Resume Tailor{% endblock %}
 {% block content %}
 <div class="narrow">
   <section class="card">
-    <h1>Base resumes</h1>
-    <p class="muted">Your finished resumes, one per kind of role. Tailoring starts from the one you pick and never adds facts that aren't in it.</p>
-    {% if entries %}
+    <h1>Base resume</h1>
+    <p class="muted">Every tailored resume starts from this one and never adds facts that aren't in it.</p>
+    {% if base %}
     <table class="table">
       <thead><tr><th>Name</th><th>Read</th><th></th></tr></thead>
       <tbody>
-      {% for e in entries %}
       <tr>
-        <td><a href="{{ url_for('library_pdf', key=e.key) }}" target="_blank" rel="noopener">{{ e.label }}</a></td>
-        <td>{% if e.is_read %}<span class="tag tag-good">yes</span>{% else %}<span class="tag">on first use</span>{% endif %}</td>
+        <td><a href="{{ url_for('library_pdf') }}" target="_blank" rel="noopener">{{ base.label }}</a></td>
+        <td>{% if base.is_read %}<span class="tag tag-good">yes</span>{% else %}<span class="tag">on first use</span>{% endif %}</td>
         <td><div class="row-actions">
-          {% if llm_ready or e.is_read %}<a class="small" href="{{ url_for('library_check', key=e.key) }}" target="_blank" rel="noopener" title="Typeset as this app reads it, with no tailoring - compare with the original">Check how it's read</a>{% endif %}
-          {% if e.is_read %}<a class="small" href="{{ url_for('library_check', key=e.key, refresh=1) }}" target="_blank" rel="noopener">Re-read</a>{% endif %}
-          <form method="post" action="{{ url_for('library_delete', key=e.key) }}" onsubmit="return confirm('Remove {{ e.label }}?')"><button class="link-btn small error-text" type="submit">Remove</button></form>
+          {% if llm_ready or base.is_read %}<a class="small" href="{{ url_for('library_check') }}" target="_blank" rel="noopener" title="Typeset as this app reads it, with no tailoring - compare with the original">Check how it's read</a>{% endif %}
+          {% if base.is_read %}<a class="small" href="{{ url_for('library_check', refresh=1) }}" target="_blank" rel="noopener">Re-read</a>{% endif %}
         </div></td>
       </tr>
-      {% endfor %}
       </tbody>
     </table>
     {% else %}
@@ -28,12 +25,11 @@
   </section>
 
   <section class="card">
-    <h2>Add or replace</h2>
+    <h2>{% if base %}Replace{% else %}Add{% endif %}</h2>
     <form method="post" action="{{ url_for('library_upload') }}" enctype="multipart/form-data" class="stack">
-      <label class="field"><span>Name</span><input type="text" name="label" required placeholder="Software Engineer"></label>
       <label class="field"><span>PDF</span><input type="file" name="file" accept="application/pdf" required></label>
       <button class="btn btn-primary" type="submit">Save</button>
-      <p class="muted small">The same name replaces that resume. Files live in <code>resume-tailor/instance/resume_library/</code>.</p>
+      <p class="muted small">The file lives in <code>resume-tailor/instance/base_resume/</code>.</p>
     </form>
   </section>
 </div>

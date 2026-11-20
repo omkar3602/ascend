@@ -1,5 +1,5 @@
 """The three model calls (read a base resume, tailor, shorten) and the
-one-page loop that ties tailoring to the LaTeX render.
+one-page loop that ties tailoring to the Word/PDF render.
 
 Prompts live in prompts/*.md and are re-read on every call.
 """
@@ -8,7 +8,7 @@ import os
 import re
 
 import config
-from services import latex, llm, pdf_text
+from services import document, llm, pdf_text
 from services.schema import DEFAULT_ORDER, SECTIONS, Resume, ShortenResult, TailorResult
 
 MAX_SHORTEN_ATTEMPTS = 3
@@ -77,6 +77,44 @@ def keep_section_order(base, resume):
     return order
 
 
+def with_email(resume, email):
+    """The resume with `email` as its contact email (replacing any existing
+    one, else added after the phone/first item). Empty email = unchanged."""
+    if not email:
+        return resume
+    item = {"text": email, "url": f"mailto:{email}"}
+    contact = [dict(c) for c in resume.get("contact") or []]
+    spots = [i for i, c in enumerate(contact)
+             if "@" in (c.get("text") or "") or (c.get("url") or "").lower().startswith("mailto:")]
+    if spots:
+        contact[spots[0]] = item
+        contact = [c for i, c in enumerate(contact) if i not in spots[1:]]
+    else:
+        contact.insert(min(1, len(contact)), item)
+    return {**resume, "contact": contact}
+
+
+def with_projects(resume, names):
+    """The resume with only the named projects, in the order named. None =
+    the defaults (library.default_projects)."""
+    from services import library
+
+    if names is None:
+        names = library.default_projects(resume)
+    by_name = {p["name"]: p for p in resume.get("projects") or []}
+    return {**resume, "projects": [by_name[n] for n in dict.fromkeys(names) if n in by_name]}
+
+
+def projects_note(base):
+    """A line for the instructions so the chosen projects survive tailoring
+    and the one-page trims."""
+    names = [p["name"] for p in base.get("projects") or []]
+    if not names:
+        return "Leave out the projects section - the candidate chose no projects."
+    return ("The candidate chose these projects for this resume; keep every one of them, "
+            "in this order unless the instructions say otherwise: " + "; ".join(names) + ".")
+
+
 def enforce_facts(base, resume):
     """Put back anything the model isn't allowed to change: the header,
     education, the section order, and each job's title/company/dates/
@@ -132,8 +170,8 @@ def fit_one_page(resume, out_dir, base, job_description, instructions, progress=
     tighter spacing. Returns (resume, pages, level, notes)."""
     notes = []
     level = 0
-    pdf = latex.compile_pdf(latex.render_tex(resume, level), out_dir)
-    pages, overflow = latex.page_info(pdf)
+    pdf = document.build(resume, out_dir, level)
+    pages, overflow = document.page_info(pdf)
     attempt = 0
     while pages > 1 and attempt < MAX_SHORTEN_ATTEMPTS:
         attempt += 1
@@ -141,13 +179,13 @@ def fit_one_page(resume, out_dir, base, job_description, instructions, progress=
         result = shorten(resume, job_description, instructions, pages, overflow)
         resume, fact_notes = enforce_facts(base, result.resume.model_dump())
         notes += result.changes + fact_notes
-        pdf = latex.compile_pdf(latex.render_tex(resume, level), out_dir)
-        pages, overflow = latex.page_info(pdf)
-    while pages > 1 and level < len(latex.LEVELS) - 1:
+        pdf = document.build(resume, out_dir, level)
+        pages, overflow = document.page_info(pdf)
+    while pages > 1 and level < len(document.LEVELS) - 1:
         level += 1
-        pdf = latex.compile_pdf(latex.render_tex(resume, level), out_dir)
-        pages, overflow = latex.page_info(pdf)
-        notes.append("Tightened line spacing" + (" and dropped to 10pt type" if latex.LEVELS[level]["font_size"] < 11 else "") + " to fit one page")
+        pdf = document.build(resume, out_dir, level)
+        pages, overflow = document.page_info(pdf)
+        notes.append("Tightened line spacing" + (" and smaller type" if document.LEVELS[level]["body"] < document.LEVELS[0]["body"] else "") + " to fit one page")
     if pages > 1:
         notes.append(f"Still {pages} pages after every fitting step - try asking for fewer projects or bullets")
     return resume, pages, level, notes
