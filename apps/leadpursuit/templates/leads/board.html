@@ -1,130 +1,50 @@
 {% extends "base.html" %}
-{% from "_resume_select.html" import resume_select with context %}
-{% block title %}Leads · Email Sender{% endblock %}
+{% block title %}Leads · Lead Tracker{% endblock %}
 {% block content_class %}content-board{% endblock %}
 {% block content %}
 <div class="tab-header board-header">
-  <h1>Leads</h1>
+  <h1>Leads <span class="tag tag-warn" id="due-count" {% if not follow_ups_due %}hidden{% endif %}>{{ follow_ups_due }} to follow up</span></h1>
   <details class="add-menu">
-    <summary class="btn btn-primary">Add leads ▾</summary>
+    <summary class="btn btn-primary">Add a lead ▾</summary>
     <div class="add-menu-panel">
-      <a class="add-menu-item" href="{{ url_for('startups.index') }}"><strong>Find startups</strong><span class="muted small">Browse YC companies that are hiring</span></a>
-      <a class="add-menu-item" href="{{ url_for('imports.index') }}"><strong>Import a list</strong><span class="muted small">Spreadsheet or pasted CSV rows</span></a>
-      <form class="add-menu-form" method="post" action="{{ url_for('leads.add_by_hand') }}">
+      <form class="add-menu-form" method="post" action="{{ url_for('leads.add') }}">
         <strong>Add by hand</strong>
         <input type="text" name="company" placeholder="Company" required autocomplete="off">
-        <input type="text" name="website" placeholder="Website (optional)" autocomplete="off">
-        <input type="text" name="name" placeholder="Recruiter name (optional)" autocomplete="off">
-        <input type="email" name="email" placeholder="Recruiter email (optional)" autocomplete="off">
+        <input type="text" name="name" placeholder="Person's name" autocomplete="off">
+        <input type="text" name="title" placeholder="Their title (optional)" autocomplete="off">
+        <input type="email" name="email" placeholder="Email (optional)" autocomplete="off">
+        <input type="url" name="linkedin_url" placeholder="LinkedIn profile (optional)" autocomplete="off">
+        <div class="add-menu-row">
+          <label><span class="muted small">Via</span>
+            <select name="via">{% for k, label in via_choices %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+          <label><span class="muted small">Who started it</span>
+            <select name="reached_out_by">{% for k, label in reached_choices %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+        </div>
+        <label><span class="muted small">Stage</span>
+          <select name="stage">
+            <option value="">Pick for me</option>
+            {% for k, label, _ in stages %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+          </select></label>
+        <textarea name="note" rows="2" placeholder="Note (optional)"></textarea>
         <button class="btn btn-primary" type="submit">Add</button>
+        <span class="muted small">Leave the person blank to add just the company.</span>
       </form>
+      <a class="add-menu-item" href="{{ url_for('startups.index') }}"><strong>Find startups</strong><span class="muted small">Browse YC companies that are hiring</span></a>
+      <a class="add-menu-item" href="{{ url_for('imports.index') }}"><strong>Import a list</strong><span class="muted small">Spreadsheet or pasted CSV rows</span></a>
     </div>
   </details>
 </div>
 
-<nav class="kanban-jump" aria-label="Jump to stage">
-  {% for key, label, hint in stages %}<a href="#col-{{ key }}" class="col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ columns[key] | length }}</b></a>{% endfor %}
-</nav>
-
-<div class="kanban">
-  {% for key, label, hint in stages %}
-  {% set rows = columns[key] %}
-  <section class="kanban-col col-{{ key }}" id="col-{{ key }}">
-    <header class="kanban-head" title="{{ hint }}">
-      <span class="kanban-dot"></span>
-      <span class="kanban-title">{{ label }}</span>
-      <span class="kanban-count">{{ rows | length }}</span>
-    </header>
-    {% if key == 'reach' and reach_waiting > 1 %}
-    <form class="kanban-bulk" method="post" action="{{ url_for('leads.draft_all') }}" data-confirm="Draft emails for all {{ reach_waiting }} leads under To reach out?">
-      {% if resume_library_entries %}<label class="resume-pick"><span>Resume</span>{{ resume_select('resume', 'auto', auto=True, tailor=True, tailor_label='Tailor to each posting (AI)') }}</label>{% endif %}
-      <button class="btn btn-secondary btn-block" type="submit">Draft all {{ reach_waiting }}</button>
-    </form>
-    {% endif %}
-    <div class="kanban-cards">
-      {% for row in rows %}
-      {% if key == 'email' and row.contact %}
-      {% set c = row.contact %}
-      <article class="kcard">
-        <div class="kcard-co"><span class="company-avatar">{{ c.company.name[0] | upper }}</span><a href="{{ url_for('companies.detail', company_id=c.company_id) }}">{{ c.company.name }}</a></div>
-        <div class="kcard-name">{{ c.display_name }}</div>
-        <div class="kcard-sub muted small">{{ c.email }}</div>
-        <div class="kcard-meta"><span class="tag tag-bad">Bounced</span></div>
-        <details class="kcard-more">
-          <summary class="btn btn-secondary">Add a different email</summary>
-          <form class="email-form" method="post" action="{{ url_for('leads.replace_email', contact_id=c.id) }}">
-            <input type="text" name="name" value="{{ c.full_name or '' }}" placeholder="Name (optional)" autocomplete="off">
-            <input type="email" name="email" placeholder="name@{{ c.company.domain or 'company.com' }}" required autocomplete="off">
-            <button class="btn btn-primary" type="submit">Save</button>
-          </form>
-        </details>
-        <a class="small muted" href="{{ url_for('inbox.show', message_id=row.message.id) }}" data-open-pane="{{ url_for('inbox.pane', message_id=row.message.id) }}">See what bounced</a>
-        <form method="post" action="{{ url_for('leads.dismiss', contact_id=c.id) }}" data-confirm="Take {{ c.display_name }} off the board? The sent email stays in your inbox.">
-          <button class="btn btn-secondary btn-block" type="submit">Dismiss</button>
-        </form>
-      </article>
-      {% elif key == 'email' %}
-      {% set co = row.company %}
-      <article class="kcard">
-        <div class="kcard-co"><span class="company-avatar">{{ co.name[0] | upper }}</span><a href="{{ url_for('companies.detail', company_id=co.id) }}">{{ co.name }}</a></div>
-        <div class="kcard-sub muted small">
-          {% if co.careers_url %}<a href="{{ co.careers_url }}" target="_blank" rel="noopener">Open roles ↗</a>{% endif %}
-          {% if co.domain %}{% if co.careers_url %}· {% endif %}<a href="https://{{ co.domain }}" target="_blank" rel="noopener">{{ co.domain }}</a>{% endif %}
-        </div>
-        <details class="kcard-more">
-          <summary class="btn btn-secondary">Add recruiter email</summary>
-          <form class="email-form" method="post" action="{{ url_for('leads.add_contact', company_id=co.id) }}">
-            <input type="text" name="name" placeholder="Name (optional)" autocomplete="off">
-            <input type="email" name="email" placeholder="name@{{ co.domain or 'company.com' }}" required autocomplete="off">
-            <button class="btn btn-primary" type="submit">Save</button>
-          </form>
-        </details>
-      </article>
-      {% else %}
-      {% set c = row.contact %}
-      <article class="kcard">
-        <div class="kcard-co"><span class="company-avatar">{{ c.company.name[0] | upper }}</span><a href="{{ url_for('companies.detail', company_id=c.company_id) }}">{{ c.company.name }}</a></div>
-        <div class="kcard-name">{{ c.display_name }}</div>
-        <div class="kcard-sub muted small">{{ c.email }}</div>
-        {% if row.message and key != 'reach' %}
-        <div class="kcard-sub small">{{ row.message.subject }}</div>
-        {% endif %}
-        {% if row.days is not none %}
-        <div class="kcard-meta"><span class="tag {% if key == 'follow' %}tag-warn{% elif key == 'replied' %}tag-good{% endif %}">{% if row.days == 0 %}sent today{% else %}{{ row.days }}d ago{% endif %}</span></div>
-        {% endif %}
-        <div class="kcard-actions">
-          {% if key == 'reach' %}
-            {% if row.drafting %}
-            <div class="kcard-drafting muted small"><span class="spinner"></span> Drafting…</div>
-            {% else %}
-            <form method="post" action="{{ url_for('leads.draft_one', contact_id=c.id) }}">
-              {% if resume_library_entries %}<label class="resume-pick"><span>Resume</span>{{ resume_select('resume', row.resume, tailor=row.can_tailor) }}</label>{% endif %}
-              <button class="btn btn-primary btn-block" type="submit">Draft email</button>
-            </form>
-            {% endif %}
-          {% else %}
-          {% set label = {'draft': 'Review & send', 'replied': 'Read reply'}.get(key, 'View thread') %}
-          <a class="btn {{ 'btn-primary' if key in ('draft', 'replied') else 'btn-secondary' }} btn-block"
-             href="{{ url_for('inbox.show', message_id=row.message.id) }}"
-             data-open-pane="{{ url_for('inbox.pane', message_id=row.message.id) }}">{{ label }}</a>
-          {% endif %}
-        </div>
-      </article>
-      {% endif %}
-      {% else %}
-      <div class="kanban-empty">{{ hint }}</div>
-      {% endfor %}
-    </div>
-  </section>
-  {% endfor %}
+<div id="board-live" data-live-url="{{ url_for('leads.live') }}" data-fragment-url="{{ url_for('leads.board_fragment') }}" data-signature="{{ signature }}">
+{% include "leads/_board_live.html" %}
 </div>
 
 <div class="drawer" id="drawer" hidden>
   <div class="drawer-scrim" data-close-drawer></div>
-  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Message">
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Lead">
     <div class="drawer-bar">
       <button class="btn btn-secondary" type="button" data-close-drawer>Close</button>
-      <a class="small muted" id="drawer-full" href="#">Open in inbox ↗</a>
+      <a class="small muted" id="drawer-full" href="#">Open full page ↗</a>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
   </aside>

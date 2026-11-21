@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% from "_resume_select.html" import resume_select with context %}
-{% block title %}Import preview · Email Sender{% endblock %}
+{% block title %}Import preview · Lead Tracker{% endblock %}
 {% block content %}
 <div class="detail-page detail-wide">
   <a class="back-link" href="{{ url_for('imports.index') }}">← Import</a>
-  <h1>Check before creating drafts</h1>
+  <h1>Check before adding</h1>
   <p class="muted">From <strong>{{ filename }}</strong> · matched columns: {% for k, v in columns.items() %}<span class="tag">{{ k }} ← {{ v }}</span> {% endfor %}</p>
 
   {% for g in groups %}
@@ -14,10 +13,10 @@
         <span class="run-title">{{ g.company }}</span>
         {% if known.get(g.company) %}<span class="tag">joins existing "{{ known[g.company] }}"</span>{% else %}<span class="tag">new company</span>{% endif %}
       </div>
-      <span class="pill">{{ g.contacts | length }} recruiter{{ 's' if g.contacts | length != 1 }}</span>
+      <span class="pill">{{ g.contacts | length }} {{ 'person' if g.contacts | length == 1 else 'people' }}</span>
     </div>
     <div class="muted small">
-      {% if g.url %}Opening: <a href="{{ g.url }}" target="_blank" rel="noopener">{{ g.title or g.url }}</a> · posting will be read and the resume tailored to it{% else %}No opening link · general outreach with the default resume{% endif %}
+      {% if g.url %}Role: <a href="{{ g.url }}" target="_blank" rel="noopener">{{ g.title or g.url }}</a> · added to the company's roles{% else %}No role link{% endif %}
     </div>
     <div class="chip-list" style="margin-top:8px">
       {% for c in g.contacts %}<span class="pill">{{ c.name or 'no name' }} <span class="muted">· {{ c.email }}</span></span>{% endfor %}
@@ -34,65 +33,11 @@
     <input type="hidden" name="filename" value="{{ filename }}">
     <input type="hidden" name="payload" value='{{ payload }}'>
 
-    <details class="add-role-box">
-      <summary>Batch options (applied to every batch this import creates)</summary>
-      <div class="form-grid">
-        {% if not resume_library_entries %}
-        <label class="form-field checkbox-field">
-          <input type="checkbox" name="skip_tailoring" value="1">
-          <span>Skip tailoring - use my default resume as-is</span>
-        </label>
-        {% endif %}
-        <label class="form-field checkbox-field">
-          <input type="checkbox" name="resume_only" value="1">
-          <span>Resume only - don't draft an email</span>
-        </label>
-        <label class="form-field checkbox-field">
-          <input type="checkbox" name="skip_persuasion" value="1">
-          <span>Use a generic persuasion line (skip that one LLM call)</span>
-        </label>
-        <label class="form-field checkbox-field">
-          <input type="checkbox" name="force_general_outreach" value="1">
-          <span>Treat as general outreach (ignore any opening links in the sheet)</span>
-        </label>
-        <label class="form-field">
-          <span>Tone</span>
-          <select name="tone" id="import-draft-tone">
-            {% for key, cfg in tones.items() %}
-            <option value="{{ key }}" {% if key == 'direct' %}selected{% endif %}>{{ cfg.label }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      </div>
-
-      {% if groups | length == 1 %}
-      <div id="body-override-box" hidden
-           data-preview-url="{{ url_for('imports.draft_email_preview') }}"
-           data-company="{{ groups[0].company }}" data-title="{{ groups[0].title or '' }}">
-        <label class="form-field">
-          <span>Email body <span class="muted">(starts as the generic version above - edit it, and this exact text is used for every recipient, with {{ '{first_name}' }} filled in per copy)</span></span>
-          <textarea name="body_override" id="import-body-override-text" rows="8"></textarea>
-        </label>
-        <a href="#" class="small" data-action="reset-body-override">Reset to the generic default</a>
-        <span class="muted small" id="import-body-override-status"></span>
-      </div>
-      {% else %}
-      <p class="muted small" id="body-override-unavailable" hidden>Editing the email body isn't available here - this import creates batches for {{ groups | length }} different companies, so one edited email can't be reused across all of them.</p>
-      {% endif %}
-    </details>
-
-    {% if resume_library_entries %}
-    <label class="form-field resume-field">
-      <span>Resume to attach</span>
-      {{ resume_select('resume', 'auto', auto=True, tailor=True, tailor_label='Tailor to each posting (AI)') }}
-    </label>
-    {% endif %}
     <div class="pane-actions">
-      <button class="btn btn-primary" type="submit">Create {{ groups | length }} draft batch{{ 'es' if groups | length != 1 }}</button>
+      <button class="btn btn-primary" type="submit">Add to leads</button>
       <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Cancel</a>
     </div>
   </form>
-  <p class="muted small">Drafting starts right away in the background. Each draft shows up under Draft ready on the Leads board.</p>
+  <p class="muted small">Everyone lands under To reach out. People already on the board aren't duplicated.</p>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/import_preview.js') }}"></script>{% endblock %}

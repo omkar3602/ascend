@@ -1,309 +1,120 @@
 {% extends "base.html" %}
-{% from "_resume_select.html" import resume_select with context %}
-{% block title %}{{ company.name }} · Email Sender{% endblock %}
+{% block title %}{{ company.name }} · Lead Tracker{% endblock %}
 {% block content %}
-<div class="detail-page detail-wide">
+<div class="company-page">
   <a class="back-link" href="{{ url_for('leads.board') }}">← Leads</a>
 
-  <div class="tab-header">
-    <div>
+  <header class="company-head">
+    <span class="company-avatar company-avatar-lg">{{ company.name[0] | upper }}</span>
+    <div class="company-head-text">
       <h1>{{ company.name }}</h1>
-      <div class="muted">
-        {% if company.domain %}<a href="https://{{ company.domain }}" target="_blank" rel="noopener">{{ company.domain }}</a>{% endif %}
-        {% if company.careers_url %} · <a href="{{ company.careers_url }}" target="_blank" rel="noopener">Careers page</a>{% endif %}
-        · {{ contacts | length }} contact{{ 's' if contacts | length != 1 }}
-        · added {{ company.created_at | local_date }}
+      <div class="company-links muted small">
+        {% if company.domain %}<a href="https://{{ company.domain }}" target="_blank" rel="noopener">{{ company.domain }} ↗</a>{% endif %}
+        {% if company.careers_url %}<a href="{{ company.careers_url }}" target="_blank" rel="noopener">Careers ↗</a>{% endif %}
+        <span>Added {{ company.created_at | local_date }}</span>
       </div>
     </div>
-    <div class="detail-actions-inline">
-      <a class="btn btn-secondary" href="{{ url_for('inbox.inbox', folder='all', company=company.id) }}">Emails in inbox</a>
-    </div>
-  </div>
+  </header>
 
-  <div id="run-status"
-       data-status-url="{{ url_for('companies.job_status', company_id=company.id) }}"
-       data-active="{{ 'true' if active else 'false' }}"></div>
-
-  {% if active %}
-  <section class="run-section run-active active-banner">
-    <div class="run-head">
-      <div><span class="spinner"></span> <span class="run-title">Drafting emails for {{ active.role_label }}…</span></div>
-      <span class="status-badge status-{{ active.status }}">{{ active.status }}</span>
-    </div>
-    <div class="run-counts">
-      <span class="pill" data-count="selected">{{ active.contacts_selected }} selected</span>
-      <span class="pill" data-count="emails">{{ active.emails_found }} with an email</span>
-      <span class="pill" data-count="drafts">{{ active.drafts_created }} drafts</span>
-    </div>
-    <p class="muted small">This page refreshes itself when the job finishes.</p>
-  </section>
-  {% endif %}
-
-  {# ---------- Step 2: pick recruiters + a role ---------- #}
-  {% if contacts %}
-  <section class="draft-card" id="draft">
-    <h2>Draft emails</h2>
-    <p class="muted">Tick who to email and pick a role. Everyone gets the same email with their own first name, and you can still edit each copy before sending.</p>
-
-    <form method="post" action="{{ url_for('companies.create_batch', company_id=company.id) }}" id="draft-form" data-warn-above="{{ warn_above }}">
-      <h3 class="section-heading">Role to tailor for</h3>
-      <div class="role-list">
-        <label class="role-option {% if not preselected_role_id %}selected{% endif %}">
-          <input type="radio" name="opening_id" value="" {% if not preselected_role_id %}checked{% endif %} data-resume="{{ resume_default or '' }}">
-          <span class="role-body">
-            <span class="role-title">General outreach</span>
-            <span class="muted small">No specific role · default resume attached · asks what's opening up</span>
-          </span>
-        </label>
-        {% for role in roles %}
-        <label class="role-option {% if role.id == preselected_role_id %}selected{% endif %}">
-          <input type="radio" name="opening_id" value="{{ role.id }}" {% if role.id == preselected_role_id %}checked{% endif %} data-resume="{{ resume_for.get(role.id, resume_default) or '' }}">
-          <span class="role-body">
-            <span class="role-title">{{ role.title }}</span>
-            <span class="role-meta">
-              {% if role.is_manual %}<span class="tag tag-dark">added by you</span>{% elif role.is_import %}<span class="tag tag-dark">imported</span> <span class="badge badge-board">{{ role.source_board or 'Unknown' }}</span>{% else %}<span class="badge badge-board">{{ role.source_board or 'Unknown' }}</span>{% endif %}
-              {% if role.needs_fetch %}<span class="muted small">posting is read when a batch runs</span>{% endif %}
-              {% if role.location %}<span class="muted small">{{ role.location }}</span>{% endif %}
-              {% if role.url %}<a class="small" href="{{ role.url }}" target="_blank" rel="noopener">posting ↗</a>{% endif %}
-              {% if role.run %}<span class="muted small">· found {{ role.run.started_at | local_date }}</span>{% endif %}
-            </span>
-            {% if role.description_snippet %}<span class="muted small role-desc">{{ role.description_snippet }}</span>{% endif %}
-          </span>
-        </label>
-        {% endfor %}
+  <div class="company-grid">
+    <div class="company-main">
+      <div id="board-live" data-live-url="{{ url_for('leads.live') }}" data-fragment-url="{{ url_for('companies.people_fragment', company_id=company.id) }}" data-signature="{{ signature }}">
+        {% include "companies/_people.html" %}
       </div>
 
-      <h3 class="section-heading">Recruiters <span class="select-links">· <a href="#" data-action="select-all">select all</a> · <a href="#" data-action="select-none">none</a></span></h3>
-      <table class="history-table compact recruiter-table">
-        <thead>
-          <tr>
-            <th class="col-check"><input type="checkbox" id="check-all" aria-label="Select all"></th>
-            <th>Name</th>
-            <th>Title</th>
-            <th>Email</th>
-            <th>Last emailed</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for c in contacts %}
-          {% set last = c.last_sent_message %}
-          <tr class="{% if not c.email %}row-no-email{% endif %}">
-            <td class="col-check"><input type="checkbox" name="contact_ids" value="{{ c.id }}" class="contact-check" {% if not c.email %}disabled title="No email on file"{% elif c.is_bounced %}disabled title="The last email to this address bounced"{% endif %}></td>
-            <td>
-              <div>{{ c.display_name }}</div>
-            </td>
-            <td class="muted">{{ c.title or '—' }}</td>
-            <td>
-              {% if c.email %}
-                <span class="small">{{ c.email }}</span>{% if c.email_source %} <span class="tag">{{ 'added by you' if c.email_source == 'manual' else 'imported' }}</span>{% endif %}
-              {% else %}
-                <span class="muted small">no email on file</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if last %}
-                <span class="status-badge status-sent">sent</span> <span class="muted small">{{ last.sent_at | local_date }}</span>{% if last.has_replies %} <span class="tag tag-dark">replied</span>{% elif c.is_bounced %} <span class="tag tag-bad">bounced</span>{% endif %}
-              {% elif c.pending_draft_count %}
-                <span class="status-badge status-draft">draft pending</span>
-              {% else %}
-                <span class="muted small">never</span>
-              {% endif %}
-            </td>
-            <td>{% if c.linkedin_url %}<a href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn</a>{% endif %}</td>
-          </tr>
+    </div>
+
+    <aside class="company-side">
+      <section class="side-card">
+        <div class="side-card-head"><h3>About</h3></div>
+        <dl class="about-list">
+          <dt>Website</dt><dd>{% if company.domain %}<a href="https://{{ company.domain }}" target="_blank" rel="noopener">{{ company.domain }}</a>{% else %}<span class="muted">-</span>{% endif %}</dd>
+          <dt>Careers</dt><dd>{% if company.careers_url %}<a href="{{ company.careers_url }}" target="_blank" rel="noopener">Open roles ↗</a>{% else %}<span class="muted">-</span>{% endif %}</dd>
+          <dt>Added</dt><dd>{{ company.created_at | local_date }}</dd>
+        </dl>
+        <details class="side-more">
+          <summary class="small">Edit</summary>
+          <form class="side-form" method="post" action="{{ url_for('companies.edit', company_id=company.id) }}">
+            <label class="form-field"><span>Name</span><input type="text" name="name" value="{{ company.name }}" required></label>
+            <label class="form-field"><span>Website</span><input type="text" name="website" value="{{ company.domain or '' }}" placeholder="company.com"></label>
+            <label class="form-field"><span>Careers page</span><input type="url" name="careers_url" value="{{ company.careers_url or '' }}" placeholder="https://…"></label>
+            <button class="btn btn-secondary" type="submit">Save</button>
+          </form>
+        </details>
+      </section>
+
+      <section class="side-card">
+        <div class="side-card-head"><h3>Roles <span class="muted">{{ roles | length }}</span></h3></div>
+        {% if roles %}
+        <ul class="role-links">
+          {% for role in roles %}
+          <li>
+            {% if role.url %}<a href="{{ role.url }}" target="_blank" rel="noopener">{{ role.title }} ↗</a>{% else %}{{ role.title }}{% endif %}
+            <div class="muted small">{{ 'added by you' if role.is_manual else (role.source_board or 'imported') }}{% if role.location %} · {{ role.location }}{% endif %}</div>
+          </li>
           {% endfor %}
-        </tbody>
-      </table>
-
-      <details class="add-role-box">
-        <summary>Batch options</summary>
-        <div class="form-grid">
-          {% if not resume_library_entries %}
-          <label class="form-field checkbox-field">
-            <input type="checkbox" name="skip_tailoring" value="1">
-            <span>Skip tailoring - use my default resume as-is</span>
-          </label>
-          {% endif %}
-          <label class="form-field checkbox-field">
-            <input type="checkbox" name="resume_only" value="1">
-            <span>Resume only - don't draft an email</span>
-          </label>
-          <label class="form-field checkbox-field">
-            <input type="checkbox" name="skip_persuasion" value="1">
-            <span>Use a generic persuasion line (skip that one LLM call)</span>
-          </label>
-          {% if preselected_role_id %}
-          <label class="form-field checkbox-field">
-            <input type="checkbox" name="force_general_outreach" value="1">
-            <span>Treat as general outreach (ignore the opening link above)</span>
-          </label>
-          {% endif %}
-          <label class="form-field">
-            <span>Tone</span>
-            <select name="tone" id="draft-tone">
-              {% for key, cfg in tones.items() %}
-              <option value="{{ key }}" {% if key == 'direct' %}selected{% endif %}>{{ cfg.label }}</option>
-              {% endfor %}
-            </select>
-          </label>
-        </div>
-
-        <div id="body-override-box" hidden data-preview-url="{{ url_for('companies.draft_email_preview', company_id=company.id) }}">
-          <label class="form-field">
-            <span>Email body <span class="muted">(starts as the generic version above - edit it, and this exact text is used for every recipient, with {{ '{first_name}' }} filled in per copy)</span></span>
-            <textarea name="body_override" id="body-override-text" rows="8"></textarea>
-          </label>
-          <a href="#" class="small" data-action="reset-body-override">Reset to the generic default</a>
-          <span class="muted small" id="body-override-status"></span>
-        </div>
-      </details>
-
-      {% if resume_library_entries %}
-      <label class="form-field resume-field">
-        <span>Resume to attach</span>
-        {{ resume_select('resume', resume_selected, tailor=roles|length > 0, attrs='id="resume-select" data-default="' ~ (resume_default or '') ~ '"') }}
-      </label>
-      {% endif %}
-      <div class="pane-actions draft-actions">
-        <button class="btn btn-primary" type="submit" id="draft-submit" disabled {% if active %}title="Wait for the running job to finish"{% endif %}>Draft emails for <span id="selected-count">0</span> selected</button>
-        <span class="muted small" id="draft-hint">Tick at least one recruiter.</span>
-      </div>
-    </form>
-
-    <details class="add-role-box" {% if request.args.get('add_role') %}open{% endif %}>
-      <summary>Add a role by hand</summary>
-      <form method="post" action="{{ url_for('companies.add_opening', company_id=company.id) }}" class="add-role-form">
-        <div class="form-grid">
-          <label class="form-field"><span>Title</span><input type="text" name="title" required placeholder="Software Engineer, New Grad"></label>
-          <label class="form-field"><span>Posting URL <span class="muted">(optional)</span></span><input type="url" name="url" placeholder="https://boards.greenhouse.io/…"></label>
-        </div>
-        <label class="form-field"><span>Description <span class="muted">(optional - paste the posting so tailoring has something to work with)</span></span><textarea name="description" rows="4"></textarea></label>
-        <button class="btn btn-secondary" type="submit">Add role</button>
-      </form>
-    </details>
-  </section>
-  {% elif not active %}
-  <section class="draft-card">
-    <h2>No recruiters yet</h2>
-    <p class="muted">Add a recruiter's email from this company's card in the <a href="{{ url_for('leads.board') }}">Need email</a> column, or <a href="{{ url_for('imports.index') }}">import a list</a>.</p>
-  </section>
-  {% endif %}
-
-  {% if batches or runs or other_companies %}
-  <details class="more-box" id="more" {% if highlight_batch or highlight_run %}open{% endif %}>
-    <summary>More <span class="muted">· {% if batches %}{{ batches | length }} draft batch{{ 'es' if batches | length != 1 }}{% endif %}{% if batches and runs %}, {% endif %}{% if runs %}{{ runs | length }} import{{ 's' if runs | length != 1 }}{% endif %}{% if other_companies %}{% if batches or runs %}, {% endif %}merge{% endif %}</span></summary>
-
-  {# ---------- Batches ---------- #}
-  {% if batches %}
-  <h2 class="section-heading">Draft batches</h2>
-  {% for batch in batches %}
-  <section class="run-section {% if batch.is_active %}run-active{% endif %} {% if batch.id == highlight_batch %}run-highlight{% endif %}" id="batch-{{ batch.id }}">
-    <div class="run-head">
-      <div>
-        <span class="run-title">{{ batch.role_label }}</span>
-        <span class="muted">· {{ batch.created_at | local_dt }}</span>
-      </div>
-      <div class="run-meta">
-        {% if batch.is_active %}<span class="spinner"></span>{% endif %}
-        <span class="status-badge status-{{ batch.status }}">{{ batch.status | replace('_', ' ') }}</span>
-      </div>
-    </div>
-    <div class="run-counts">
-      <span class="pill">{{ batch.contacts_selected }} selected</span>
-      <span class="pill">{{ batch.emails_found }} email{{ 's' if batch.emails_found != 1 }} found</span>
-      <span class="pill">{{ batch.drafts_created }} draft{{ 's' if batch.drafts_created != 1 }}</span>
-      <span class="tag">{{ batch.resume_label }} resume</span>
-      {% if batch.resume_only %}<span class="tag tag-dark">resume only</span>{% endif %}
-      {% if batch.tone and batch.tone != 'direct' %}<span class="tag">{{ batch.tone }} tone</span>{% endif %}
-      {% if batch.skip_persuasion %}<span class="tag">generic persuasion line</span>{% endif %}
-    </div>
-    {% if batch.error_message %}<div class="error-msg">{{ batch.error_message }}</div>{% endif %}
-    {% if batch.step_log_lines %}
-    <ul class="step-log">{% for line in batch.step_log_lines %}<li>{{ line }}</li>{% endfor %}</ul>
-    {% endif %}
-    {% if not batch.is_active %}
-    <div class="detail-actions-inline">
-      {% if batch.drafts_created %}<a class="btn btn-primary" href="{{ url_for('inbox.inbox', folder='all', company=company.id, batch=batch.id) }}">Review {{ batch.drafts_created }} draft{{ 's' if batch.drafts_created != 1 }}</a>{% endif %}
-      {% if batch.resume_file_path %}<a class="btn btn-secondary" href="{{ url_for('companies.batch_resume', company_id=company.id, batch_id=batch.id) }}" target="_blank" rel="noopener">Resume PDF</a>{% endif %}
-    </div>
-    {% endif %}
-  </section>
-  {% endfor %}
-  {% endif %}
-
-  {# ---------- Imports ---------- #}
-  {% if runs %}
-  <h2 class="section-heading">Import history</h2>
-  {% endif %}
-  {% for run in runs %}
-  <section class="run-section {% if run.is_active %}run-active{% endif %} {% if run.id == highlight_run %}run-highlight{% endif %}" id="run-{{ run.id }}">
-    <div class="run-head">
-      <div>
-        {% if run.is_import %}
-        <span class="run-title">Import</span>
-        <span class="muted">· {{ run.started_at | local_dt }} · from "{{ run.query_text }}"</span>
+        </ul>
         {% else %}
-        <span class="run-title">Search {{ runs | length - loop.index0 }}</span>
-        <span class="muted">· {{ run.started_at | local_dt }}{% if run.query_text != company.name %} · searched as "{{ run.query_text }}"{% endif %}</span>
+        <p class="muted small">No roles yet.</p>
         {% endif %}
-      </div>
-      <div class="run-meta">
-        {% if run.is_active %}<span class="spinner"></span>{% endif %}
-        <span class="status-badge status-{{ run.status }}">{{ run.status | replace('_', ' ') }}</span>
-      </div>
-    </div>
-    <div class="run-counts">
-      <span class="pill">{{ run.contacts_found }} {{ 'recruiter' if run.is_import else 'new contact' }}{{ 's' if run.contacts_found != 1 }}</span>
-      <span class="pill">{{ run.openings_found }} opening{{ 's' if run.openings_found != 1 }}</span>
-    </div>
-    {% if run.error_message %}<div class="error-msg">{{ run.error_message }}</div>{% endif %}
-    {% if run.step_log_lines %}
-    <ul class="step-log">{% for line in run.step_log_lines %}<li>{{ line }}</li>{% endfor %}</ul>
-    {% endif %}
+        <details class="side-more" {% if request.args.get('add_role') %}open{% endif %}>
+          <summary class="small">+ Add a role</summary>
+          <form class="side-form" method="post" action="{{ url_for('companies.add_opening', company_id=company.id) }}">
+            <label class="form-field"><span>Title</span><input type="text" name="title" required placeholder="Software Engineer, New Grad"></label>
+            <label class="form-field"><span>Posting URL <span class="muted">(optional)</span></span><input type="url" name="url" placeholder="https://…"></label>
+            <label class="form-field"><span>Notes <span class="muted">(optional)</span></span><textarea name="description" rows="3" placeholder="Anything worth remembering about the role"></textarea></label>
+            <button class="btn btn-secondary" type="submit">Add role</button>
+          </form>
+        </details>
+      </section>
 
-    {% if run.openings %}
-    <h3 class="section-heading">Openings found</h3>
-    <ul class="openings">
-      {% for opening in run.openings %}
-      <li>
-        {% if opening.url %}<a href="{{ opening.url }}" target="_blank" rel="noopener">{{ opening.title }}</a>{% else %}{{ opening.title }}{% endif %}
-        <span class="badge badge-board">{{ opening.source_board or 'Unknown' }}</span>
-        {% if opening.location %}<span class="muted">· {{ opening.location }}</span>{% endif %}
-        {% if opening.description_snippet %}<div class="muted small">{{ opening.description_snippet }}</div>{% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
+      {% if runs or other_companies %}
+      <section class="side-card">
+        <div class="side-card-head"><h3>History</h3></div>
+        {% if runs %}
+        <details class="side-more" {% if highlight_run %}open{% endif %}>
+          <summary class="small">Imports ({{ runs | length }})</summary>
+          {% for run in runs %}
+          <div class="mini-run {% if run.id == highlight_run %}run-highlight{% endif %}" id="run-{{ run.id }}">
+            <div class="mini-run-head"><span>{{ 'Added by hand' if run.query_text == 'added by hand' else run.query_text }}</span></div>
+            <div class="muted small">{{ run.started_at | local_dt }}{% if run.contacts_found %} · {{ run.contacts_found }} {{ 'person' if run.contacts_found == 1 else 'people' }}{% endif %}{% if run.openings_found %} · {{ run.openings_found }} role{{ 's' if run.openings_found != 1 }}{% endif %}</div>
+            {% if run.error_message %}<div class="error-msg">{{ run.error_message }}</div>{% endif %}
+            {% if run.step_log_lines %}<ul class="step-log">{% for line in run.step_log_lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          {% endfor %}
+        </details>
+        {% endif %}
+        {% if other_companies %}
+        <details class="side-more">
+          <summary class="small">Merge into another company</summary>
+          <p class="muted small">If "{{ company.name }}" is the same company as another record, move its people, roles and history there. Duplicate people are folded together.</p>
+          <form method="post" action="{{ url_for('companies.merge') }}" class="side-form" data-confirm="Merge {{ company.name }} into the selected company? This can't be undone.">
+            <input type="hidden" name="source_company_id" value="{{ company.id }}">
+            <select name="target_company_id" required>
+              <option value="">Choose a company…</option>
+              {% for other in other_companies %}<option value="{{ other.id }}">{{ other.name }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-secondary" type="submit">Merge</button>
+          </form>
+        </details>
+        {% endif %}
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
 
-    {% set run_contacts = contacts_by_run.get(run.id, []) %}
-    {% if run_contacts %}
-    <h3 class="section-heading">Contacts surfaced in this search</h3>
-    <div class="chip-list">
-      {% for c in run_contacts %}<span class="pill">{{ c.display_name }}{% if c.title %} <span class="muted">· {{ c.title }}</span>{% endif %}</span>{% endfor %}
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-scrim" data-close-drawer></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Lead">
+    <div class="drawer-bar">
+      <button class="btn btn-secondary" type="button" data-close-drawer>Close</button>
+      <a class="small muted" id="drawer-full" href="#">Open full page ↗</a>
     </div>
-    {% endif %}
-  </section>
-  {% endfor %}
-
-  {% if other_companies %}
-  <details class="merge-box">
-    <summary>Merge this company into another</summary>
-    <p class="muted">Use this if "{{ company.name }}" turned out to be the same company as one you searched under a different name. Its searches, contacts, batches, and emails move over; duplicate contacts are folded together.</p>
-    <form method="post" action="{{ url_for('companies.merge') }}" class="merge-form" data-confirm="Merge {{ company.name }} into the selected company? This can't be undone.">
-      <input type="hidden" name="source_company_id" value="{{ company.id }}">
-      <select name="target_company_id" required>
-        <option value="">Choose a company…</option>
-        {% for other in other_companies %}
-        <option value="{{ other.id }}">{{ other.name }}</option>
-        {% endfor %}
-      </select>
-      <button class="btn btn-secondary" type="submit" {% if active %}disabled{% endif %}>Merge</button>
-    </form>
-  </details>
-  {% endif %}
-  </details>
-  {% endif %}
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/companies.js') }}"></script>{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/leads.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,103 @@
+{# One lead: details, stage, and history. In the board's drawer
+   (in_drawer) the forms post with fetch and the pane reloads in place. #}
+<article class="lead-pane" data-pane-url="{{ url_for('leads.pane', contact_id=c.id) }}">
+  <header class="pane-header">
+    <div class="pane-to">
+      <span class="company-avatar">{{ c.initials }}</span>
+      <div>
+        <div class="pane-name">{{ c.display_name }}{% if c.title %} <span class="muted">· {{ c.title }}</span>{% endif %}</div>
+        <div class="muted small">
+          <a href="{{ url_for('companies.detail', company_id=c.company_id) }}">{{ c.company.name }}</a>
+          {% if c.email %} · <a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}
+          {% if c.linkedin_url %} · <a href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% endif %}
+        </div>
+        <div class="kcard-meta">
+          {% if c.via_label %}<span class="tag tag-via">via {{ c.via_label }}</span>{% endif %}
+          <span class="tag">{{ 'they reached out' if c.reached_out_by == 'them' else 'you reached out' }}</span>
+          {% if c.follow_up_due %}<span class="tag tag-warn">follow up due</span>{% elif c.follow_up_on %}<span class="muted small">follow up {{ c.follow_up_on.strftime('%b %-d') }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+    <form class="lead-form stage-form" method="post" action="{{ url_for('leads.set_stage', contact_id=c.id) }}">
+      <input type="hidden" name="from" value="lead">
+      <label class="form-field"><span>Stage</span>
+        <select name="stage" data-autosubmit>
+          {% for k, label in stage_labels.items() %}<option value="{{ k }}" {% if k == c.stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+    </form>
+  </header>
+
+  <form class="lead-form log-form" method="post" action="{{ url_for('leads.log', contact_id=c.id) }}">
+    <input type="hidden" name="from" value="lead">
+    <div class="log-row">
+      <select name="kind" aria-label="What happened">
+        {% for k, label in activity_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+      </select>
+      <select name="channel" aria-label="Where">
+        <option value="linkedin" {% if c.via_effective == 'linkedin' %}selected{% endif %}>on LinkedIn</option>
+        <option value="email" {% if c.via_effective in ('email', 'both', None) %}selected{% endif %}>by email</option>
+        <option value="">elsewhere</option>
+      </select>
+      <input type="date" name="date" value="{{ today }}" max="{{ today }}" aria-label="When">
+    </div>
+    <textarea name="text" rows="2" placeholder="What was said (optional for messages)"></textarea>
+    <button class="btn btn-primary" type="submit">Log it</button>
+    <span class="muted small">"You messaged them" moves the lead to Contacted and sets a follow-up date; "They messaged you" moves it to Replied.</span>
+  </form>
+
+  <section class="lead-section">
+    <h3 class="section-heading">History</h3>
+    <ol class="timeline">
+      {% for a in c.activities %}
+      <li class="timeline-item timeline-{{ a.kind }}">
+        <div class="timeline-meta">
+          <strong>{{ {'outreach': 'You', 'reply': 'Them', 'note': 'Note', 'stage': 'Stage'}[a.kind] }}</strong>
+          {% if a.channel_label %}<span class="tag">{{ a.channel_label }}</span>{% endif %}
+          <span class="muted small">{{ a.happened_at | local_date }}</span>
+          <span class="timeline-tools">
+            <details class="timeline-edit">
+              <summary class="btn-link muted small">Edit</summary>
+              <form class="lead-form timeline-edit-form" method="post" action="{{ url_for('leads.edit_activity', activity_id=a.id) }}">
+                <input type="hidden" name="from" value="lead">
+                <input type="date" name="date" value="{{ a.happened_at | local_iso_date }}" max="{{ today }}" aria-label="Date" required>
+                {% if a.kind != 'stage' %}<textarea name="text" rows="2" aria-label="Text">{{ a.text }}</textarea>{% endif %}
+                <button class="btn btn-secondary" type="submit">Save</button>
+              </form>
+            </details>
+            <form class="lead-form timeline-delete" method="post" action="{{ url_for('leads.delete_activity', activity_id=a.id) }}" data-confirm="Remove this entry?">
+              <input type="hidden" name="from" value="lead">
+              <button class="btn-link muted small" type="submit" aria-label="Remove this entry">×</button>
+            </form>
+          </span>
+        </div>
+        {% if a.text %}<div class="timeline-text">{{ a.text }}</div>{% endif %}
+      </li>
+      {% else %}
+      <li class="muted small">Nothing logged yet.</li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <details class="lead-section add-role-box">
+    <summary>Edit details</summary>
+    <form class="lead-form" method="post" action="{{ url_for('leads.edit', contact_id=c.id) }}">
+      <input type="hidden" name="from" value="lead">
+      <div class="form-grid">
+        <label class="form-field"><span>Name</span><input type="text" name="name" value="{{ c.full_name or '' }}"></label>
+        <label class="form-field"><span>Title</span><input type="text" name="title" value="{{ c.title or '' }}"></label>
+        <label class="form-field"><span>Email</span><input type="email" name="email" value="{{ c.email or '' }}"></label>
+        <label class="form-field"><span>LinkedIn</span><input type="url" name="linkedin_url" value="{{ c.linkedin_url or '' }}"></label>
+        <label class="form-field"><span>Via</span>
+          <select name="via">{% for k, label in via_choices %}<option value="{{ k }}" {% if k == c.via_effective %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="form-field"><span>Who started it</span>
+          <select name="reached_out_by">{% for k, label in reached_choices %}<option value="{{ k }}" {% if k == c.reached_out_by %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="form-field"><span>Follow up on</span><input type="date" name="follow_up_on" value="{{ c.follow_up_on.isoformat() if c.follow_up_on else '' }}"></label>
+      </div>
+      <button class="btn btn-secondary" type="submit">Save details</button>
+    </form>
+    <form class="lead-form" method="post" action="{{ url_for('leads.delete', contact_id=c.id) }}" data-confirm="Delete {{ c.display_name }}, their history, and any drafts to them?">
+      <button class="btn btn-secondary btn-danger" type="submit">Delete lead</button>
+    </form>
+  </details>
+</article>

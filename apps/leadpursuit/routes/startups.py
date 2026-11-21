@@ -1,5 +1,6 @@
 """Find startups: browse YC companies that are hiring and add the ones you
-like to the leads board, where they wait under "Need email"."""
+like to the leads board, where they wait under "To reach out" until you
+add a person."""
 import requests
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
@@ -51,5 +52,5 @@ def add():
     company.domain = company.domain or row["domain"]
     company.careers_url = company.careers_url or row["jobs_url"]
     db.session.commit()
-    flash(f"Added {row['name']}. Add a recruiter's email under Need email to reach out.", "info")
+    flash(f"Added {row['name']}. Add a person from its card under To reach out.", "info")
     return redirect(request.referrer or url_for("startups.index"))

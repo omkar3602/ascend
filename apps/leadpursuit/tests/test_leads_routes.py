@@ -1,136 +1,277 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from db import db
-from models import MSG_DRAFT, MSG_SENT, Company, Contact, DraftBatch, EmailMessage, SearchRun, ThreadMessage
+from models import Company, Contact, LeadActivity, SearchRun
+
+FETCH = {"X-Requested-With": "fetch"}
 
 
-def _lead(name="Jane Doe", email="jane@acme.com", company="Acme"):
+def _lead(name="Jane Doe", email="jane@acme.com", company="Acme", stage="reach", linkedin=None):
     co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower())
     db.session.add(co); db.session.flush()
     run = SearchRun(company_id=co.id, kind="import", query_text="t", status="completed")
     db.session.add(run); db.session.flush()
-    c = Contact(company_id=co.id, first_surfaced_run_id=run.id, dedupe_key=name, first_name=name.split()[0], full_name=name, email=email)
+    c = Contact(company_id=co.id, first_surfaced_run_id=run.id, dedupe_key=name, first_name=name.split()[0], full_name=name,
+                email=email, linkedin_url=linkedin, stage=stage)
     db.session.add(c); db.session.commit()
     return c
 
 
-def _msg(contact, status, sent_days_ago=None, reply=False):
-    m = EmailMessage(contact_id=contact.id, search_run_id=contact.first_surfaced_run_id, subject="Hi", body_text="b", status=status,
-                     sent_at=datetime.utcnow() - timedelta(days=sent_days_ago) if sent_days_ago is not None else None)
-    db.session.add(m); db.session.flush()
-    if reply:
-        db.session.add(ThreadMessage(email_message_id=m.id, gmail_message_id=f"g{m.id}", gmail_thread_id="t", direction="inbound"))
-    db.session.commit()
-    return m
-
-
-def test_stage_of_covers_every_stage(app):
-    from routes.leads import stage_of
-    a, b, c, d, e = (_lead(f"P{i} Q", f"p{i}@x.com") for i in range(5))
-    _msg(b, MSG_DRAFT)
-    _msg(c, MSG_SENT, sent_days_ago=1)
-    _msg(d, MSG_SENT, sent_days_ago=9)
-    _msg(e, MSG_SENT, sent_days_ago=9, reply=True)
-    assert [stage_of(x)[0] for x in (a, b, c, d, e)] == ["reach", "draft", "sent", "follow", "replied"]
-
-
-def test_board_renders_each_stage_and_skips_leads_without_email(client, app):
-    _lead("No Email", email=None)
-    _lead("Has Email", email="h@x.com")
+def test_board_has_the_shared_stages_and_shows_linkedin_only_leads(client, app):
+    _lead("Li Only", email=None, linkedin="https://www.linkedin.com/in/lionly")
+    _lead("Has Email", email="h@x.com", stage="interviewing")
     body = client.get("/leads").get_data(as_text=True)
-    assert "Has Email" in body and "No Email" not in body
-    for label in ("Need email", "To reach out", "Draft ready", "Emailed", "Follow up", "Replied"):
+    assert "Li Only" in body and "Has Email" in body
+    for label in ("To reach out", "Contacted", "Follow up", "Replied", "Interviewing", "Closed"):
         assert label in body
+    assert "Need email" not in body and "Gmail" not in body
 
 
 def test_root_redirects_to_leads(client, app):
     assert client.get("/").headers["Location"].endswith("/leads")
 
 
-def test_draft_one_queues_a_default_batch(client, app):
-    c = _lead()
-    resp = client.post(f"/leads/{c.id}/draft")
-    assert resp.status_code == 302
-    batch = DraftBatch.query.one()
-    assert batch.contact_ids == [c.id] and batch.status == "queued" and batch.job_opening_id is None
-    assert not batch.skip_tailoring and batch.tone == "direct"
-    # A second tap while that batch is running doesn't queue another.
-    client.post(f"/leads/{c.id}/draft")
-    assert DraftBatch.query.count() == 1
-
-
-def test_company_without_an_email_contact_sits_in_need_email(app):
+def test_columns_follow_the_stored_stage_and_companies_without_people_wait_in_reach(app):
     from routes.leads import _board
-    db.session.add(Company(name="Lumen", normalized_name="lumen", domain="lumen.dev")); db.session.commit()
-    _lead("Jane Doe", "jane@acme.com", company="Acme")
+    db.session.add(Company(name="Lumen", normalized_name="lumen")); db.session.commit()
+    _lead("Jane Doe", stage="replied")
+    _lead("Sam Roe", "sam@acme.com", stage="closed")
     columns = _board()
-    assert [r["company"].name for r in columns["email"]] == ["Lumen"]
-    assert [r["contact"].email for r in columns["reach"]] == ["jane@acme.com"]
+    assert [r["contact"].display_name for r in columns["replied"]] == ["Jane Doe"]
+    assert [r["contact"].display_name for r in columns["closed"]] == ["Sam Roe"]
+    assert [r["company"].name for r in columns["reach"]] == ["Lumen"]
 
 
-def test_add_contact_moves_a_company_to_reach_out(client, app):
-    co = Company(name="Lumen", normalized_name="lumen"); db.session.add(co); db.session.commit()
-    client.post(f"/leads/company/{co.id}/contact", data={"name": "Ana Ruiz", "email": "Ana@Lumen.dev "})
-    c = Contact.query.one()
-    assert (c.email, c.first_name, c.last_name, c.email_source) == ("ana@lumen.dev", "Ana", "Ruiz", "manual")
-    # Same email again doesn't duplicate; junk is rejected.
-    client.post(f"/leads/company/{co.id}/contact", data={"email": "ana@lumen.dev"})
-    client.post(f"/leads/company/{co.id}/contact", data={"email": "not an email"})
-    assert Contact.query.count() == 1
-
-
-def test_draft_all_queues_one_batch_per_company_and_skips_busy_ones(client, app):
-    a1, a2 = _lead("Ann A", "ann@acme.com", company="Acme"), _lead("Bob B", "bob@acme.com", company="Acme")
-    z = _lead("Zed Z", "zed@zeta.com", company="Zeta")
-    _lead("Busy B", "busy@busy.com", company="Busy")
-    busy = Company.query.filter_by(name="Busy").one()
-    busy_contact = Contact.query.filter_by(email="busy@busy.com").one()
-    db.session.add(DraftBatch(company_id=busy.id, contact_ids_json="[999]", contacts_selected=1, status="running"))
+def test_due_follow_ups_move_to_follow_up_when_the_board_is_viewed(client, app):
+    a = _lead("Ann A", "a@x.com", stage="contacted")
+    b = _lead("Bob B", "b@x.com", stage="contacted")
+    c = _lead("Cy C", "c@x.com", stage="replied")
+    a.follow_up_on = date.today() + timedelta(days=1)
+    b.follow_up_on = date.today()
+    c.follow_up_on = date.today() - timedelta(days=3)  # only Contacted leads move
     db.session.commit()
-
-    client.post("/leads/draft-all")
-    batches = {b.company.name: b for b in DraftBatch.query.filter_by(status="queued")}
-    assert set(batches) == {"Acme", "Zeta"}
-    assert sorted(batches["Acme"].contact_ids) == sorted([a1.id, a2.id]) and batches["Zeta"].contact_ids == [z.id]
-    assert busy_contact.id not in sum((b.contact_ids for b in batches.values()), [])
-
-    # Queued leads now show as drafting, and a second tap queues nothing new.
     body = client.get("/leads").get_data(as_text=True)
-    assert body.count("Drafting…") == 3
-    client.post("/leads/draft-all")
-    assert DraftBatch.query.filter_by(status="queued").count() == 2
+    assert "1 to follow up" in body and "follow-up due" in body
+    stages = {x.full_name: x.stage for x in Contact.query}
+    assert stages == {"Ann A": "contacted", "Bob B": "follow", "Cy C": "replied"}
+    bob = Contact.query.filter_by(full_name="Bob B").one()
+    assert bob.activities[0].text == "Contacted → Follow up (follow-up date reached)"
 
 
-def test_draft_all_button_only_shows_for_two_or_more_waiting_leads(client, app):
-    _lead("Ann A", "ann@acme.com")
-    assert "Draft all" not in client.get("/leads").get_data(as_text=True)
-    _lead("Bob B", "bob@zeta.com", company="Zeta")
-    assert "Draft all 2" in client.get("/leads").get_data(as_text=True)
-
-
-def test_add_by_hand_with_and_without_an_email(client, app):
-    from routes.leads import _board
-    client.post("/leads/add", data={"company": "Lumen Robotics", "website": "www.lumen.dev"})
-    client.post("/leads/add", data={"company": "Acme", "name": "Ann Lee", "email": "Ann@Acme.com"})
-    client.post("/leads/add", data={"company": "  "})                       # no name -> nothing
-    client.post("/leads/add", data={"company": "Bad", "email": "nope"})     # junk email -> nothing
-    assert sorted(c.name for c in Company.query) == ["Acme", "Lumen Robotics"]
-    assert Company.query.filter_by(name="Lumen Robotics").one().domain == "lumen.dev"
-    columns = _board()
-    assert [r["company"].name for r in columns["email"]] == ["Lumen Robotics"]
-    assert [r["contact"].email for r in columns["reach"]] == ["ann@acme.com"]
-
-
-def test_board_cards_open_messages_in_the_drawer(client, app):
+def test_follow_up_is_one_week_after_the_local_day_you_messaged(app):
+    from models import ACT_OUTREACH, local_date
     c = _lead()
-    m = _msg(c, MSG_DRAFT)
+    when = datetime(2026, 11, 20, 2, 30)  # 2:30 UTC = the evening of Nov 19 in New York
+    c.log_contact(ACT_OUTREACH, when, "email")
+    db.session.commit()
+    assert local_date(when) == date(2026, 11, 19)
+    assert c.follow_up_on == date(2026, 11, 26) and c.stage == "contacted"
+
+
+def test_live_poll_moves_due_leads_and_changes_the_signature(client, app):
+    c = _lead(stage="contacted")
+    c.follow_up_on = date.today() + timedelta(days=1)
+    db.session.commit()
+    first = client.get("/leads/live").get_json()
+    assert first["moved"] == 0 and first["follow_ups_due"] == 0
+    assert client.get("/leads/live").get_json()["signature"] == first["signature"]  # nothing changed
+    c = db.session.get(Contact, c.id)
+    c.follow_up_on = date.today()
+    db.session.commit()
+    second = client.get("/leads/live").get_json()
+    assert second["moved"] == 1 and second["follow_ups_due"] == 1 and second["signature"] != first["signature"]
+    frag = client.get("/leads/board-fragment")
+    html = frag.get_data(as_text=True)
+    assert frag.headers["X-Board-Signature"] == second["signature"] and frag.headers["X-Follow-Ups-Due"] == "1"
+    assert 'id="col-follow"' in html and "Jane Doe" in html and "<html" not in html
+
+
+def test_add_by_hand_with_via_who_started_and_stage(client, app):
+    client.post("/leads/add", data={"company": "Lumen Robotics", "website": "www.lumen.dev"})
+    client.post("/leads/add", data={"company": "Acme", "name": "Ann Lee", "linkedin_url": "linkedin.com/in/annlee/?trk=x",
+                                    "via": "linkedin", "reached_out_by": "them", "note": "Met at the career fair"})
+    client.post("/leads/add", data={"company": "Beta", "name": "Bo Chu", "email": "Bo@Beta.io", "via": "both", "stage": "interviewing"})
+    client.post("/leads/add", data={"company": "  "})                         # no name -> nothing
+    client.post("/leads/add", data={"company": "Bad", "email": "nope"})       # junk email -> nothing
+    client.post("/leads/add", data={"company": "Bad", "linkedin_url": "https://example.com/x"})  # not LinkedIn
+    assert {c.name for c in Company.query} == {"Lumen Robotics", "Acme", "Beta"}
+    assert Company.query.filter_by(name="Lumen Robotics").one().domain == "lumen.dev"
+    ann = Contact.query.filter_by(full_name="Ann Lee").one()
+    assert ann.linkedin_url == "https://linkedin.com/in/annlee" and ann.email is None
+    assert (ann.via, ann.reached_out_by, ann.stage) == ("linkedin", "them", "replied")
+    assert {a.kind for a in ann.activities} >= {"reply", "note", "stage"}
+    bo = Contact.query.filter_by(full_name="Bo Chu").one()
+    assert (bo.email, bo.via, bo.stage, bo.reached_out_by) == ("bo@beta.io", "both", "interviewing", "you")
+
+
+def test_add_person_to_a_company_card(client, app):
+    co = Company(name="Lumen", normalized_name="lumen"); db.session.add(co); db.session.commit()
+    client.post(f"/leads/company/{co.id}/person", data={"name": "Ana Ruiz", "email": "Ana@Lumen.dev "})
+    c = Contact.query.one()
+    assert (c.email, c.first_name, c.last_name, c.email_source, c.via, c.stage) == ("ana@lumen.dev", "Ana", "Ruiz", "manual", "email", "reach")
+    # The same email again doesn't duplicate; a LinkedIn link fills in the same person.
+    client.post(f"/leads/company/{co.id}/person", data={"email": "ana@lumen.dev", "linkedin_url": "https://linkedin.com/in/ana"})
+    client.post(f"/leads/company/{co.id}/person", data={"email": "not an email"})
+    client.post(f"/leads/company/{co.id}/person", data={})
+    assert Contact.query.count() == 1 and Contact.query.one().linkedin_url == "https://linkedin.com/in/ana"
+
+
+def test_logging_moves_the_lead_along_but_never_backwards(client, app):
+    c = _lead()
+    resp = client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "linkedin", "text": "Sent a connection note"}, headers=FETCH)
+    assert resp.get_json()["ok"]
+    c = db.session.get(Contact, c.id)
+    assert c.stage == "contacted" and c.follow_up_on == date.today() + timedelta(days=7)
+    assert c.via == "both"  # had an email, now messaged on LinkedIn too
+    client.post(f"/leads/{c.id}/log", data={"kind": "reply", "channel": "linkedin", "text": "Let's talk Tuesday",
+                                            "date": (date.today() - timedelta(days=2)).isoformat()})
+    c = db.session.get(Contact, c.id)
+    assert c.stage == "replied" and c.follow_up_on is None
+    client.post(f"/leads/{c.id}/stage", data={"stage": "interviewing"})
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "email"})
+    assert db.session.get(Contact, c.id).stage == "interviewing"
+    # A note needs text; an unknown kind is refused.
+    assert client.post(f"/leads/{c.id}/log", data={"kind": "note"}, headers=FETCH).status_code == 400
+    assert client.post(f"/leads/{c.id}/log", data={"kind": "bogus", "text": "x"}, headers=FETCH).status_code == 400
+    texts = [a.text for a in db.session.get(Contact, c.id).activities]
+    assert "Let's talk Tuesday" in texts and "Replied → Interviewing" in texts
+
+
+def test_stage_change_is_logged_and_closing_clears_the_follow_up(client, app):
+    c = _lead(stage="contacted")
+    c.follow_up_on = date.today()
+    db.session.commit()
+    client.post(f"/leads/{c.id}/stage", data={"stage": "closed"})
+    c = db.session.get(Contact, c.id)
+    assert c.stage == "closed" and c.follow_up_on is None and c.stage_changed_at is not None
+    assert c.activities[0].kind == "stage" and c.activities[0].text == "Contacted → Closed"
+    assert client.post(f"/leads/{c.id}/stage", data={"stage": "nope"}, headers=FETCH).status_code == 400
+
+
+def test_edit_details_and_delete_entries_and_leads(client, app):
+    c = _lead()
+    client.post(f"/leads/{c.id}/edit", data={"name": "Jane Q Doe", "title": "Recruiter", "email": "", "linkedin_url": "https://linkedin.com/in/jq",
+                                             "via": "linkedin", "reached_out_by": "them", "follow_up_on": "2026-12-01"})
+    c = db.session.get(Contact, c.id)
+    assert (c.full_name, c.first_name, c.last_name, c.email, c.via, c.reached_out_by, c.follow_up_on) == (
+        "Jane Q Doe", "Jane", "Q Doe", None, "linkedin", "them", date(2026, 12, 1))
+    client.post(f"/leads/{c.id}/log", data={"kind": "note", "text": "Prefers mornings"})
+    note = LeadActivity.query.filter_by(text="Prefers mornings").one()
+    client.post(f"/leads/activity/{note.id}/delete")
+    assert LeadActivity.query.filter_by(text="Prefers mornings").count() == 0
+    resp = client.post(f"/leads/{c.id}/delete", headers=FETCH)
+    assert resp.get_json()["gone"] and Contact.query.count() == 0 and LeadActivity.query.count() == 0
+
+
+def test_remove_company_card_only_without_people(client, app):
+    lone = Company(name="Lone", normalized_name="lone"); db.session.add(lone); db.session.commit()
+    c = _lead(company="Busy")
+    client.post(f"/leads/company/{lone.id}/remove")
+    assert client.post(f"/leads/company/{c.company_id}/remove", headers=FETCH).status_code == 409
+    assert {co.name for co in Company.query} == {"Busy"}
+
+
+def test_board_cards_open_the_lead_in_the_drawer(client, app):
+    c = _lead()
     body = client.get("/leads").get_data(as_text=True)
-    assert f'data-open-pane="/inbox/{m.id}/pane"' in body and 'id="drawer"' in body and "js/pane.js" in body
+    assert f'data-open-pane="/leads/{c.id}/pane"' in body
+    assert 'id="drawer"' in body and 'data-drag-handle' in body and 'draggable' not in body
+    pane = client.get(f"/leads/{c.id}/pane").get_data(as_text=True)
+    assert "Log it" in pane and "History" in pane and "Edit details" in pane
 
 
-def test_navbar_order_is_leads_find_inbox_settings(client, app):
+def test_navbar_is_leads_and_find(client, app):
     body = client.get("/leads").get_data(as_text=True)
     nav = body[body.index('<nav class="tabs">'):body.index("</nav>")]
-    labels = [label for label in ("Leads", "Find", "Inbox", "Settings", "Import") if f"<span>{label}</span>" in nav]
-    assert labels == ["Leads", "Find", "Inbox", "Settings"]
-    assert sorted(labels, key=nav.index) == ["Leads", "Find", "Inbox", "Settings"]
+    labels = [label for label in ("Leads", "Find", "Drafts", "Inbox", "Settings") if f"<span>{label}</span>" in nav]
+    assert sorted(labels, key=nav.index) == ["Leads", "Find"]
+
+
+def test_leaving_follow_up_removes_the_due_tag(client, app):
+    leads = {stage: _lead(f"P {stage}", f"{stage}@x.com", stage="follow") for stage in ("replied", "reach", "interviewing", "contacted")}
+    for c in leads.values():
+        c.follow_up_on = date.today() - timedelta(days=2)
+    db.session.commit()
+    assert all(c.follow_up_due for c in leads.values())
+    for stage, c in leads.items():
+        client.post(f"/leads/{c.id}/stage", data={"stage": stage}, headers=FETCH)
+    for stage, c in leads.items():
+        c = db.session.get(Contact, c.id)
+        assert c.stage == stage and not c.follow_up_due, stage
+    # Back to Contacted means a fresh week, so it doesn't bounce straight back.
+    contacted = db.session.get(Contact, leads["contacted"].id)
+    assert contacted.follow_up_on == date.today() + timedelta(days=7)
+    client.get("/leads/live")
+    assert db.session.get(Contact, contacted.id).stage == "contacted"
+    assert db.session.get(Contact, leads["replied"].id).follow_up_on is None
+    body = client.get("/leads").get_data(as_text=True)
+    assert "follow-up due" not in body and 'id="due-count" hidden' in body
+
+
+def _days_ago(n):
+    return (date.today() - timedelta(days=n)).isoformat()
+
+
+def test_follow_up_always_comes_from_the_most_recent_message(client, app):
+    c = _lead()
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "email", "text": "first", "date": _days_ago(2)})
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "email", "text": "older one logged late", "date": _days_ago(5)})
+    c = db.session.get(Contact, c.id)
+    assert c.follow_up_on == date.today() + timedelta(days=5)  # from the 2-days-ago message, not the late-logged older one
+    assert c.stage == "contacted"
+
+
+def test_editing_a_date_recalculates_the_follow_up_and_moves_the_lead(client, app):
+    c = _lead()
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "linkedin", "text": "hi"})
+    entry = LeadActivity.query.filter_by(contact_id=c.id, kind="outreach").one()
+    # Re-date it 8 days back: follow-up is now past, so it moves to Follow up.
+    client.post(f"/leads/activity/{entry.id}/edit", data={"date": _days_ago(8), "text": "hi there"})
+    c = db.session.get(Contact, c.id)
+    assert c.follow_up_on == date.today() - timedelta(days=1) and c.stage == "follow"
+    assert db.session.get(LeadActivity, entry.id).text == "hi there"
+    # Back to yesterday: not due any more, so the automatic move is undone.
+    client.post(f"/leads/activity/{entry.id}/edit", data={"date": _days_ago(1), "text": "hi there"})
+    c = db.session.get(Contact, c.id)
+    assert c.follow_up_on == date.today() + timedelta(days=6) and c.stage == "contacted"
+    assert c.last_contact_at.date() <= date.today()
+    # Future dates and empty dates are refused.
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    assert client.post(f"/leads/activity/{entry.id}/edit", data={"date": tomorrow}, headers=FETCH).status_code == 400
+    assert client.post(f"/leads/activity/{entry.id}/edit", data={"date": ""}, headers=FETCH).status_code == 400
+
+
+def test_a_follow_up_you_moved_by_hand_stays_put(client, app):
+    c = _lead()
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "email", "date": _days_ago(1)})
+    client.post(f"/leads/{c.id}/stage", data={"stage": "follow"})
+    entry = LeadActivity.query.filter_by(contact_id=c.id, kind="outreach").one()
+    client.post(f"/leads/activity/{entry.id}/edit", data={"date": _days_ago(2), "text": ""})
+    assert db.session.get(Contact, c.id).stage == "follow"
+
+
+def test_removing_the_latest_message_falls_back_to_the_one_before(client, app):
+    c = _lead()
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "email", "date": _days_ago(4)})
+    client.post(f"/leads/{c.id}/log", data={"kind": "outreach", "channel": "email", "date": _days_ago(1)})
+    latest = LeadActivity.query.filter_by(contact_id=c.id, kind="outreach").order_by(LeadActivity.happened_at.desc()).first()
+    client.post(f"/leads/activity/{latest.id}/delete")
+    c = db.session.get(Contact, c.id)
+    assert c.follow_up_on == date.today() + timedelta(days=3)
+    assert local_date_of(c.last_contact_at) == date.today() - timedelta(days=4)
+
+
+def test_stage_entries_can_be_redated_but_keep_their_text(client, app):
+    c = _lead()
+    client.post(f"/leads/{c.id}/stage", data={"stage": "interviewing"})
+    entry = LeadActivity.query.filter_by(contact_id=c.id, kind="stage").one()
+    client.post(f"/leads/activity/{entry.id}/edit", data={"date": _days_ago(3), "text": "ignored"})
+    entry = db.session.get(LeadActivity, entry.id)
+    assert entry.text == "To reach out → Interviewing" and entry.happened_at.date() == date.today() - timedelta(days=3)
+    pane = client.get(f"/leads/{c.id}/pane").get_data(as_text=True)
+    assert "timeline-edit-form" in pane and f'value="{_days_ago(3)}"' in pane
+
+
+def local_date_of(dt):
+    from models import local_date
+    return local_date(dt)

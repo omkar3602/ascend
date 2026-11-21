@@ -1,5 +1,5 @@
-"""Spreadsheet import: you supply company + opening link + recruiter name +
-email; the app fetches the posting, tailors, drafts.
+"""Spreadsheet import: company + recruiter email (and optionally name, role
+title and opening link) per row, added to the board as leads.
 
 Two steps so nothing is created from a mis-read sheet: upload -> preview the
 groups it found (and the rows it will skip) -> confirm. The preview carries
@@ -7,12 +7,12 @@ the parsed rows in a hidden field, so there's no server-side upload state.
 """
 import json
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ats_boards import ats_name
 from db import db
-from models import RUN_COMPLETED, Company, Contact, DraftBatch, JobOpening, ResumeProfile, SearchRun
-from services import dedupe, drafting, import_sheet, resume_library
+from models import RUN_COMPLETED, Company, Contact, JobOpening, SearchRun
+from services import dedupe, import_sheet
 from services.import_sheet import Row
 
 imports_bp = Blueprint("imports", __name__, url_prefix="/import")
@@ -70,38 +70,7 @@ def preview():
         bad_rows=parsed.bad_rows,
         known=known,
         payload=payload,
-        tones=drafting.TONES,
     )
-
-
-@imports_bp.route("/draft-email-preview")
-def draft_email_preview():
-    """Same idea as companies.draft_email_preview, but for a group that
-    hasn't been saved as a real Company/JobOpening yet - the preview page
-    only offers this when there's exactly one group, so "company" and
-    "title" unambiguously mean that one row's values."""
-    profile = ResumeProfile.get_or_create()
-    if not profile.is_filled_in:
-        return jsonify({"error": "Your resume profile is empty - fill it in on the Settings page first."}), 400
-
-    company_name = (request.args.get("company") or "").strip()
-    if not company_name:
-        return jsonify({"error": "No company to preview."}), 400
-    title = (request.args.get("title") or "").strip()
-    opening_dict = {"title": title} if title else None
-
-    tone = request.args.get("tone") or "direct"
-    if tone not in drafting.TONES:
-        tone = "direct"
-
-    try:
-        draft = drafting.draft_role_email(
-            profile.to_dict(), {"name": company_name, "domain": None}, opening_dict,
-            tone=tone, use_generic_persuasion=True,
-        )
-    except Exception as exc:  # noqa: BLE001 - the generic path has no LLM call, but stay defensive
-        return jsonify({"error": str(exc)}), 400
-    return jsonify({"subject": draft["subject"], "body": draft["body_template"]})
 
 
 @imports_bp.route("/confirm", methods=["POST"])
@@ -116,29 +85,6 @@ def confirm():
     if not groups:
         flash("Nothing to import.", "error")
         return redirect(url_for("imports.index"))
-
-    tone = request.form.get("tone") or "direct"
-    if tone not in drafting.TONES:
-        tone = "direct"
-    skip_persuasion = bool(request.form.get("skip_persuasion"))
-    # A hand-edited body only makes sense when every batch this import
-    # creates is about the same company/role - with more than one group,
-    # applying one group's edited text to every other group's email would
-    # mean literally mentioning the wrong company. The preview page only
-    # shows the box for a single-group import, but guard it here too in
-    # case of a stale form.
-    body_override = None
-    if skip_persuasion and len(groups) == 1:
-        body_override = (request.form.get("body_override") or "").strip() or None
-    batch_options = dict(
-        skip_tailoring=bool(request.form.get("skip_tailoring")),
-        resume_choice=resume_library.valid_choice(request.form.get("resume")),
-        resume_only=bool(request.form.get("resume_only")),
-        skip_persuasion=skip_persuasion,
-        force_general_outreach=bool(request.form.get("force_general_outreach")),
-        tone=tone,
-        body_override=body_override,
-    )
 
     created = []
     for group in groups:
@@ -180,7 +126,7 @@ def confirm():
                     dedupe_key=f"email:{person['email']}",
                     first_name=first or None, last_name=last or None,
                     full_name=person["name"] or None,
-                    email=person["email"], email_source="import", email_status="provided",
+                    email=person["email"], email_source="import", email_status="provided", via="email",
                 )
                 db.session.add(contact)
                 db.session.flush()
@@ -189,15 +135,10 @@ def confirm():
                 contact.first_name, contact.last_name, contact.full_name = first or None, last or None, person["name"]
             contact_ids.append(contact.id)
 
-        batch = DraftBatch(
-            company_id=company.id, search_run_id=run.id,
-            job_opening_id=opening.id if opening else None,
-            contact_ids_json=json.dumps(contact_ids), contacts_selected=len(contact_ids),
-            **batch_options,
-        )
-        db.session.add(batch)
-        db.session.flush()
-        created.append({"company": company, "opening": opening, "batch": batch, "contacts": len(contact_ids)})
+        created.append((company, len(contact_ids)))
 
     db.session.commit()
-    return render_template("imports/result.html", created=created, filename=filename)
+    people = sum(n for _, n in created)
+    flash(f"Added {people} {'person' if people == 1 else 'people'} at {len(created)} "
+          f"compan{'y' if len(created) == 1 else 'ies'} from {filename} - they're under To reach out.", "info")
+    return redirect(url_for("leads.board"))

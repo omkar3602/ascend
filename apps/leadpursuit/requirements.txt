@@ -1,13 +1,6 @@
 flask
 flask-sqlalchemy
 flask-migrate
-playwright
-openrouter
-pydantic
 python-dotenv
-google-api-python-client
-google-auth-httplib2
-google-auth-oauthlib
 requests
 openpyxl
-pypdf

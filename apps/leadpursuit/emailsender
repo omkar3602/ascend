@@ -181,7 +181,7 @@ cmd_status() {
   printf 'service:  \033[32mrunning\033[0m%s\n' "${pid:+ (pid $pid)}"
 
   local code
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$PORT/inbox" || true)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$PORT/leads" || true)"
   if [ "$code" = "200" ]; then
     printf 'http:     \033[32mresponding\033[0m on http://127.0.0.1:%s\n' "$PORT"
   else

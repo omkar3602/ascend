@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from db import db
-from models import Company, Contact, EmailMessage, SearchRun
+from models import ACT_NOTE, Company, Contact, LeadActivity, SearchRun
 from services.dedupe import merge_companies
 
 
@@ -45,8 +45,8 @@ def test_merge_moves_everything_and_folds_duplicate_contacts(app):
     kept = _contact(target, t_run, "email:jane@stripe.com", full_name="Jane Doe")
     dup = _contact(source, s_run, "email:jane@stripe.com", full_name="Jane Doe", email="jane@stripe.com", email_source="import")
     only_source = _contact(source, s_run, "email:sam@stripe.com", full_name="Sam Roe")
-    msg = EmailMessage(contact_id=dup.id, search_run_id=s_run.id, subject="Hi", body_text="...")
-    db.session.add(msg)
+    note = LeadActivity(contact_id=dup.id, kind=ACT_NOTE, text="Met at the fair")
+    db.session.add(note)
     source.domain = "stripe.com"
     db.session.commit()
     source_id, dup_id = source.id, dup.id
@@ -57,7 +57,7 @@ def test_merge_moves_everything_and_folds_duplicate_contacts(app):
     assert db.session.get(Company, source_id) is None
     assert db.session.get(Contact, dup_id) is None
     assert kept.email == "jane@stripe.com"  # the duplicate's email was kept
-    assert db.session.get(EmailMessage, msg.id).contact_id == kept.id
+    assert db.session.get(LeadActivity, note.id).contact_id == kept.id  # history moved over
     assert db.session.get(Contact, only_source.id).company_id == target.id
     assert {r.company_id for r in SearchRun.query.all()} == {target.id}
     assert merged.domain == "stripe.com"

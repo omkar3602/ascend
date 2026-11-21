@@ -7,7 +7,7 @@ fuzzier is left to the user, via the merge box on the company page.
 import re
 
 from db import db
-from models import Company, Contact, DraftBatch, EmailMessage, JobOpening, SearchRun
+from models import Company, Contact, JobOpening, LeadActivity, SearchRun
 
 LEGAL_SUFFIXES = {
     "inc", "incorporated", "llc", "corp", "corporation", "co", "company",
@@ -46,7 +46,7 @@ def merge_companies(source_id, target_id):
 
     Contact rows can collide on (company_id, dedupe_key) if the same recruiter
     was found independently under both records; the earlier-surfaced contact
-    wins and the duplicate's messages are re-pointed onto it before it goes.
+    wins and the duplicate's history is re-pointed onto it before it goes.
     """
     if source_id == target_id:
         raise ValueError("cannot merge a company into itself")
@@ -60,9 +60,6 @@ def merge_companies(source_id, target_id):
             {"company_id": target_id}, synchronize_session=False
         )
         JobOpening.query.filter_by(company_id=source_id).update(
-            {"company_id": target_id}, synchronize_session=False
-        )
-        DraftBatch.query.filter_by(company_id=source_id).update(
             {"company_id": target_id}, synchronize_session=False
         )
 
@@ -92,9 +89,9 @@ def merge_companies(source_id, target_id):
                 updates["linkedin_url"] = drop.linkedin_url
             if updates:
                 Contact.query.filter_by(id=keep.id).update(updates, synchronize_session=False)
-            # Re-point the duplicate's messages before the duplicate is deleted
+            # Re-point the duplicate's history before the duplicate is deleted
             # (FK is enforced).
-            EmailMessage.query.filter_by(contact_id=drop.id).update(
+            LeadActivity.query.filter_by(contact_id=drop.id).update(
                 {"contact_id": keep.id}, synchronize_session=False
             )
             Contact.query.filter_by(id=drop.id).delete(synchronize_session=False)

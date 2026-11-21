@@ -1,12 +1,9 @@
-import json
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 from db import db
 
-# SearchRun/DraftBatch status values. For DraftBatch the status column *is*
-# the work queue: the draft worker claims the oldest "queued" row and flips it
-# to "running" before doing any work, so a crash mid-run leaves a visibly
-# stuck row rather than a silently re-runnable one.
+# SearchRun status values (a run records how a set of people arrived).
+# Kept for the existing rows; new runs are always created completed.
 RUN_QUEUED = "queued"
 RUN_RUNNING = "running"
 RUN_COMPLETED = "completed"
@@ -14,11 +11,35 @@ RUN_COMPLETED_WITH_ERRORS = "completed_with_errors"
 RUN_FAILED = "failed"
 RUN_ACTIVE_STATUSES = (RUN_QUEUED, RUN_RUNNING)
 
-# EmailMessage.status values.
-MSG_DRAFT = "draft"
-MSG_SENDING = "sending"
-MSG_SENT = "sent"
-MSG_FAILED = "failed"
+
+# Lead stages, in board order. Set by hand - nothing moves a lead on its own.
+STAGES = [
+    ("reach", "To reach out", "People and companies you haven't contacted yet."),
+    ("contacted", "Contacted", "You've reached out - waiting to hear back."),
+    ("follow", "Follow up", "Worth one more nudge."),
+    ("replied", "Replied", "They wrote back."),
+    ("interviewing", "Interviewing", "Calls and interviews in progress."),
+    ("closed", "Closed", "Done - an offer, a no, or it went quiet."),
+]
+STAGE_LABELS = {key: label for key, label, _ in STAGES}
+STAGE_REACH = "reach"
+STAGE_CONTACTED = "contacted"
+STAGE_FOLLOW = "follow"
+STAGE_REPLIED = "replied"
+STAGE_CLOSED = "closed"
+
+# How you're in touch with a lead.
+VIA = [("linkedin", "LinkedIn"), ("email", "Email"), ("both", "Both")]
+VIA_LABELS = dict(VIA)
+# Who started the conversation.
+REACHED_BY = [("you", "You reached out"), ("them", "They reached out")]
+
+# LeadActivity.kind values.
+ACT_OUTREACH = "outreach"  # you messaged them
+ACT_REPLY = "reply"  # they messaged you
+ACT_NOTE = "note"
+ACT_STAGE = "stage"  # moved to another stage
+ACTIVITY_KINDS = [(ACT_OUTREACH, "You messaged them"), (ACT_REPLY, "They messaged you"), (ACT_NOTE, "Note")]
 
 
 class Company(db.Model):
@@ -56,7 +77,6 @@ class SearchRun(db.Model):
     )
     # How a set of contacts arrived: "import" = rows from a spreadsheet
     # (query_text holds the file name) or "added by hand" from the board.
-    # Always created already completed - the work happens in draft batches.
     kind = db.Column(db.String(16), nullable=False, default="search")
     query_text = db.Column(db.String(255), nullable=False)
     status = db.Column(db.String(24), nullable=False, default=RUN_QUEUED, index=True)
@@ -75,7 +95,6 @@ class SearchRun(db.Model):
 
     company = db.relationship("Company", back_populates="runs")
     openings = db.relationship("JobOpening", back_populates="run")
-    messages = db.relationship("EmailMessage", back_populates="run")
 
     @property
     def is_active(self):
@@ -118,9 +137,19 @@ class Contact(db.Model):
     email_source = db.Column(db.String(20))  # "import" | "manual"
     email_status = db.Column(db.String(30))  # "provided"
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # --- lead tracking (all set by hand) ---
+    stage = db.Column(db.String(20), nullable=False, default=STAGE_REACH, server_default=STAGE_REACH, index=True)
+    via = db.Column(db.String(10))  # linkedin | email | both; None = worked out from what's on file
+    reached_out_by = db.Column(db.String(10), nullable=False, default="you", server_default="you")
+    follow_up_on = db.Column(db.Date)
+    last_contact_at = db.Column(db.DateTime)
+    stage_changed_at = db.Column(db.DateTime)
 
     company = db.relationship("Company", back_populates="contacts")
-    messages = db.relationship("EmailMessage", back_populates="contact")
+    activities = db.relationship(
+        "LeadActivity", back_populates="contact", cascade="all, delete-orphan",
+        order_by="desc(LeadActivity.happened_at), desc(LeadActivity.id)",
+    )
 
     @property
     def display_name(self):
@@ -135,21 +164,120 @@ class Contact(db.Model):
         return "".join(p[0].upper() for p in parts[:2] if p[0].isalnum()) or "?"
 
     @property
-    def last_sent_message(self):
-        sent = [m for m in self.messages if m.status == MSG_SENT and m.sent_at]
-        return max(sent, key=lambda m: m.sent_at) if sent else None
+    def via_effective(self):
+        """The via field, or a guess from what's on file if it was never set."""
+        if self.via:
+            return self.via
+        if self.email and self.linkedin_url:
+            return "both"
+        return "email" if self.email else ("linkedin" if self.linkedin_url else None)
 
     @property
-    def is_bounced(self):
-        """The newest email to this address failed and they've never replied."""
-        sent = [m for m in self.messages if m.status == MSG_SENT and m.sent_at]
-        if not sent or any(m.has_replies for m in sent):
+    def via_label(self):
+        return VIA_LABELS.get(self.via_effective, "")
+
+    @property
+    def stage_label(self):
+        return STAGE_LABELS.get(self.stage, self.stage)
+
+    @property
+    def follow_up_due(self):
+        """The yellow "follow-up due" tag: only while you're waiting on them."""
+        return bool(self.follow_up_on and self.follow_up_on <= date.today()
+                    and self.stage in (STAGE_CONTACTED, STAGE_FOLLOW))
+
+    def set_stage(self, stage, when=None, reason=""):
+        """Move to `stage`, logging it. Returns True if it changed."""
+        if stage == self.stage or stage not in STAGE_LABELS:
             return False
-        return max(sent, key=lambda m: m.sent_at).bounced
+        import config
+
+        old = self.stage
+        self.stage = stage
+        self.stage_changed_at = when or datetime.utcnow()
+        # The follow-up date only means something while you're waiting on
+        # them. Leaving for any other stage drops it (and its yellow tag);
+        # back to Contacted starts a fresh week, so an old date that already
+        # passed doesn't send it straight back to Follow up.
+        if stage not in (STAGE_CONTACTED, STAGE_FOLLOW):
+            self.follow_up_on = None
+        elif stage == STAGE_CONTACTED and (self.follow_up_on is None or self.follow_up_on <= date.today()):
+            self.follow_up_on = local_date(self.stage_changed_at) + timedelta(days=config.FOLLOW_UP_AFTER_DAYS)
+        self.activities.append(LeadActivity(
+            kind=ACT_STAGE, happened_at=self.stage_changed_at,
+            text=f"{STAGE_LABELS.get(old, old)} → {STAGE_LABELS[stage]}" + (f" ({reason})" if reason else ""),
+        ))
+        return True
+
+    def log_contact(self, kind, when, channel=None, text=""):
+        """Record a message either way and move the lead along: your outreach
+        makes it Contacted (and sets a follow-up date), their message makes it
+        Replied. A later stage is never moved backwards."""
+        self.activities.append(LeadActivity(kind=kind, channel=channel, happened_at=when, text=text))
+        order = [k for k, _, _ in STAGES]
+        if kind == ACT_OUTREACH:
+            if self.stage in (STAGE_REACH, STAGE_FOLLOW):
+                self.set_stage(STAGE_CONTACTED, when)
+        elif kind == ACT_REPLY:
+            if order.index(self.stage) < order.index(STAGE_REPLIED):
+                self.set_stage(STAGE_REPLIED, when)
+            self.follow_up_on = None
+        self.recompute_dates()
+
+    def recompute_dates(self):
+        """Last contact and the follow-up date always come from the history:
+        the follow-up is a week after your most recent message to them, no
+        matter what order things were logged, edited or removed in. Called
+        after any change to the history."""
+        import config
+
+        messages = [a.happened_at for a in self.activities if a.kind in (ACT_OUTREACH, ACT_REPLY)]
+        self.last_contact_at = max(messages) if messages else None
+        if self.stage not in (STAGE_CONTACTED, STAGE_FOLLOW):
+            return
+        outreach = [a.happened_at for a in self.activities if a.kind == ACT_OUTREACH]
+        if outreach:
+            self.follow_up_on = local_date(max(outreach)) + timedelta(days=config.FOLLOW_UP_AFTER_DAYS)
+        # It moved to Follow up on its own, but the date is now later (an
+        # entry was re-dated or removed): it isn't due yet, so back it goes.
+        if self.stage == STAGE_FOLLOW and self.follow_up_on and self.follow_up_on > date.today() and self._auto_followed():
+            self.set_stage(STAGE_CONTACTED, reason="follow-up date moved")
+
+    def _auto_followed(self):
+        """Whether the lead's latest stage change was the automatic move to
+        Follow up (not one you made yourself)."""
+        stages = [a for a in self.activities if a.kind == ACT_STAGE]
+        latest = max(stages, key=lambda a: (a.happened_at, a.id or 0)) if stages else None
+        return bool(latest and latest.text.endswith("(follow-up date reached)"))
+
+
+def local_date(utc_naive):
+    """The calendar day a naive-UTC timestamp falls on where you are (the
+    app's TZ), so an evening message isn't dated tomorrow."""
+    from datetime import timezone
+
+    return utc_naive.replace(tzinfo=timezone.utc).astimezone().date()
+
+
+class LeadActivity(db.Model):
+    """One dated line in a lead's history: a message you sent, one they
+    sent, a note, or a stage change."""
+
+    __tablename__ = "lead_activities"
+
+    id = db.Column(db.Integer, primary_key=True)
+    contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"), nullable=False, index=True)
+    kind = db.Column(db.String(10), nullable=False, default=ACT_NOTE)
+    channel = db.Column(db.String(10))  # linkedin | email | None
+    happened_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    text = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+    contact = db.relationship("Contact", back_populates="activities")
 
     @property
-    def pending_draft_count(self):
-        return sum(1 for m in self.messages if m.status in (MSG_DRAFT, MSG_FAILED))
+    def channel_label(self):
+        return VIA_LABELS.get(self.channel, "")
 
 
 class JobOpening(db.Model):
@@ -179,304 +307,3 @@ class JobOpening(db.Model):
     @property
     def is_import(self):
         return self.source == "import"
-
-    @property
-    def needs_fetch(self):
-        """Imported from a spreadsheet as just a link; the posting itself
-        hasn't been read yet, so there's nothing to tailor against."""
-        return self.is_import and bool(self.url) and not self.description_snippet
-
-
-class EmailMessage(db.Model):
-    __tablename__ = "email_messages"
-
-    id = db.Column(db.Integer, primary_key=True)
-    contact_id = db.Column(
-        db.Integer, db.ForeignKey("contacts.id"), nullable=False, index=True
-    )
-    search_run_id = db.Column(
-        db.Integer, db.ForeignKey("search_runs.id"), nullable=False, index=True
-    )
-    # Null means general outreach with the default resume (no opening found).
-    job_opening_id = db.Column(db.Integer, db.ForeignKey("job_openings.id"))
-    # The draft batch this copy came from (null only for rows made before v2).
-    draft_batch_id = db.Column(db.Integer, db.ForeignKey("draft_batches.id"), index=True)
-    subject = db.Column(db.String(500), nullable=False)
-    body_text = db.Column(db.Text, nullable=False)
-    resume_variant = db.Column(db.String(20), nullable=False, default="default")
-    resume_file_path = db.Column(db.Text)
-    # The exact structured content that was rendered, so a draft can be
-    # audited or re-rendered later even after the profile changes.
-    resume_snapshot_json = db.Column(db.Text)
-    status = db.Column(db.String(20), nullable=False, default=MSG_DRAFT, index=True)
-    status_message = db.Column(db.Text)
-    gmail_message_id = db.Column(db.String(64), index=True)
-    gmail_thread_id = db.Column(db.String(64), index=True)
-    # Set while this is a Gmail draft; cleared once sent (the draft object
-    # stops existing on Gmail's side at that point - gmail_message_id/
-    # gmail_thread_id carry on as the sent record).
-    gmail_draft_id = db.Column(db.String(64), index=True)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    sent_at = db.Column(db.DateTime)
-    updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
-    )
-
-    contact = db.relationship("Contact", back_populates="messages")
-    run = db.relationship("SearchRun", back_populates="messages")
-    opening = db.relationship("JobOpening")
-    batch = db.relationship("DraftBatch", back_populates="messages")
-    thread_messages = db.relationship(
-        "ThreadMessage",
-        back_populates="email_message",
-        order_by="ThreadMessage.internal_date",
-    )
-
-    @property
-    def company(self):
-        return self.contact.company if self.contact else None
-
-    @property
-    def reply_count(self):
-        return sum(1 for m in self.thread_messages if m.direction == "inbound" and not m.delivery_notice)
-
-    @property
-    def has_replies(self):
-        return self.reply_count > 0
-
-    @property
-    def latest_reply(self):
-        """The newest message a person (not a mail server) sent back."""
-        replies = [m for m in self.thread_messages if m.direction == "inbound" and not m.delivery_notice]
-        return replies[-1] if replies else None
-
-    @property
-    def bounced(self):
-        return any(m.delivery_notice == "bounce" for m in self.thread_messages)
-
-    @property
-    def delivery_delayed(self):
-        return not self.bounced and any(m.delivery_notice == "delay" for m in self.thread_messages)
-
-    @property
-    def resume_label(self):
-        return self.batch.resume_label if self.batch else self.resume_variant
-
-    @property
-    def is_editable(self):
-        return self.status in (MSG_DRAFT, MSG_FAILED)
-
-
-class DraftBatch(db.Model):
-    """One "Draft emails" click: a set of chosen contacts and one chosen role.
-
-    Like SearchRun, the status column is the queue for the draft worker. The
-    batch owns the single role-specific email (subject + body_template with a
-    `{first_name}` placeholder) and the single rendered resume; each
-    EmailMessage it creates is a per-recipient copy of those.
-    """
-
-    __tablename__ = "draft_batches"
-
-    id = db.Column(db.Integer, primary_key=True)
-    company_id = db.Column(
-        db.Integer, db.ForeignKey("companies.id"), nullable=False, index=True
-    )
-    # The search run whose page the batch was launched from, for context.
-    search_run_id = db.Column(db.Integer, db.ForeignKey("search_runs.id"))
-    # Null = general outreach with the default resume.
-    job_opening_id = db.Column(db.Integer, db.ForeignKey("job_openings.id"))
-    status = db.Column(db.String(24), nullable=False, default=RUN_QUEUED, index=True)
-    contact_ids_json = db.Column(db.Text, nullable=False)
-    subject = db.Column(db.String(500))
-    body_template = db.Column(db.Text)
-    resume_variant = db.Column(db.String(20), nullable=False, default="default")
-    resume_file_path = db.Column(db.Text)
-    resume_snapshot_json = db.Column(db.Text)
-    contacts_selected = db.Column(db.Integer, default=0, nullable=False)
-    emails_found = db.Column(db.Integer, default=0, nullable=False)
-    drafts_created = db.Column(db.Integer, default=0, nullable=False)
-    error_message = db.Column(db.Text)
-    step_log = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    started_at = db.Column(db.DateTime)
-    finished_at = db.Column(db.DateTime)
-
-    # --- per-batch customization (all default to today's behavior) --------
-    # Skip resume_tailor entirely and attach the base profile resume as-is,
-    # even when there's an opening to tailor toward.
-    skip_tailoring = db.Column(db.Boolean, nullable=False, default=False)
-    # Render (and one-page-fit) the resume, but stop before drafting any
-    # email - useful when you just want a tailored PDF, not outreach yet.
-    resume_only = db.Column(db.Boolean, nullable=False, default=False)
-    # Skip the persuasion-line LLM call and use a fixed line built straight
-    # from the profile (a real bullet from the most recent role) instead of
-    # one tailored to the specific opening.
-    skip_persuasion = db.Column(db.Boolean, nullable=False, default=False)
-    # One of services.drafting.TONES' keys.
-    tone = db.Column(db.String(20), nullable=False, default="direct")
-    # Draft as general outreach even though job_opening_id is set - keeps
-    # the link on the record without tailoring or fetching toward it.
-    force_general_outreach = db.Column(db.Boolean, nullable=False, default=False)
-    # Hand-edited replacement for the whole email body (still containing the
-    # {first_name} placeholder, filled in per recipient same as always).
-    # Only takes effect when skip_persuasion is set - it's offered there
-    # because that's the one option that already tells you up front what a
-    # non-AI-personalized body would look like, so editing it is editing a
-    # real preview rather than guessing at the auto-drafted text.
-    body_override = db.Column(db.Text)
-    # The resume dropdown: a resume_library key (attached as-is), "auto"
-    # (match the role title), or "tailor" (AI-tailor the profile). Null =
-    # the older behaviour, driven by skip_tailoring.
-    resume_choice = db.Column(db.String(64))
-    # Label of the library resume actually attached, for display.
-    resume_name = db.Column(db.String(64))
-
-    company = db.relationship("Company", backref=db.backref("batches", order_by="desc(DraftBatch.created_at)"))
-    opening = db.relationship("JobOpening")
-    messages = db.relationship("EmailMessage", back_populates="batch")
-
-    @property
-    def contact_ids(self):
-        try:
-            return [int(x) for x in json.loads(self.contact_ids_json or "[]")]
-        except (ValueError, TypeError):
-            return []
-
-    @property
-    def is_active(self):
-        return self.status in RUN_ACTIVE_STATUSES
-
-    @property
-    def step_log_lines(self):
-        return [line for line in (self.step_log or "").splitlines() if line.strip()]
-
-    def append_step_log(self, line):
-        self.step_log = f"{self.step_log}\n{line}" if self.step_log else line
-
-    @property
-    def resume_label(self):
-        return self.resume_name or self.resume_variant
-
-    @property
-    def role_label(self):
-        if self.force_general_outreach:
-            return "General outreach (opening on file, ignored)" if self.opening else "General outreach"
-        return self.opening.title if self.opening else "General outreach"
-
-
-class ThreadMessage(db.Model):
-    """One Gmail message inside a thread the app started - both our own sent
-    copy (direction=outbound) and any replies (direction=inbound). Uniqueness
-    on gmail_message_id is what makes the poller's insert-if-new safe."""
-
-    __tablename__ = "thread_messages"
-    __table_args__ = (
-        db.UniqueConstraint("gmail_message_id", name="uq_thread_messages_gmail_id"),
-    )
-
-    id = db.Column(db.Integer, primary_key=True)
-    email_message_id = db.Column(
-        db.Integer, db.ForeignKey("email_messages.id"), nullable=False, index=True
-    )
-    gmail_message_id = db.Column(db.String(64), nullable=False)
-    gmail_thread_id = db.Column(db.String(64), nullable=False, index=True)
-    direction = db.Column(db.String(10), nullable=False)  # "outbound" | "inbound"
-    # services.bounce.BOUNCE or DELAY for an automatic delivery notice; null
-    # for anything a person wrote. Notices are never counted as replies.
-    delivery_notice = db.Column(db.String(10))
-    from_address = db.Column(db.String(320))
-    to_address = db.Column(db.String(320))
-    subject = db.Column(db.String(500))
-    snippet = db.Column(db.Text)
-    body_text = db.Column(db.Text)
-    body_html = db.Column(db.Text)
-    internal_date = db.Column(db.DateTime)
-    synced_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-
-    email_message = db.relationship("EmailMessage", back_populates="thread_messages")
-
-
-class ResumeProfile(db.Model):
-    """Singleton (id=1). The user's structured resume - what drafting and
-    tailoring read, and what the resume PDF is rendered from."""
-
-    __tablename__ = "resume_profile"
-
-    id = db.Column(db.Integer, primary_key=True)
-    full_name = db.Column(db.String(255))
-    email = db.Column(db.String(320))
-    phone = db.Column(db.String(50))
-    location = db.Column(db.String(255))
-    linkedin_url = db.Column(db.Text)
-    website_url = db.Column(db.Text)
-    headline = db.Column(db.String(255))
-    summary = db.Column(db.Text)
-    # Each a JSON array; see to_dict() for the shape.
-    experience_json = db.Column(db.Text)
-    skills_json = db.Column(db.Text)
-    education_json = db.Column(db.Text)
-    projects_json = db.Column(db.Text)
-    # Free-text notes the drafter should know (target roles, graduation
-    # timeline, work authorization...) that don't belong on the resume itself.
-    outreach_notes = db.Column(db.Text)
-    # Which resume_library entry counts as "my default resume".
-    default_resume_key = db.Column(db.String(64))
-    updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
-    )
-
-    @staticmethod
-    def _load(raw, default):
-        if not raw:
-            return default
-        try:
-            return json.loads(raw)
-        except ValueError:
-            return default
-
-    @property
-    def experience(self):
-        return self._load(self.experience_json, [])
-
-    @property
-    def skills(self):
-        return self._load(self.skills_json, [])
-
-    @property
-    def education(self):
-        return self._load(self.education_json, [])
-
-    @property
-    def projects(self):
-        return self._load(self.projects_json, [])
-
-    @property
-    def is_filled_in(self):
-        return bool(self.full_name and (self.experience or self.summary or self.skills))
-
-    def to_dict(self):
-        return {
-            "full_name": self.full_name or "",
-            "email": self.email or "",
-            "phone": self.phone or "",
-            "location": self.location or "",
-            "linkedin_url": self.linkedin_url or "",
-            "website_url": self.website_url or "",
-            "headline": self.headline or "",
-            "summary": self.summary or "",
-            "experience": self.experience,
-            "skills": self.skills,
-            "education": self.education,
-            "projects": self.projects,
-            "outreach_notes": self.outreach_notes or "",
-        }
-
-    @classmethod
-    def get_or_create(cls):
-        profile = db.session.get(cls, 1)
-        if profile is None:
-            profile = cls(id=1)
-            db.session.add(profile)
-            db.session.commit()
-        return profile

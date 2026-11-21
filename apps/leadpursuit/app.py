@@ -7,13 +7,10 @@ from flask import Flask, redirect, url_for
 from flask_migrate import Migrate
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from automation.draft_worker import start_draft_worker
-from automation.gmail_poller import start_gmail_poller
+import db_upgrade
 from config import Config
 from db import db
-from models import MSG_DRAFT, EmailMessage
 from routes import register_blueprints
-from services import gmail_client, resume_library
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
 
@@ -43,42 +40,25 @@ def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
 
-    # Without this, app.logger.info(...) from the background threads is
-    # silently dropped (Flask's logger inherits the root WARNING default).
+    # Flask's logger otherwise inherits the root WARNING default.
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    logging.getLogger("googleapiclient.discovery_cache").setLevel(logging.ERROR)
 
     db.init_app(app)
     Migrate(app, db, render_as_batch=True)  # SQLite needs batch mode to alter columns
     with app.app_context():
         db.create_all()
+        db_upgrade.upgrade()
 
     register_blueprints(app)
 
     # Trust X-Forwarded-Proto/Host from Tailscale Serve so _external URLs
-    # (the Gmail OAuth redirect_uri in particular) come out as https://<node>.ts.net.
+    # come out as https://<node>.ts.net.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.wsgi_app = PrefixMiddleware(app.wsgi_app, prefix=os.environ.get("URL_PREFIX", ""))
-
-    if os.environ.get("EMAIL_SENDER_NO_WORKERS", "").lower() != "true":
-        start_draft_worker(app)
-        start_gmail_poller(app)
 
     @app.route("/")
     def index():
         return redirect(url_for("leads.board"))
-
-    @app.context_processor
-    def inject_nav():
-        try:
-            drafts = EmailMessage.query.filter_by(status=MSG_DRAFT).count()
-        except Exception:  # noqa: BLE001 - never let a nav badge break a page
-            drafts = 0
-        return {
-            "nav_draft_count": drafts,
-            "nav_gmail_connected": gmail_client.is_connected(),
-            "resume_library_entries": resume_library.entries(),
-        }
 
     @app.template_filter("local_dt")
     def local_dt(value, fmt="%b %-d, %Y %-I:%M %p"):
@@ -90,6 +70,10 @@ def create_app():
     @app.template_filter("local_date")
     def local_date(value):
         return local_dt(value, "%b %-d, %Y")
+
+    @app.template_filter("local_iso_date")
+    def local_iso_date(value):
+        return local_dt(value, "%Y-%m-%d")
 
     @app.template_filter("timeago")
     def timeago(value):
@@ -117,11 +101,6 @@ if __name__ == "__main__":
     # would be reachable from other devices, and it can execute code.
     debug = os.environ.get("EMAIL_SENDER_DEBUG", "").lower() == "true"
     port = int(os.environ.get("PORT", "8001"))
-    # threaded=True matters here specifically: every inbox/pane render calls
-    # gmail_client.is_connected(), which can hit Google's token-refresh
-    # endpoint over the network. A single-threaded dev server means one slow
-    # or hung Google request (a flaky connection, not just an outage) blocks
-    # every other request - including the live-inbox poll - until it times
-    # out or resolves. Threaded mode means a stuck Gmail check only stalls
-    # its own request.
+    # threaded=True so a slow request (a draft preview, a big import) never
+    # blocks the rest of the app.
     app.run(debug=debug, use_reloader=False, port=port, threaded=True)

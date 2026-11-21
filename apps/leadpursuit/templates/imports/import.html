@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Import · Email Sender{% endblock %}
+{% block title %}Import · Lead Tracker{% endblock %}
 {% block content %}
 <div class="search-page">
   <h1>Add leads</h1>
-  <p class="lede">Upload a spreadsheet or paste rows: company, recruiter email, and optionally a job link. Each lead lands on your board ready to draft.</p>
+  <p class="lede">Upload a spreadsheet or paste rows: company, recruiter email, and optionally a job link. Each person lands on your board under To reach out.</p>
 
   <form class="import-form" method="post" action="{{ url_for('imports.preview') }}" enctype="multipart/form-data">
     <label class="form-field">
