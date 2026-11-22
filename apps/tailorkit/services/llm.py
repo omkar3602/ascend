@@ -1,6 +1,6 @@
 """Azure OpenAI client + the structured-output helper every model call in
 this app uses (reading a base resume, tailoring, shortening). Adapted from
-email-sender/services/llm.py.
+leads-tracker/services/llm.py.
 
 Every call goes to one Azure deployment (AZURE_OPENAI_* in .env), so usage
 is billed to your Azure subscription's credits. Azure is called through its

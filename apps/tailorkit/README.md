@@ -1,7 +1,7 @@
 # Resume Tailor
 
 The third app in the job-automation suite, next to [auto-apply](../auto-apply)
-(applying) and [email-sender](../email-sender) (outreach). It takes your
+(applying) and [leads-tracker](../leads-tracker) (lead tracking). It takes your
 base resume (the Software Engineer one), a job description and your own instructions, and turns
 them into a **one-page PDF** tailored to that job. Use the PDF to apply by
 hand.
@@ -103,14 +103,14 @@ the app drops it automatically.
 ```
 
 On the tailnet it lives at `https://<your-mac>.<tailnet>.ts.net/resume`,
-beside auto-apply at `/` and email-sender at `/mail`.
+beside auto-apply at `/` and leads-tracker at `/leads`.
 
 ## Base resume
 
 There is one base resume: the Software Engineer resume, at
 `instance/base_resume/<file>.pdf`. Every tailored resume starts from it.
 **Base resume** in the app shows it and lets you replace the PDF. It's a
-copy of the one in email-sender's library, so replacing one doesn't replace
+copy of the one in leads-tracker's library, so replacing one doesn't replace
 the other.
 
 ## Tests

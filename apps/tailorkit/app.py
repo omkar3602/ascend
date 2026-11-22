@@ -16,7 +16,7 @@ MAX_INSTRUCTION_CHARS = 5000
 
 class PrefixMiddleware:
     """Serve under URL_PREFIX (e.g. /resume) behind Tailscale Serve, whether
-    or not the proxy strips the prefix. Same as email-sender's."""
+    or not the proxy strips the prefix. Same as leads-tracker's."""
 
     def __init__(self, wsgi_app, prefix=""):
         self.wsgi_app = wsgi_app
