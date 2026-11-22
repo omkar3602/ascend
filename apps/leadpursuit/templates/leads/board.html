@@ -3,7 +3,7 @@
 {% block content_class %}content-board{% endblock %}
 {% block content %}
 <div class="tab-header board-header">
-  <h1>Leads <span class="tag tag-warn" id="due-count" {% if not follow_ups_due %}hidden{% endif %}>{{ follow_ups_due }} to follow up</span></h1>
+  <h1>Leads</h1>
   <details class="add-menu">
     <summary class="btn btn-primary">Add a lead ▾</summary>
     <div class="add-menu-panel">
@@ -33,6 +33,7 @@
       <a class="add-menu-item" href="{{ url_for('imports.index') }}"><strong>Import a list</strong><span class="muted small">Spreadsheet or pasted CSV rows</span></a>
     </div>
   </details>
+  <span class="tag tag-warn" id="due-count" {% if not follow_ups_due %}hidden{% endif %}>{{ follow_ups_due }} to follow up</span>
 </div>
 
 <div id="board-live" data-live-url="{{ url_for('leads.live') }}" data-fragment-url="{{ url_for('leads.board_fragment') }}" data-signature="{{ signature }}">

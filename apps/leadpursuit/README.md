@@ -2,8 +2,7 @@
 
 A small local Flask app for tracking the people in your job search -
 recruiters, founders and engineers you reach out to, and the ones who reach
-out to you. (The folder, service, and phone path are still `email-sender` /
-`/mail` from before it became a tracker.)
+out to you.
 
 Every lead is a person at a company, kept on a kanban **Leads** board by
 stage, with how you're in touch (**via** LinkedIn, email, or both), who
@@ -55,12 +54,12 @@ auto-apply already owns the root of your tailnet URL (port 8000). This app
 mounts under a path on the same hostname:
 
 ```bash
-./emailsender serve          # = tailscale serve --bg --set-path=/mail 8001
+./emailsender serve          # = tailscale serve --bg --set-path=/leads 8001
 ```
 
-Then open `https://<your-mac>.<tailnet>.ts.net/mail` on your phone. The
-service runs with `URL_PREFIX=/mail` so every link carries the prefix; the
-middleware in `app.py` accepts requests whether or not Serve strips `/mail`.
+Then open `https://<your-mac>.<tailnet>.ts.net/leads` on your phone. The
+service runs with `URL_PREFIX=/leads` so every link carries the prefix; the
+middleware in `app.py` accepts requests whether or not Serve strips `/leads`.
 If links on the phone drop the prefix, the service was started without
 `URL_PREFIX` - `./emailsender stop && ./emailsender start`.
 

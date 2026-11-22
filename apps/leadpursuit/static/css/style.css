@@ -519,10 +519,11 @@ input[type="file"]::file-selector-button, .file-field::file-selector-button { fo
 }
 
 /* --- leads board: add menu, bulk draft, review drawer ------------------- */
+.board-header { flex-flow: row wrap; align-items: center; justify-content: flex-start; }
 .add-menu { position: relative; }
 .add-menu > summary { list-style: none; }
 .add-menu > summary::-webkit-details-marker { display: none; }
-.add-menu-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; background: var(--card); border: 1px solid var(--border-strong); border-radius: var(--card-radius); box-shadow: 0 12px 32px rgba(0,0,0,0.5); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.add-menu-panel { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 300px; background: var(--card); border: 1px solid var(--border-strong); border-radius: var(--card-radius); box-shadow: 0 12px 32px rgba(0,0,0,0.5); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .add-menu-item { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border-radius: var(--btn-radius); text-decoration: none; font-size: 14px; }
 .add-menu-item:hover { background: var(--hover); }
 .add-menu-form { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-top: 4px; border-top: 1px solid var(--border); font-size: 14px; }
@@ -541,9 +542,9 @@ input[type="file"]::file-selector-button, .file-field::file-selector-button { fo
 .drawer-loading { display: flex; align-items: center; gap: 8px; padding: 20px 0; }
 body.drawer-open { overflow: hidden; }
 @media (max-width: 640px) {
-  .board-header .add-menu { width: 100%; }
-  .board-header .add-menu > summary { width: 100%; }
-  .add-menu-panel { left: 0; right: 0; width: auto; }
+  .board-header { position: relative; }
+  .board-header .add-menu { position: static; }
+  .add-menu-panel { left: 16px; width: min(300px, calc(100% - 32px)); }
   .drawer-panel { width: 100%; border-left: none; }
   .drawer-body { padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
 }

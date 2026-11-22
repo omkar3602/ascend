@@ -49,16 +49,19 @@ def create_app():
         db.create_all()
         db_upgrade.upgrade()
 
-    register_blueprints(app)
+    url_prefix = os.environ.get("URL_PREFIX", "").rstrip("/")
+    board_at_mount = url_prefix == "/leads"
+    register_blueprints(app, board_at_mount=board_at_mount)
 
     # Trust X-Forwarded-Proto/Host from Tailscale Serve so _external URLs
     # come out as https://<node>.ts.net.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-    app.wsgi_app = PrefixMiddleware(app.wsgi_app, prefix=os.environ.get("URL_PREFIX", ""))
+    app.wsgi_app = PrefixMiddleware(app.wsgi_app, prefix=url_prefix)
 
-    @app.route("/")
-    def index():
-        return redirect(url_for("leads.board"))
+    if not board_at_mount:
+        @app.route("/")
+        def index():
+            return redirect(url_for("leads.board"))
 
     @app.template_filter("local_dt")
     def local_dt(value, fmt="%b %-d, %Y %-I:%M %p"):

@@ -12,8 +12,8 @@
   <header class="topbar">
     <a class="brand" href="{{ url_for('leads.board') }}">Lead Tracker</a>
     <nav class="tabs">
-      <a class="tab-link {% if request.path.startswith('/leads') or request.path.startswith('/companies') or request.path.startswith('/import') %}active{% endif %}" href="{{ url_for('leads.board') }}"><span class="tab-icon">&#9776;</span><span>Leads</span></a>
-      <a class="tab-link {% if request.path.startswith('/startups') %}active{% endif %}" href="{{ url_for('startups.index') }}"><span class="tab-icon">&#9906;</span><span>Find</span></a>
+      <a class="tab-link {% if request.blueprint in ('leads', 'companies', 'imports') %}active{% endif %}" href="{{ url_for('leads.board') }}"><span class="tab-icon">&#9776;</span><span>Leads</span></a>
+      <a class="tab-link {% if request.blueprint == 'startups' %}active{% endif %}" href="{{ url_for('startups.index') }}"><span class="tab-icon">&#9906;</span><span>Find</span></a>
     </nav>
   </header>
 
