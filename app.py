@@ -29,6 +29,7 @@ from apps.leadpursuit import config as leadpursuit_config  # noqa: E402
 from apps.leadpursuit import web as leadpursuit  # noqa: E402
 from apps.tailorkit import web as tailorkit  # noqa: E402
 import today  # noqa: E402
+from core import migrations  # noqa: E402
 from core import web as core_web  # noqa: E402
 from core.db import db  # noqa: E402
 
@@ -59,15 +60,16 @@ DATABASES = {
 }
 
 
-def create_app(config_overrides=None, background=None, apps=tuple(APPS)):
+def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
     """apps picks which apps to mount (all of them by default).
 
-    background=False (or AUTOAPPLY_NO_BACKGROUND=1) starts no worker thread.
+    background=True starts AutoApply's worker threads (apply worker, daily
+    reminder, hourly scheduler). Only the service entry point at the bottom
+    of this file does that, so tools, tests and `flask db ...` commands never
+    start a second scheduler next to the running service.
     config_overrides is applied last; tests use it to point SQLALCHEMY_BINDS
     at temporary files.
     """
-    if background is None:
-        background = os.environ.get("AUTOAPPLY_NO_BACKGROUND") != "1"
     unknown = set(apps) - set(APPS)
     if unknown:
         raise ValueError(f"unknown apps: {sorted(unknown)}")
@@ -93,7 +95,9 @@ def create_app(config_overrides=None, background=None, apps=tuple(APPS)):
 
     if app.config["SQLALCHEMY_BINDS"]:  # TailorKit alone has no database
         db.init_app(app)
-        Migrate(app, db, render_as_batch=True)  # SQLite needs batch mode to alter columns
+        # SQLite needs batch mode to alter columns. Tables are created and changed
+        # only by migrations/ (./ascend migrate), never at startup.
+        Migrate(app, db, render_as_batch=True, directory=os.path.join(ROOT, "migrations"))
 
     app.extensions["ascend_apps"] = tuple(apps)
     core_web.init_app(app, nav=NAV, pwa=PWA)
@@ -115,4 +119,8 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
     # threaded=True so a slow request (a big import, a PDF build) never blocks
     # the rest of the suite.
-    create_app().run(debug=debug, use_reloader=False, port=port, threaded=True)
+    # The service: the only place background threads start (AUTOAPPLY_NO_BACKGROUND=1 turns them off).
+    background = os.environ.get("AUTOAPPLY_NO_BACKGROUND") != "1"
+    app = create_app(background=background)
+    migrations.warn_if_behind(app)  # says so loudly; never migrates by itself
+    app.run(debug=debug, use_reloader=False, port=port, threaded=True)

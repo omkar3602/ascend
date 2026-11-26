@@ -95,8 +95,8 @@ Done when: Ascend installs once from the Tailscale HTTPS address, Today opens at
 
 **Phase 2: Real migrations (1 day)**
 
-- [ ] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones
-- [ ] Delete both `db_upgrade.py` files; every later model change ships as a migration
+- [ ] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones (code done: one multi-database chain, revision `0001_baseline`; a stamped copy of each live database matched the models with 0 differences. Stamping the live files waits for Omkar's go-ahead: `docs/runbooks/phase-2-stamp.md`)
+- [x] Delete both `db_upgrade.py` files; every later model change ships as a migration. The app no longer creates or changes tables at startup; it logs a warning when a database is behind, and live changes run through `./ascend migrate`, which backs up both databases first. A test fails if a model changes without a migration
 
 Done when: `flask db upgrade` builds both schemas on a fresh machine.
 
@@ -136,6 +136,7 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 **Phase 5: Build plan features**
 
 - [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit
+- Yellow 1 (Discover) waits for Phase 2 (decided Nov 26): its two new tables are the first schema change, and they ship as a migration on top of `0001_baseline`. Until then the daily Excel goes straight onto the board through `/leads/import`, which reads only the first sheet (the newest day in today's file). Still to decide before building Discover: the daily file has one sheet per day, named `YYYY-MM-DD` with the newest first, while the build plan says to read one sheet and date it today. Importing every date sheet and dating each by its name would match the file and the mockup's day tabs
 
 **Phase 6: Login and BYOK**
 
