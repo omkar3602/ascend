@@ -74,9 +74,9 @@ grep DRY_RUN /tmp/ascend.log      # the startup line states the mode
 
 ```bash
 tailscale serve status
-tailscale serve --set-path=/leads off
-tailscale serve --set-path=/resume off
-tailscale serve status            # only / -> http://127.0.0.1:8000 should remain
+tailscale serve --https=443 --set-path=/leads off
+tailscale serve --https=443 --set-path=/resume off
+tailscale serve status            # / -> http://127.0.0.1:8000 stays; other apps' paths (/ticket, /workouts) are untouched
 ```
 
 Then on the phone: open `/`, `/leads` and `/resume` from the existing bookmarks, and send a test push from AutoApply's settings.
@@ -92,4 +92,8 @@ tailscale serve --bg --set-path=/leads 8001
 tailscale serve --bg --set-path=/resume 8002
 ```
 
-Any data written by Ascend in the meantime stays in `apps/*/instance/` and isn't copied back.
+Any data written by Ascend in the meantime stays in `apps/*/instance/` and isn't copied back. If Tsenta has rotated its refresh token since the cutover, the old copy of `tsenta_oauth.json` is stale: run the old repo's `tools/tsenta_login.py --check`, and sign in again if it fails.
+
+## Done on 2026-11-26
+
+Run by Claude at 5:05 PM, after the 5 PM pass (run 31) finished and with the daily cap already reached (Omkar's go-ahead). AutoApply was LIVE, so Ascend started with `DRY_RUN=false`. All copies were byte-identical, both integrity checks said ok, and the Tsenta check passed. `/`, `/leads` and `/resume` answer over the Tailscale HTTPS address from the one service on port 8000. Left for Omkar: open the bookmarks on the phone, and send a test push.

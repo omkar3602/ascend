@@ -12,3 +12,6 @@ __pycache__/
 .env
 instance/
 .DS_Store
+
+# Feature work happens in git worktrees here, never in the live checkout
+.worktrees/

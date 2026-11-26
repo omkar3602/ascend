@@ -2,7 +2,7 @@
 
 Ascend is Omkar's job-search suite: four Flask apps merged into one modular monolith.
 
-| App | Comes from | Path today | Does |
+| App | Comes from | Path | Does |
 |---|---|---|---|
 | AutoApply | auto-apply (port 8000, `./autoapply`) | `/` | Hourly auto-apply through Tsenta, 6 AM to 11 PM |
 | LeadPursuit | leads-tracker (port 8001, `./emailsender`) | `/leads` | Lead CRM; gains a Discover stage (yellow 1) |
@@ -24,11 +24,13 @@ If the plan and the code disagree, stop and say so. Don't guess.
 
 ## Where the old repos are
 
+Since the Phase 1 cutover (Nov 26) the suite runs from this folder as one launchd agent, `com.ascend.server`, started by `./ascend` on port 8000; the three old agents are uninstalled. The old repos are kept, untouched, as the rollback (`docs/runbooks/phase-1-cutover.md`).
+
 - auto-apply: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/auto-apply`
 - leads-tracker: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/leads-tracker`
 - resume-tailor: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/resume-tailor`
 
-They are the live apps running on this Mac. Read them freely; change them only in Phase 0 (CI and Python 3.12), on a branch.
+They were the live apps until the cutover. Read them freely; don't change them.
 
 ## Hard rules
 
@@ -55,4 +57,5 @@ They are the live apps running on this Mac. Read them freely; change them only i
 - `mcp==2.3.0` and Playwright must install cleanly on 3.12 before auto-apply moves.
 - Company names: auto-apply's are free text; use leads-tracker's normaliser and review unmatched names.
 - All datetimes are naive UTC. Keep them that way until a later, separate migration.
+- The live service runs from this folder's working tree. Switching branches here changes the code launchd is running, and live data sits in `apps/*/instance/`. Keep this checkout on `master` and do feature work in a git worktree (for example `.worktrees/<branch>`, which is git-ignored); `./ascend restart` after pulling.
 - `prompts/tailor.md` adds skills the base resume doesn't support. Fix it before Reachout quotes the resume (red 3).

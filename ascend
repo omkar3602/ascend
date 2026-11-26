@@ -254,7 +254,7 @@ cmd_status() {
                  || printf 'phone:    not shared - run: tailscale serve --bg %s\n' "$PORT"
     if printf '%s\n' "$serve" | grep -qE '127\.0\.0\.1:800[12]'; then
       printf '\033[33mnote:\033[0m     Tailscale Serve still sends /leads or /resume to the old ports 8001/8002; remove them:\n'
-      printf '          tailscale serve --set-path=/leads off; tailscale serve --set-path=/resume off\n'
+      printf '          tailscale serve --https=443 --set-path=/leads off; tailscale serve --https=443 --set-path=/resume off\n'
     fi
   fi
 }
