@@ -20,11 +20,11 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse
 from starlette.routing import Route
 
-import config as cfg
-from automation import tsenta
-from automation import tsenta_mcp as tm
-from automation import tsenta_oauth as oauth
-from tools import tsenta_login as login_tool
+from apps.autoapply import config as cfg
+from apps.autoapply.automation import tsenta
+from apps.autoapply.automation import tsenta_mcp as tm
+from apps.autoapply.automation import tsenta_oauth as oauth
+from apps.autoapply.tools import tsenta_login as login_tool
 
 
 # ------------------------------------------------------------------ callback server

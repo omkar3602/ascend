@@ -1,7 +1,8 @@
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-INSTANCE_DIR = os.path.join(BASE_DIR, "instance")
+# AUTOAPPLY_INSTANCE_DIR is for tests (the root conftest.py points it at a temp folder).
+INSTANCE_DIR = os.environ.get("AUTOAPPLY_INSTANCE_DIR") or os.path.join(BASE_DIR, "instance")
 BROWSER_PROFILES_DIR = os.path.join(BASE_DIR, "browser_profiles")
 
 os.makedirs(INSTANCE_DIR, exist_ok=True)
@@ -59,16 +60,9 @@ ZAPPLYJOBS_README_URL = "https://raw.githubusercontent.com/zapplyjobs/New-Grad-J
 SPEEDYAPPLY_USA_URL = "https://raw.githubusercontent.com/speedyapply/2027-AI-College-Jobs/main/NEW_GRAD_USA.md"
 
 
-class Config:
-    SQLALCHEMY_DATABASE_URI = f"sqlite:///{os.path.join(INSTANCE_DIR, 'jobs.db')}"
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
-    # SQLite allows a single writer at a time, and the sync workers touch the
-    # DB either side of slow browser work, so a write transaction can be held
-    # for a good while. Wait that out instead of giving up after sqlite3's 5s
-    # default - the apply worker losing this race is what stalled the queue.
-    # Pairs with the WAL pragma in db.py.
-    SQLALCHEMY_ENGINE_OPTIONS = {"connect_args": {"timeout": 30}}
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-secret")
+# The "autoapply" bind (see core/db.py). The busy timeout and SECRET_KEY are
+# set once for the whole suite in the root app.py.
+DATABASE_URI = f"sqlite:///{os.path.join(INSTANCE_DIR, 'jobs.db')}"
 
 # --- auto-apply through Tsenta's MCP server (see automation/tsenta_mcp.py) ---
 TSENTA_MCP_URL = os.environ.get("TSENTA_MCP_URL", "https://api.autojobs.me/api/v1/mcp")

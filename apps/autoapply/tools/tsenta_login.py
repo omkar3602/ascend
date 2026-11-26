@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """One-time sign-in to Tsenta's MCP server, so the scheduler can use it unattended.
 
-    .venv/bin/python tools/tsenta_login.py            sign in (opens your browser, you approve once)
-    .venv/bin/python tools/tsenta_login.py --check    test the stored sign-in; read-only, no browser
-    .venv/bin/python tools/tsenta_login.py --force    sign in again, replacing what's stored
+    .venv/bin/python apps/autoapply/tools/tsenta_login.py            sign in (opens your browser, you approve once)
+    .venv/bin/python apps/autoapply/tools/tsenta_login.py --check    test the stored sign-in; read-only, no browser
+    .venv/bin/python apps/autoapply/tools/tsenta_login.py --force    sign in again, replacing what's stored
 
 What it does: registers this app with Tsenta as an OAuth client, opens Tsenta's
 approval page in your browser, catches the answer on http://127.0.0.1:<port>/callback,
@@ -28,15 +28,15 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))  # the Ascend repo root
 
 import httpx2  # noqa: E402
 from mcp.client.session import ClientSession  # noqa: E402
 from mcp.client.streamable_http import streamable_http_client  # noqa: E402
 from mcp.shared.auth import AuthorizationCodeResult  # noqa: E402
 
-import config as cfg  # noqa: E402
-from automation import tsenta_mcp, tsenta_oauth as oauth  # noqa: E402
+from apps.autoapply import config as cfg  # noqa: E402
+from apps.autoapply.automation import tsenta_mcp, tsenta_oauth as oauth  # noqa: E402
 
 LOGIN_TIMEOUT_S = 300
 _PAGE = (b"<!doctype html><meta charset=utf-8><title>Tsenta sign-in</title>"

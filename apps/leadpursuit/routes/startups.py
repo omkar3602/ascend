@@ -4,9 +4,9 @@ add a person."""
 import requests
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from db import db
-from models import Company
-from services import dedupe, startup_search
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import Company
+from apps.leadpursuit.services import dedupe, startup_search
 
 startups_bp = Blueprint("startups", __name__, url_prefix="/startups")
 
@@ -29,7 +29,7 @@ def index():
     for row in rows:
         row["added"] = dedupe.normalize_company_name(row["name"]) in added
     return render_template(
-        "startups/index.html", rows=rows, total=total, error=error,
+        "leadpursuit/startups/index.html", rows=rows, total=total, error=error,
         q=q, where=where, team=str(max_team or ""), since=since,
         where_choices=WHERE_CHOICES, team_choices=TEAM_CHOICES,
     )

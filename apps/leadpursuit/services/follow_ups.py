@@ -3,8 +3,8 @@ their own. Called whenever the board (or its live poll) is looked at, so it
 happens while a tab is open and is caught up the next time one opens."""
 from datetime import date
 
-from db import db
-from models import STAGE_CONTACTED, STAGE_FOLLOW, Contact
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import STAGE_CONTACTED, STAGE_FOLLOW, Contact
 
 
 def advance_due(today=None):

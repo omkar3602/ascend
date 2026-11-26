@@ -23,8 +23,9 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy import inspect, text
 
-import config
-from db import db
+from apps.leadpursuit import config
+from apps.leadpursuit.db import BIND, db
+from core.db import bind_connection
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def _reply_text(body, snippet):
 
 
 def upgrade():
-    conn = db.session.connection()
+    conn = bind_connection(BIND)
     insp = inspect(conn)
     tables = set(insp.get_table_names())
     if "contacts" not in tables:
@@ -144,7 +145,7 @@ def _backfill(conn, has_threads):
         elif bounced_last:
             stage = "reach"
         elif last_sent:
-            from models import local_date
+            from apps.leadpursuit.models import local_date
 
             follow_up_on = local_date(last_sent) + timedelta(days=config.FOLLOW_UP_AFTER_DAYS)
             stage = "follow" if follow_up_on <= date.today() else "contacted"

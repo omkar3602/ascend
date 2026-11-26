@@ -48,11 +48,11 @@ from datetime import datetime, timezone
 
 from playwright.sync_api import sync_playwright
 
-import config as cfg
-from automation.browser import get_logged_in_page, dump_debug_snapshot
-from db import db
-from models import Job
-from scrapers import common
+from apps.autoapply import config as cfg
+from apps.autoapply.automation.browser import get_logged_in_page, dump_debug_snapshot
+from apps.autoapply.db import db
+from apps.autoapply.models import Job
+from apps.autoapply.scrapers import common
 
 CARD_SELECTOR = '[class*="index_job-card__"]'
 TITLE_SELECTOR = '[class*="index_job-title__"]'

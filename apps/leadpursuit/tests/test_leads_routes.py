@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 
-from db import db
-from models import Company, Contact, LeadActivity, SearchRun
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import Company, Contact, LeadActivity, SearchRun
 
 FETCH = {"X-Requested-With": "fetch"}
 
@@ -28,11 +28,11 @@ def test_board_has_the_shared_stages_and_shows_linkedin_only_leads(client, app):
 
 
 def test_root_redirects_to_leads(client, app):
-    assert client.get("/").headers["Location"].endswith("/leads")
+    assert client.get("/leads/").headers["Location"].endswith("/leads")  # "/" is AutoApply's in the suite
 
 
 def test_columns_follow_the_stored_stage_and_companies_without_people_wait_in_reach(app):
-    from routes.leads import _board
+    from apps.leadpursuit.routes.leads import _board
     db.session.add(Company(name="Lumen", normalized_name="lumen")); db.session.commit()
     _lead("Jane Doe", stage="replied")
     _lead("Sam Roe", "sam@acme.com", stage="closed")
@@ -59,7 +59,7 @@ def test_due_follow_ups_move_to_follow_up_when_the_board_is_viewed(client, app):
 
 
 def test_follow_up_is_one_week_after_the_local_day_you_messaged(app):
-    from models import ACT_OUTREACH, local_date
+    from apps.leadpursuit.models import ACT_OUTREACH, local_date
     c = _lead()
     when = datetime(2026, 11, 20, 2, 30)  # 2:30 UTC = the evening of Nov 19 in New York
     c.log_contact(ACT_OUTREACH, when, "email")
@@ -273,7 +273,7 @@ def test_stage_entries_can_be_redated_but_keep_their_text(client, app):
 
 
 def local_date_of(dt):
-    from models import local_date
+    from apps.leadpursuit.models import local_date
     return local_date(dt)
 
 
@@ -293,7 +293,7 @@ def test_to_reach_out_cards_have_a_quick_delete_and_the_column_can_be_cleared(cl
 
 
 def test_the_lead_shows_the_companys_openings_above_history(client, app):
-    from models import JobOpening
+    from apps.leadpursuit.models import JobOpening
     c = _lead()
     db.session.add_all([JobOpening(company_id=c.company_id, source="import", title="Data Scientist", url="https://acme.com/j/1"),
                         JobOpening(company_id=c.company_id, source="import", title="AI Engineer")])

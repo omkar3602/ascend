@@ -2,9 +2,9 @@
 
 from datetime import datetime
 
-import config as cfg
-from db import db
-from models import Job
+from apps.autoapply import config as cfg
+from apps.autoapply.db import db
+from apps.autoapply.models import Job
 
 # Narrowed from 3 days to 1 (2026-10-19) - keep anything under 24 elapsed
 # hours. Applies site-wide, across all 5 sources' sync/browse tabs; the

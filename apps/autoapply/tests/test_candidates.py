@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from automation import candidates as cands
-from automation import filters as f
+from apps.autoapply.automation import candidates as cands
+from apps.autoapply.automation import filters as f
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
 

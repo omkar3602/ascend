@@ -2,10 +2,10 @@ from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify, redirect, render_template, url_for
 
-from db import db
-from models import ACTIVE_STATUSES, Job
-from scrapers import SOURCES
-from automation.tasks import get_sync_status, run_sync_async
+from apps.autoapply.db import db
+from apps.autoapply.models import ACTIVE_STATUSES, Job
+from apps.autoapply.scrapers import SOURCES
+from apps.autoapply.automation.tasks import get_sync_status, run_sync_async
 
 jobs_bp = Blueprint("jobs", __name__, url_prefix="/jobs")
 
@@ -20,7 +20,7 @@ def tab_view(source):
         .all()
     )
     return render_template(
-        "tab.html",
+        "autoapply/tab.html",
         source=source,
         jobs=jobs,
         sync_status=get_sync_status(source),
@@ -43,7 +43,7 @@ def sync_status(source):
 @jobs_bp.get("/<source>/<int:job_id>")
 def detail(source, job_id):
     job = Job.query.filter_by(source=source, id=job_id).first_or_404()
-    return render_template("job_detail.html", job=job)
+    return render_template("autoapply/job_detail.html", job=job)
 
 
 @jobs_bp.post("/<int:job_id>/pass")

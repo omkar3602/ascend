@@ -8,16 +8,16 @@ leads board. This module only reads and acts on what those created.
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from ats_boards import ats_name
-from db import db
-from models import (
+from apps.leadpursuit.ats_boards import ats_name
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import (
     STAGES,
     Company,
     Contact,
     JobOpening,
     LeadActivity,
 )
-from services import dedupe
+from apps.leadpursuit.services import dedupe
 
 companies_bp = Blueprint("companies", __name__, url_prefix="/companies")
 
@@ -47,8 +47,8 @@ STAGE_ORDER = {key: i for i, (key, _, _) in enumerate(STAGES)}
 def _people_context(company):
     """The live part of the page: people by stage, stage counts, and recent
     activity across everyone there. Due follow-ups are moved first."""
-    from routes.leads import _form_choices
-    from services import follow_ups
+    from apps.leadpursuit.routes.leads import _form_choices
+    from apps.leadpursuit.services import follow_ups
 
     follow_ups.advance_due()
     people = sorted(
@@ -72,12 +72,12 @@ def _people_context(company):
 
 @companies_bp.route("/<int:company_id>")
 def detail(company_id):
-    from routes.leads import _signature
+    from apps.leadpursuit.routes.leads import _signature
 
     company = db.session.get(Company, company_id) or abort(404)
     context = _people_context(company)
     return render_template(
-        "companies/detail.html",
+        "leadpursuit/companies/detail.html",
         **context,
         signature=_signature(),
         runs=company.runs,
@@ -90,11 +90,11 @@ def detail(company_id):
 @companies_bp.route("/<int:company_id>/people")
 def people_fragment(company_id):
     """The people + activity part, for the page to swap in without a reload."""
-    from routes.leads import _signature
+    from apps.leadpursuit.routes.leads import _signature
 
     company = db.session.get(Company, company_id) or abort(404)
     context = _people_context(company)
-    html = render_template("companies/_people.html", **context)
+    html = render_template("leadpursuit/companies/_people.html", **context)
     return html, 200, {"X-Board-Signature": _signature(),
                        "X-Follow-Ups-Due": str(sum(1 for c in context["people"] if c.stage == "follow"))}
 
@@ -102,7 +102,7 @@ def people_fragment(company_id):
 @companies_bp.route("/<int:company_id>/edit", methods=["POST"])
 def edit(company_id):
     """Name, website and careers page."""
-    from services import startup_search
+    from apps.leadpursuit.services import startup_search
 
     company = db.session.get(Company, company_id) or abort(404)
     name = " ".join((request.form.get("name") or "").split())

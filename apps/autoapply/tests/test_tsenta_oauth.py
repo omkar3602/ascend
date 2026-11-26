@@ -9,7 +9,7 @@ import httpx2
 import pytest
 from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
 
-from automation import tsenta_oauth as oauth
+from apps.autoapply.automation import tsenta_oauth as oauth
 
 MCP_URL = "https://api.autojobs.me/api/v1/mcp"
 METADATA = {

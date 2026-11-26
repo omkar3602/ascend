@@ -1,9 +1,0 @@
-{% extends "base.html" %}
-{% block title %}{{ c.display_name }} · Lead Tracker{% endblock %}
-{% block content %}
-<div class="detail-page">
-  <a class="back-link" href="{{ url_for('leads.board') }}#col-{{ c.stage }}">← Leads</a>
-  {% include "leads/_lead_pane.html" %}
-</div>
-{% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/leads.js') }}"></script>{% endblock %}

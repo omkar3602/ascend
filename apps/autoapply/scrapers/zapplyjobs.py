@@ -39,10 +39,10 @@ re-sync resolves somewhere new.
 import json
 import urllib.request
 
-import config as cfg
-from db import db
-from scrapers import common, markdown_table as mt
-from automation.tsenta import resolve_apply_link
+from apps.autoapply import config as cfg
+from apps.autoapply.db import db
+from apps.autoapply.scrapers import common, markdown_table as mt
+from apps.autoapply.automation.tsenta import resolve_apply_link
 
 REQUEST_TIMEOUT_S = 30
 

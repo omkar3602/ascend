@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 import requests
 
-import config
+from apps.leadpursuit import config
 
 YC_HIRING_URL = "https://yc-oss.github.io/api/companies/hiring.json"
 CACHE_PATH = os.path.join(config.INSTANCE_DIR, "yc_hiring.json")

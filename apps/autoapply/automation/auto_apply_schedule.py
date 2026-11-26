@@ -21,7 +21,7 @@ import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from automation import auto_apply_run, schedule_state
+from apps.autoapply.automation import auto_apply_run, schedule_state
 
 STATE_KEY = "auto_apply_last_fired_slot"
 

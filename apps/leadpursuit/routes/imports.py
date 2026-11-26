@@ -9,12 +9,12 @@ import json
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from ats_boards import ats_name
-from db import db
-from models import RUN_COMPLETED, Company, Contact, JobOpening, SearchRun
-from services import dedupe, import_sheet
-from routes.leads import _dedupe_key
-from services.import_sheet import Row
+from apps.leadpursuit.ats_boards import ats_name
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import RUN_COMPLETED, Company, Contact, JobOpening, SearchRun
+from apps.leadpursuit.services import dedupe, import_sheet
+from apps.leadpursuit.routes.leads import _dedupe_key
+from apps.leadpursuit.services.import_sheet import Row
 
 imports_bp = Blueprint("imports", __name__, url_prefix="/import")
 
@@ -40,7 +40,7 @@ def _find_contact(company, person):
 
 @imports_bp.route("")
 def index():
-    return render_template("imports/import.html")
+    return render_template("leadpursuit/imports/import.html")
 
 
 @imports_bp.route("/preview", methods=["POST"])
@@ -69,7 +69,7 @@ def preview():
     groups = import_sheet.group_rows(parsed.rows)
     if not groups:
         flash("No usable rows - every row is missing a company, or has an invalid email or LinkedIn link.", "error")
-        return render_template("imports/import.html", bad_rows=parsed.bad_rows)
+        return render_template("leadpursuit/imports/import.html", bad_rows=parsed.bad_rows)
 
     known = {}
     for group in groups:
@@ -81,7 +81,7 @@ def preview():
         for r in parsed.good_rows
     ])
     return render_template(
-        "imports/preview.html",
+        "leadpursuit/imports/preview.html",
         filename=filename,
         columns=parsed.columns,
         groups=groups,

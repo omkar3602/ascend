@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template
 
-from automation import user_settings
-from models import Job
+from apps.autoapply.automation import user_settings
+from apps.autoapply.models import Job
 
 swipe_bp = Blueprint("swipe", __name__, url_prefix="/swipe")
 
@@ -19,7 +19,7 @@ def swipe():
 
     jobs = query.order_by(Job.created_at.asc()).limit(BATCH_SIZE).all()
     return render_template(
-        "swipe.html",
+        "autoapply/swipe.html",
         jobs=jobs,
         keyboard_mode=settings["keyboard_mode"],
     )

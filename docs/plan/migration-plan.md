@@ -66,10 +66,10 @@ Done when: all three repos are green in CI on Python 3.12.
 
 **Phase 1: One repo, three apps unchanged (2 to 3 days)**
 
-- [ ] Create `ascend/`; move auto-apply to `apps/autoapply`, leads-tracker to `apps/leadpursuit`, resume-tailor to `apps/tailorkit` plus a new, empty `apps/dreamlist`, keeping git history with `git subtree` or `git filter-repo`
-- [ ] One app factory registers every blueprint at today's paths (`/`, `/leads`, `/resume`, and `/dream` once DreamList exists), so phone bookmarks and the installed PWA keep working; leads-tracker's `URL_PREFIX` handling is no longer needed
-- [ ] Keep both SQLite files through Flask-SQLAlchemy binds, and resume-tailor's file folders as they are
-- [ ] One `.env`, one launchd script, one port; remove the `/leads`, `/resume` and `/dream` Tailscale Serve paths
+- [x] Create `ascend/`; move auto-apply to `apps/autoapply`, leads-tracker to `apps/leadpursuit`, resume-tailor to `apps/tailorkit` plus a new, empty `apps/dreamlist`, keeping git history with `git subtree` or `git filter-repo` (done with `git filter-repo --to-subdirectory-filter`, so `git log apps/<app>/<file>` shows the full history)
+- [x] One app factory registers every blueprint at today's paths (`/`, `/leads`, `/resume`, and `/dream` once DreamList exists), so phone bookmarks and the installed PWA keep working; leads-tracker's `URL_PREFIX` handling is no longer needed
+- [x] Keep both SQLite files through Flask-SQLAlchemy binds, and resume-tailor's file folders as they are
+- [ ] One `.env`, one launchd script, one port; remove the `/leads`, `/resume` and `/dream` Tailscale Serve paths (code done: root `.env`, `./ascend`, port 8000; the cutover itself is Omkar's, in `docs/runbooks/phase-1-cutover.md`)
 
 Done when: 669 tests pass in one repo and all three apps answer on one port.
 

@@ -7,9 +7,9 @@ import json
 import os
 import re
 
-import config
-from services import document, llm, pdf_text
-from services.schema import DEFAULT_ORDER, SECTIONS, Resume, ShortenResult, TailorResult
+from apps.tailorkit import config
+from apps.tailorkit.services import document, llm, pdf_text
+from apps.tailorkit.services.schema import DEFAULT_ORDER, SECTIONS, Resume, ShortenResult, TailorResult
 
 MAX_SHORTEN_ATTEMPTS = 3
 
@@ -97,7 +97,7 @@ def with_email(resume, email):
 def with_projects(resume, names):
     """The resume with only the named projects, in the order named. None =
     the defaults (library.default_projects)."""
-    from services import library
+    from apps.tailorkit.services import library
 
     if names is None:
         names = library.default_projects(resume)

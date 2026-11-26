@@ -5,13 +5,14 @@ from datetime import datetime, timedelta
 
 from sqlalchemy import inspect, text
 
-import db_upgrade
-from db import db
-from models import Contact, LeadActivity
+from apps.leadpursuit import db_upgrade
+from apps.leadpursuit.db import BIND, db
+from core.db import bind_connection
+from apps.leadpursuit.models import Contact, LeadActivity
 
 
 def _old_layout():
-    conn = db.session.connection()
+    conn = bind_connection(BIND)
     conn.execute(text("DROP INDEX IF EXISTS ix_contacts_stage"))
     for col in db_upgrade.CONTACT_COLUMNS:
         conn.execute(text(f"ALTER TABLE contacts DROP COLUMN {col}"))
@@ -76,7 +77,7 @@ def test_upgrade_works_out_stages_and_history_from_the_old_gmail_data(app):
     assert any("bounced" in a.text for a in bo.activities)
     assert Contact.query.filter_by(full_name="Dee Gone").one().email_status == "provided"
 
-    insp = inspect(db.session.connection())
+    insp = inspect(bind_connection(BIND))
     assert not {"thread_messages", "email_messages", "draft_batches", "resume_profile"} & set(insp.get_table_names())
 
     # Running it again changes nothing.

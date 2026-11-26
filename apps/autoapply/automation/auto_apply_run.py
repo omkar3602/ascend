@@ -24,12 +24,12 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-import config as cfg
-from automation import candidates as cand_mod
-from automation import filters, push, schedule_state, tsenta_mcp
-from automation.tsenta_oauth import NeedsLogin, find_needs_login
-from db import db
-from models import AutoApplyDecision, AutoApplyRun, Job
+from apps.autoapply import config as cfg
+from apps.autoapply.automation import candidates as cand_mod
+from apps.autoapply.automation import filters, push, schedule_state, tsenta_mcp
+from apps.autoapply.automation.tsenta_oauth import NeedsLogin, find_needs_login
+from apps.autoapply.db import db
+from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
 
 RUN_CAP = 10                      # applications per run (was 40; lowered 2026-11-25 so one run can't spend the day's budget)
 DAILY_CAP = 60                    # applications per New York day
@@ -453,7 +453,7 @@ def _run_locked(app, trigger, dry, client_factory, sync, now, notify):
     skipped = Counter()
     try:
         if sync:
-            from automation.tasks import run_sync_sync
+            from apps.autoapply.automation.tasks import run_sync_sync
             for source in SCRAPER_SOURCES:
                 try:
                     run_sync_sync(app, source)

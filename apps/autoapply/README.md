@@ -1,3 +1,5 @@
+> **Now part of Ascend** (Phase 1, Nov 2026): this app is AutoApply, served at `/` by the one app in the repo root. Start it with `./ascend` from the repo root and keep secrets in the root `.env`; run tools and tests from the repo root. Sections below about `./autoapply`, its own venv, port 8000 describe the setup before the merge.
+
 # Auto Apply
 
 Swipe through new-grad job listings, auto-fill the applications you like.

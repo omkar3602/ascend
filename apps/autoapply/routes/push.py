@@ -1,8 +1,8 @@
 from flask import Blueprint, jsonify, request
 
-from automation import push
-from db import db
-from models import PushSubscription
+from apps.autoapply.automation import push
+from apps.autoapply.db import db
+from apps.autoapply.models import PushSubscription
 
 push_bp = Blueprint("push", __name__, url_prefix="/push")
 

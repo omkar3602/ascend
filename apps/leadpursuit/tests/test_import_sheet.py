@@ -2,7 +2,7 @@ import io
 
 from openpyxl import Workbook
 
-from services import import_sheet
+from apps.leadpursuit.services import import_sheet
 
 CSV = """Company,Opening link,Recruiter name,Recruiter email
 Stripe,https://stripe.com/jobs/1,Jane Doe,Jane@Stripe.com

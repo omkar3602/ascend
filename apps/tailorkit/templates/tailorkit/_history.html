@@ -1,0 +1,11 @@
+<aside class="card history">
+  <h2>History</h2>
+  {% for j in history %}
+  <a class="history-row {% if job is defined and j.id == job.id %}active{% endif %}" href="{{ url_for('tailorkit.show_job', job_id=j.id) }}">
+    <span class="history-main">{{ j.company or 'Untitled' }}{% if j.role %} <span class="muted">· {{ j.role }}</span>{% endif %}</span>
+    <span class="muted small">{{ j.created_at | when }} · {{ j.base_label }}{% if j.parent_id %} · revision{% endif %}{% if j.status == 'failed' %} · <span class="error-text">failed</span>{% elif j.status != 'done' %} · working…{% endif %}</span>
+  </a>
+  {% else %}
+  <p class="muted small">Tailored resumes show up here.</p>
+  {% endfor %}
+</aside>

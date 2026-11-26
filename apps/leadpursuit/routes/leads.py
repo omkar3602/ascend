@@ -11,8 +11,8 @@ from datetime import date, datetime, time
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
-from db import db
-from models import (
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import (
     ACT_NOTE,
     ACT_REPLY,
     ACT_STAGE,
@@ -32,8 +32,8 @@ from models import (
     SearchRun,
     local_date,
 )
-from services import dedupe, follow_ups, startup_search
-from services import linkedin as linkedin_links
+from apps.leadpursuit.services import dedupe, follow_ups, startup_search
+from apps.leadpursuit.services import linkedin as linkedin_links
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -220,7 +220,7 @@ def _signature():
 @leads_bp.route("")
 def board():
     context = _board_context()
-    return render_template("leads/board.html", signature=_signature(), **context)
+    return render_template("leadpursuit/leads/board.html", signature=_signature(), **context)
 
 
 @leads_bp.route("/live")
@@ -236,7 +236,7 @@ def live():
 def board_fragment():
     """Just the columns, for the live board to swap in without a reload."""
     context = _board_context()
-    resp = render_template("leads/_board_live.html", **context)
+    resp = render_template("leadpursuit/leads/_board_live.html", **context)
     return resp, 200, {"X-Board-Signature": _signature(), "X-Follow-Ups-Due": str(context["follow_ups_due"])}
 
 
@@ -253,19 +253,19 @@ def _lead_or_404(contact_id):
 
 def _openings(contact):
     """The company's roles (de-duplicated, newest first) for the lead's page."""
-    from routes.companies import _role_choices
+    from apps.leadpursuit.routes.companies import _role_choices
     return _role_choices(contact.company)
 
 
 @leads_bp.route("/<int:contact_id>")
 def lead(contact_id):
     """The lead on its own page."""
-    return render_template("leads/lead.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), **_form_choices())
+    return render_template("leadpursuit/leads/lead.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), **_form_choices())
 
 
 @leads_bp.route("/<int:contact_id>/pane")
 def pane(contact_id):
-    return render_template("leads/_lead_pane.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), in_drawer=True, **_form_choices())
+    return render_template("leadpursuit/leads/_lead_pane.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), in_drawer=True, **_form_choices())
 
 
 @leads_bp.route("/add", methods=["POST"])

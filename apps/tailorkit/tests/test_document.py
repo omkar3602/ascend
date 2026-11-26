@@ -2,8 +2,8 @@ import zipfile
 
 from docx import Document
 
-from services import document
-from tests.conftest import needs_office, sample_resume
+from apps.tailorkit.services import document
+from apps.tailorkit.tests.conftest import needs_office, sample_resume
 
 
 def test_bold_markup_becomes_bold_runs_and_an_unpaired_marker_is_dropped():

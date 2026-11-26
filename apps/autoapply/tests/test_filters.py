@@ -3,8 +3,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from automation import filters as f
-from automation.filters import Candidate, DuplicateFilter
+from apps.autoapply.automation import filters as f
+from apps.autoapply.automation.filters import Candidate, DuplicateFilter
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
 

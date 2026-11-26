@@ -1,3 +1,5 @@
+> **Now part of Ascend** (Phase 1, Nov 2026): this app is LeadPursuit, served at `/leads` by the one app in the repo root. Start it with `./ascend` from the repo root and keep secrets in the root `.env`; run tools and tests from the repo root. Sections below about `./emailsender`, its own venv, port 8001 and URL_PREFIX describe the setup before the merge.
+
 # Lead Tracker
 
 A small local Flask app for tracking the people in your job search -

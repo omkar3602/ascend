@@ -1,3 +1,5 @@
+> **Now part of Ascend** (Phase 1, Nov 2026): this app is TailorKit, served at `/resume` by the one app in the repo root. Start it with `./ascend` from the repo root and keep secrets in the root `.env`; run tools and tests from the repo root. Sections below about `./resumetailor`, its own venv, port 8002 and URL_PREFIX describe the setup before the merge.
+
 # Resume Tailor
 
 The third app in the job-automation suite, next to [auto-apply](../auto-apply)

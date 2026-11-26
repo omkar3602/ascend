@@ -1,9 +1,9 @@
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from db import db
-from models import ACT_NOTE, Company, Contact, LeadActivity, SearchRun
-from services.dedupe import merge_companies
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import ACT_NOTE, Company, Contact, LeadActivity, SearchRun
+from apps.leadpursuit.services.dedupe import merge_companies
 
 
 def _company(name):

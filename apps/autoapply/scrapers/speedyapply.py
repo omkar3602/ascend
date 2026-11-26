@@ -17,9 +17,9 @@ worth knowing there's no stated reuse grant beyond that.
 import json
 import urllib.request
 
-import config as cfg
-from db import db
-from scrapers import common, markdown_table as mt
+from apps.autoapply import config as cfg
+from apps.autoapply.db import db
+from apps.autoapply.scrapers import common, markdown_table as mt
 
 REQUEST_TIMEOUT_S = 30
 

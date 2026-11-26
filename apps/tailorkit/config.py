@@ -1,13 +1,14 @@
-"""App configuration. Secrets live in a gitignored .env next to this file;
-the launchd plist only carries PORT/TZ/URL_PREFIX."""
+"""App configuration. Secrets live in the gitignored .env at the Ascend repo
+root; the launchd plist only carries PORT/TZ/DRY_RUN."""
 import os
 
 from dotenv import load_dotenv
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"))
+load_dotenv(os.path.join(BASE_DIR, "..", "..", ".env"))
 
-INSTANCE_DIR = os.environ.get("INSTANCE_DIR") or os.path.join(BASE_DIR, "instance")
+# TAILORKIT_INSTANCE_DIR is for tests (the root conftest.py points it at a temp folder).
+INSTANCE_DIR = os.environ.get("TAILORKIT_INSTANCE_DIR") or os.path.join(BASE_DIR, "instance")
 # Your one base resume (the Software Engineer one): base_resume/<file>.pdf.
 # base.json beside the PDF is what the model reads.
 BASE_RESUME_DIR = os.path.join(INSTANCE_DIR, "base_resume")

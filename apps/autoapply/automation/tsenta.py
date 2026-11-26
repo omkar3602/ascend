@@ -39,9 +39,9 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
 
-import config as cfg
-from automation import tsenta_mcp
-from automation.browser import get_logged_in_page, dump_debug_snapshot
+from apps.autoapply import config as cfg
+from apps.autoapply.automation import tsenta_mcp
+from apps.autoapply.automation.browser import get_logged_in_page, dump_debug_snapshot
 
 ADD_OWN_BUTTON_TEXT = "Add your own"
 MODAL_HEADING_TEXT = "Add Your Own Link"
@@ -95,7 +95,7 @@ def apply_via_tsenta(job_url):
     """
     if cfg.DRY_RUN or not tsenta_mcp.is_configured():
         return apply_via_browser(job_url)
-    from automation.tsenta_oauth import NeedsLogin
+    from apps.autoapply.automation.tsenta_oauth import NeedsLogin
 
     try:
         return tsenta_mcp.apply_one_url(resolve_apply_link(job_url))

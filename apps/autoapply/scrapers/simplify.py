@@ -15,10 +15,10 @@ import json
 import urllib.request
 from datetime import datetime, timezone
 
-import config as cfg
-from db import db
-from models import Job
-from scrapers import common, description_fetch
+from apps.autoapply import config as cfg
+from apps.autoapply.db import db
+from apps.autoapply.models import Job
+from apps.autoapply.scrapers import common, description_fetch
 
 REQUEST_TIMEOUT_S = 30
 

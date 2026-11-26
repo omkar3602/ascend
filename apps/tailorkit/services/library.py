@@ -11,7 +11,7 @@ import os
 import re
 from dataclasses import dataclass
 
-import config
+from apps.tailorkit import config
 
 CACHE_NAME = "base.json"
 LABEL = "Software Engineer"
@@ -71,7 +71,7 @@ def _load_cache(entry):
 def structured(entry, refresh=False):
     """The base resume as a schema.Resume dict, reading the PDF with the
     model on first use (or when refresh=True)."""
-    from services import tailor
+    from apps.tailorkit.services import tailor
 
     if not refresh:
         cached = _load_cache(entry)

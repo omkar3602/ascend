@@ -19,7 +19,7 @@ past that.
 
 import os
 
-import config as cfg
+from apps.autoapply import config as cfg
 
 HEADLESS_LOGIN_CHECK_TIMEOUT_S = 15
 HEADED_LOGIN_WAIT_TIMEOUT_S = 300

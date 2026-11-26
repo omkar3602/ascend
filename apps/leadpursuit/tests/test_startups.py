@@ -1,6 +1,6 @@
-from db import db
-from models import Company
-from services import startup_search
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import Company
+from apps.leadpursuit.services import startup_search
 
 YC = [
     {"slug": "lumen", "name": "Lumen Robotics", "one_liner": "Robots for warehouses", "website": "https://www.lumen.dev",
@@ -29,14 +29,14 @@ def test_normalize_derives_domain_and_jobs_url():
 
 def test_page_lists_and_add_creates_a_company(client, app, monkeypatch):
     monkeypatch.setattr(startup_search, "_load", lambda: YC)
-    body = client.get("/startups").get_data(as_text=True)
+    body = client.get("/leads/startups").get_data(as_text=True)
     assert "Lumen Robotics" in body and "OldCo" not in body and "Add to leads" in body
 
-    client.post("/startups/add", data={"slug": "lumen"})
-    client.post("/startups/add", data={"slug": "lumen"})  # twice -> still one row
+    client.post("/leads/startups/add", data={"slug": "lumen"})
+    client.post("/leads/startups/add", data={"slug": "lumen"})  # twice -> still one row
     co = Company.query.one()
     assert (co.name, co.domain, co.careers_url) == ("Lumen Robotics", "lumen.dev", "https://www.ycombinator.com/companies/lumen/jobs")
-    assert "On your board" in client.get("/startups").get_data(as_text=True)
+    assert "On your board" in client.get("/leads/startups").get_data(as_text=True)
     assert "Lumen Robotics" in client.get("/leads").get_data(as_text=True)
 
 
@@ -44,4 +44,4 @@ def test_page_shows_an_error_when_the_list_cant_load(client, app, monkeypatch):
     def boom():
         raise OSError("offline")
     monkeypatch.setattr(startup_search, "_load", boom)
-    assert "Couldn&#39;t load the YC list" in client.get("/startups").get_data(as_text=True)
+    assert "Couldn&#39;t load the YC list" in client.get("/leads/startups").get_data(as_text=True)

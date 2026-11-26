@@ -21,7 +21,7 @@ import logging
 
 from pydantic import ValidationError
 
-import config
+from apps.tailorkit import config
 
 log = logging.getLogger(__name__)
 

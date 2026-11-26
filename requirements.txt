@@ -1,0 +1,19 @@
+# One virtualenv for the whole suite (Homebrew Python 3.12).
+# Web and database
+flask
+flask-sqlalchemy
+flask-migrate
+python-dotenv
+# AutoApply
+playwright
+pywebpush
+mcp==2.3.0
+# LeadPursuit
+requests
+openpyxl
+# TailorKit
+openai
+pydantic
+pypdf
+pdfplumber
+python-docx

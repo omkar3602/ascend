@@ -17,9 +17,9 @@ from py_vapid import Vapid
 from py_vapid.utils import b64urlencode
 from pywebpush import WebPushException, webpush
 
-import config as cfg
-from db import db
-from models import PushSubscription
+from apps.autoapply import config as cfg
+from apps.autoapply.db import db
+from apps.autoapply.models import PushSubscription
 
 VAPID_KEY_PATH = os.path.join(cfg.INSTANCE_DIR, "vapid_private.pem")
 # Contact the push services can show if they ever need to reach the sender.

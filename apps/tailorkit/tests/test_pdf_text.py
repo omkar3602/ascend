@@ -1,4 +1,4 @@
-from services import pdf_text
+from apps.tailorkit.services import pdf_text
 
 
 def _w(text, x0, x1, bold=False):

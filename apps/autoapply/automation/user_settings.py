@@ -13,7 +13,7 @@ set on one device would never show up on the other.
 import json
 import os
 
-import config as cfg
+from apps.autoapply import config as cfg
 
 _SETTINGS_FILE = os.path.join(cfg.INSTANCE_DIR, "user_settings.json")
 

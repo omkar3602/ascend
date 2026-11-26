@@ -6,8 +6,8 @@ fuzzier is left to the user, via the merge box on the company page.
 """
 import re
 
-from db import db
-from models import Company, Contact, JobOpening, LeadActivity, SearchRun
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import Company, Contact, JobOpening, LeadActivity, SearchRun
 
 LEGAL_SUFFIXES = {
     "inc", "incorporated", "llc", "corp", "corporation", "co", "company",

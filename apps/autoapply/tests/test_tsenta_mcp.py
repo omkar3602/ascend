@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from automation import tsenta_mcp as tm
-from automation import tsenta_oauth as oauth
+from apps.autoapply.automation import tsenta_mcp as tm
+from apps.autoapply.automation import tsenta_oauth as oauth
 
 BALANCE = {"free": {"used": 25, "limit": 0, "remaining": 0}, "monthly": {"used": 162, "limit": 1500, "remaining": 1338,
            "cycleStart": "2026-11-18T18:41:37.549Z", "cycleEnd": "2026-12-18T18:41:37.549Z"}, "pack": {"used": 400, "lifetime": 400, "remaining": 0},

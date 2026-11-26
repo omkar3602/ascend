@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
-from automation import user_settings
-from scrapers import SOURCES
+from apps.autoapply.automation import user_settings
+from apps.autoapply.scrapers import SOURCES
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
 

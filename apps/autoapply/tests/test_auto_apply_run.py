@@ -5,15 +5,15 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-import config as cfg
-from app_factory import create_app
-from automation import auto_apply_run as run_mod
-from automation import auto_apply_schedule as sched
-from automation import tsenta_mcp as tm
-from automation.tsenta_oauth import NeedsLogin
-from db import db
-from automation.auto_apply_run import RUN_CAP
-from models import AutoApplyDecision, AutoApplyRun, Job
+from apps.autoapply import config as cfg
+from app import create_app
+from apps.autoapply.automation import auto_apply_run as run_mod
+from apps.autoapply.automation import auto_apply_schedule as sched
+from apps.autoapply.automation import tsenta_mcp as tm
+from apps.autoapply.automation.tsenta_oauth import NeedsLogin
+from apps.autoapply.db import db
+from apps.autoapply.automation.auto_apply_run import RUN_CAP
+from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
 
 
 def iso(hours_ago=1):
@@ -95,7 +95,8 @@ class FakeClient:
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr(run_mod, "LOCK_FILE", str(tmp_path / "lock"))
     monkeypatch.setattr(cfg, "DRY_RUN", True)
-    app = create_app({"SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'test.db'}", "TESTING": True}, background=False)
+    app = create_app({"SQLALCHEMY_BINDS": {"autoapply": f"sqlite:///{tmp_path / 'test.db'}"}, "TESTING": True},
+                     background=False, apps=["autoapply"])
     pushes = []
     monkeypatch.setattr(run_mod.push, "send_to_all", lambda title, body, url="/": pushes.append((title, body, url)) or (1, 0, 0))
     app.pushes = pushes
@@ -469,7 +470,7 @@ def test_an_expired_sign_in_ends_the_run_with_an_alert(app):
 
 
 def test_one_scraper_failing_to_sync_does_not_stop_the_run(app, monkeypatch):
-    import automation.tasks as tasks
+    import apps.autoapply.automation.tasks as tasks
 
     def fake_sync(app_, source):
         if source == "simplify":
@@ -689,7 +690,7 @@ def test_auto_history_lists_feed_jobs_and_needs_you(app):
 def test_upgrade_adds_columns_to_an_old_database_and_is_repeatable(tmp_path):
     import sqlite3
     from sqlalchemy import create_engine
-    import db_upgrade
+    from apps.autoapply import db_upgrade
     path = tmp_path / "old.db"
     con = sqlite3.connect(path)
     con.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, source VARCHAR(50), title VARCHAR(500))")
@@ -706,15 +707,15 @@ def test_upgrade_adds_columns_to_an_old_database_and_is_repeatable(tmp_path):
 
 def test_the_plist_carries_dry_run_and_hides_the_token():
     import os, subprocess
-    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))  # ./ascend, the one launcher
 
     def plist(**env):
-        return subprocess.run([os.path.join(here, "autoapply"), "plist"], capture_output=True, text=True, env={**os.environ, **env, "PATH": os.environ["PATH"]})
+        return subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env={**os.environ, **env, "PATH": os.environ["PATH"]})
     base = {k: v for k, v in os.environ.items() if k not in ("DRY_RUN", "TSENTA_MCP_TOKEN")}
     for value, expected in ((None, "true"), ("false", "false"), ("OFF", "false"), ("maybe", "true"), ("true", "true")):
         env = dict(base, **({"DRY_RUN": value} if value else {}))
-        out = subprocess.run([os.path.join(here, "autoapply"), "plist"], capture_output=True, text=True, env=env).stdout
+        out = subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env=env).stdout
         assert f"<key>DRY_RUN</key>\n        <string>{expected}</string>" in out, (value, out)
         assert "TSENTA_MCP_TOKEN" not in out
-    out = subprocess.run([os.path.join(here, "autoapply"), "plist"], capture_output=True, text=True, env=dict(base, TSENTA_MCP_TOKEN="s3cret")).stdout
+    out = subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env=dict(base, TSENTA_MCP_TOKEN="s3cret")).stdout
     assert "TSENTA_MCP_TOKEN" in out and "s3cret" not in out

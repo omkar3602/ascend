@@ -18,8 +18,8 @@ import shutil
 import threading
 from datetime import datetime
 
-import config
-from services import library, tailor
+from apps.tailorkit import config
+from apps.tailorkit.services import library, tailor
 
 log = logging.getLogger(__name__)
 

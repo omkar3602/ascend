@@ -14,7 +14,7 @@ happened today instead of assuming nothing has.
 import json
 import os
 
-import config as cfg
+from apps.autoapply import config as cfg
 
 _STATE_FILE = os.path.join(cfg.INSTANCE_DIR, "schedule_state.json")
 

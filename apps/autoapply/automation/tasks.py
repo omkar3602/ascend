@@ -18,10 +18,10 @@ import threading
 import time
 from datetime import datetime
 
-from db import db
-from models import Job
-from scrapers import SOURCES
-from automation.tsenta import apply_via_tsenta
+from apps.autoapply.db import db
+from apps.autoapply.models import Job
+from apps.autoapply.scrapers import SOURCES
+from apps.autoapply.automation.tsenta import apply_via_tsenta
 
 JOBRIGHT_LOCK = threading.Lock()
 

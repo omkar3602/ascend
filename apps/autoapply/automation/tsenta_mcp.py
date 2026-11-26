@@ -43,9 +43,9 @@ import httpx2
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-import config as cfg
-from automation import tsenta_oauth as oauth
-from automation.filters import EXCLUDE_QUERY, SEARCH_QUERY
+from apps.autoapply import config as cfg
+from apps.autoapply.automation import tsenta_oauth as oauth
+from apps.autoapply.automation.filters import EXCLUDE_QUERY, SEARCH_QUERY
 
 log = logging.getLogger(__name__)
 

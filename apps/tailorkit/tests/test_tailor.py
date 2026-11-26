@@ -1,8 +1,8 @@
 import copy
 
-from services import tailor
-from services.schema import Resume, ShortenResult
-from tests.conftest import needs_office, sample_resume
+from apps.tailorkit.services import tailor
+from apps.tailorkit.services.schema import Resume, ShortenResult
+from apps.tailorkit.tests.conftest import needs_office, sample_resume
 
 
 def test_enforce_facts_restores_fixed_fields_and_drops_invented_jobs():
@@ -98,7 +98,7 @@ def test_a_requested_summary_goes_first_and_unchanged_order_adds_no_note():
 
 
 def test_with_email_replaces_the_existing_address():
-    from services.tailor import with_email
+    from apps.tailorkit.services.tailor import with_email
     r = {"contact": [{"text": "555"}, {"text": "old@x.com", "url": "mailto:old@x.com"}, {"text": "linkedin.com/in/j", "url": "https://linkedin.com/in/j"}]}
     out = with_email(r, "new@y.com")
     assert out["contact"] == [{"text": "555"}, {"text": "new@y.com", "url": "mailto:new@y.com"},
@@ -108,6 +108,6 @@ def test_with_email_replaces_the_existing_address():
 
 
 def test_with_email_adds_one_when_the_base_has_none():
-    from services.tailor import with_email
+    from apps.tailorkit.services.tailor import with_email
     assert with_email({"contact": [{"text": "555"}]}, "a@b.com")["contact"][1]["text"] == "a@b.com"
     assert with_email({"contact": []}, "a@b.com")["contact"] == [{"text": "a@b.com", "url": "mailto:a@b.com"}]

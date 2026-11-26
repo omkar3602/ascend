@@ -1,18 +1,17 @@
 import os
-import sys
 import tempfile
 
 # Before anything imports config: a throwaway instance folder and a fake key.
-os.environ["INSTANCE_DIR"] = tempfile.mkdtemp(prefix="resume-tailor-test-")
+# (The root conftest.py already points this at a temp folder.)
+os.environ.setdefault("TAILORKIT_INSTANCE_DIR", tempfile.mkdtemp(prefix="tailorkit-test-"))
 os.environ["AZURE_OPENAI_ENDPOINT"] = "https://test-resource.openai.azure.com/"
 os.environ["AZURE_OPENAI_API_KEY"] = "test-key"
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import shutil  # noqa: E402
 
 import pytest  # noqa: E402
 
-import config  # noqa: E402
+from apps.tailorkit import config  # noqa: E402
 
 needs_office = pytest.mark.skipif(not os.path.exists(config.SOFFICE), reason="LibreOffice not installed")
 
@@ -42,7 +41,7 @@ def sample_resume(bullets_per_job=3, projects=2):
 @pytest.fixture
 def library_pdf():
     """The base resume in the (temporary) instance folder, as a real one-page PDF."""
-    from services import document
+    from apps.tailorkit.services import document
 
     if not os.path.exists(config.SOFFICE):
         pytest.skip("LibreOffice not installed")

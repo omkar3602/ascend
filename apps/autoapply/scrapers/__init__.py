@@ -1,7 +1,7 @@
-from scrapers import jobright
-from scrapers import simplify
-from scrapers import zapplyjobs
-from scrapers import speedyapply
+from apps.autoapply.scrapers import jobright
+from apps.autoapply.scrapers import simplify
+from apps.autoapply.scrapers import zapplyjobs
+from apps.autoapply.scrapers import speedyapply
 
 SOURCES = {
     "jobright": {

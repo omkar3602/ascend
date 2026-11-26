@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Reset the day's application cap (60) for today only.
 
-    .venv/bin/python tools/reset_daily_cap.py          start counting toward the cap again from now
-    .venv/bin/python tools/reset_daily_cap.py --undo   put the normal count back
+    .venv/bin/python apps/autoapply/tools/reset_daily_cap.py          start counting toward the cap again from now
+    .venv/bin/python apps/autoapply/tools/reset_daily_cap.py --undo   put the normal count back
 
 It only moves the start of today's count to "now"; tomorrow (New York time) counting starts at midnight
 as usual. The one-application-per-company-per-day limit is NOT reset. Takes effect on the scheduler's
@@ -13,9 +13,9 @@ import os
 import sys
 from datetime import datetime
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))  # the Ascend repo root
 
-from automation import auto_apply_run, schedule_state  # noqa: E402
+from apps.autoapply.automation import auto_apply_run, schedule_state  # noqa: E402
 
 
 def main(argv=None):

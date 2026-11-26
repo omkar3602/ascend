@@ -9,8 +9,8 @@ import pytest
 import uvicorn
 from mcp.server.mcpserver import MCPServer
 
-from automation import tsenta_mcp as tm
-from automation import tsenta_oauth as oauth
+from apps.autoapply.automation import tsenta_mcp as tm
+from apps.autoapply.automation import tsenta_oauth as oauth
 
 TOKEN = "test-token"
 

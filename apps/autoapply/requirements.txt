@@ -1,5 +1,0 @@
-flask
-flask-sqlalchemy
-playwright
-pywebpush
-mcp==2.3.0

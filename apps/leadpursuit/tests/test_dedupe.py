@@ -1,6 +1,6 @@
-from db import db
-from models import Company
-from services.dedupe import find_exact_company, normalize_company_name
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import Company
+from apps.leadpursuit.services.dedupe import find_exact_company, normalize_company_name
 
 
 def test_normalize_strips_case_punctuation_and_legal_suffixes():

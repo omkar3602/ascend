@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 """Run one auto-apply pass right now, by hand.
 
-    .venv/bin/python tools/auto_apply_run.py            follows DRY_RUN (on unless you set DRY_RUN=false)
-    .venv/bin/python tools/auto_apply_run.py --no-sync  skip the Simplify/JobRight sync (use what's stored)
-    .venv/bin/python tools/auto_apply_run.py --no-push  don't send the summary notification
+    .venv/bin/python apps/autoapply/tools/auto_apply_run.py            follows DRY_RUN (on unless you set DRY_RUN=false)
+    .venv/bin/python apps/autoapply/tools/auto_apply_run.py --no-sync  skip the Simplify/JobRight sync (use what's stored)
+    .venv/bin/python apps/autoapply/tools/auto_apply_run.py --no-push  don't send the summary notification
 
 Prints a Pass/Skip table for every candidate. Shares the run lock with the scheduler, so it
 won't overlap a scheduled pass. Builds the app without background threads.
@@ -14,12 +14,12 @@ import os
 import sys
 
 os.environ["AUTOAPPLY_NO_BACKGROUND"] = "1"
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))  # the Ascend repo root
 
-import config as cfg  # noqa: E402
-from app_factory import create_app  # noqa: E402
-from automation import auto_apply_run  # noqa: E402
-from models import AutoApplyDecision  # noqa: E402
+from apps.autoapply import config as cfg  # noqa: E402
+from app import create_app  # noqa: E402
+from apps.autoapply.automation import auto_apply_run  # noqa: E402
+from apps.autoapply.models import AutoApplyDecision  # noqa: E402
 
 
 def main(argv=None):
@@ -27,7 +27,7 @@ def main(argv=None):
     parser.add_argument("--no-sync", action="store_true")
     parser.add_argument("--no-push", action="store_true")
     args = parser.parse_args(argv)
-    app = create_app()
+    app = create_app(apps=["autoapply"], background=False)
     with app.app_context():
         print(f"mode: {'DRY RUN (nothing will be applied)' if cfg.DRY_RUN else 'LIVE - this will apply'}")
         run = auto_apply_run.run_once(app, trigger="manual", sync=not args.no_sync, notify=not args.no_push)

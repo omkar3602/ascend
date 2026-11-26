@@ -1,0 +1,194 @@
+"""TailorKit (Resume Tailor) inside Ascend: a job description + your
+instructions + your base resume in, a one-page tailored PDF out. Its pages are
+under /resume and its static files at /resume/static. See README.md; the root
+app.py calls init_app()."""
+import os
+from datetime import datetime
+
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
+
+from apps.tailorkit import config
+from apps.tailorkit.services import document, jobs, library, llm
+
+MAX_JD_CHARS = 30000
+MAX_INSTRUCTION_CHARS = 5000
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+# Templates are under templates/tailorkit/.
+bp = Blueprint("tailorkit", __name__, template_folder="templates", static_folder="static",
+               url_prefix="/resume", static_url_path="/static")
+
+
+def init_app(app, background):
+    jobs.flag_orphans()
+    app.register_blueprint(bp)
+
+
+@bp.before_request
+def _limit_upload_size():
+    # Only TailorKit had a request size cap; keep it to TailorKit's pages.
+    request.max_content_length = MAX_UPLOAD_BYTES
+
+
+@bp.context_processor
+def inject():
+    return {"llm_ready": llm.is_configured(), "model": llm.model_label(), "emails": config.RESUME_EMAILS}
+
+
+@bp.app_template_filter("when")
+def when(iso):
+    return datetime.fromisoformat(iso).strftime("%b %-d, %-I:%M %p")
+
+
+def _job_or_404(job_id):
+    return jobs.load(job_id) or abort(404)
+
+
+# --- tailoring ---------------------------------------------------------
+
+
+def _index_page(prefill, status=200):
+    base = library.current()
+    names = library.project_names(base)
+    chosen = prefill.get("projects")
+    if names is not None and chosen is None:
+        chosen = library.default_projects(library.structured(base))
+    return render_template("tailorkit/index.html", base=base, history=jobs.all_jobs()[:30], prefill=prefill,
+                           project_names=library.ordered_projects(names, chosen or []) if names is not None else None,
+                           chosen_projects=chosen or []), status
+
+
+@bp.route("/")
+def index():
+    return _index_page(jobs.load(request.args.get("from", "")) or {})
+
+
+@bp.route("/jobs", methods=["POST"])
+def create_job():
+    jd = (request.form.get("job_description") or "").strip()
+    instructions = (request.form.get("instructions") or "").strip()
+    email = (request.form.get("email") or "").strip()
+    # The checkboxes are only on the form once the base resume has been
+    # read; without them (None) the run uses the default projects.
+    projects = request.form.getlist("projects") if request.form.get("projects_shown") else None
+    known = library.project_names(library.current())
+    problem = None
+    if not llm.is_configured():
+        problem = "Add your Azure endpoint and key to the .env file first."
+    elif library.current() is None:
+        problem = "Add your base resume first."
+    elif len(jd) < 50:
+        problem = "Paste the job description (it looks empty)."
+    elif len(jd) > MAX_JD_CHARS or len(instructions) > MAX_INSTRUCTION_CHARS:
+        problem = "That's too long - trim the job description to the posting itself."
+    elif email and email not in config.RESUME_EMAILS:
+        problem = "Pick one of your emails (RESUME_EMAILS in .env)."
+    elif projects and known is not None and not set(projects) <= set(known):
+        problem = "Your base resume changed - pick the projects again."
+        projects = None
+    if problem:
+        flash(problem, "error")
+        return _index_page({"job_description": jd, "instructions": instructions, "email": email,
+                            "projects": projects}, 400)
+    return redirect(url_for("tailorkit.show_job", job_id=jobs.create(jd, instructions, email=email, projects=projects)))
+
+
+@bp.route("/jobs/<job_id>")
+def show_job(job_id):
+    job = _job_or_404(job_id)
+    has_docx = os.path.exists(jobs.path(job_id, "resume.docx"))  # older resumes were LaTeX-only
+    return render_template("tailorkit/job.html", job=job, history=jobs.all_jobs()[:30], has_docx=has_docx)
+
+
+@bp.route("/jobs/<job_id>/status")
+def job_status(job_id):
+    job = _job_or_404(job_id)
+    return jsonify({k: job.get(k) for k in ("status", "step", "error")})
+
+
+@bp.route("/jobs/<job_id>/resume.pdf")
+def job_pdf(job_id):
+    job = _job_or_404(job_id)
+    pdf = jobs.path(job_id, "resume.pdf")
+    if job["status"] != jobs.DONE or not os.path.exists(pdf):
+        abort(404)
+    return send_file(pdf, mimetype="application/pdf", as_attachment=bool(request.args.get("download")),
+                     download_name=jobs.download_name(job))
+
+
+@bp.route("/jobs/<job_id>/resume.docx")
+def job_docx(job_id):
+    job = _job_or_404(job_id)
+    docx = jobs.path(job_id, "resume.docx")
+    if job["status"] != jobs.DONE or not os.path.exists(docx):
+        abort(404)
+    return send_file(docx, mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                     as_attachment=True, download_name=jobs.download_name(job).replace(".pdf", ".docx"))
+
+
+@bp.route("/jobs/<job_id>/revise", methods=["POST"])
+def revise_job(job_id):
+    job = _job_or_404(job_id)
+    instructions = (request.form.get("instructions") or "").strip()
+    if job["status"] != jobs.DONE:
+        flash("Only a finished resume can be revised.", "error")
+    elif not instructions:
+        flash("Say what to change.", "error")
+    elif len(instructions) > MAX_INSTRUCTION_CHARS:
+        flash("Those instructions are too long.", "error")
+    else:
+        return redirect(url_for("tailorkit.show_job", job_id=jobs.create(job["job_description"], instructions, parent_id=job_id,
+                                                              email=job.get("email", ""), projects=job.get("projects"))))
+    return redirect(url_for("tailorkit.show_job", job_id=job_id))
+
+
+@bp.route("/jobs/<job_id>/delete", methods=["POST"])
+def delete_job(job_id):
+    _job_or_404(job_id)
+    jobs.delete(job_id)
+    flash("Deleted.", "info")
+    return redirect(url_for("tailorkit.index"))
+
+
+# --- the base resume ---------------------------------------------------
+
+
+@bp.route("/library")
+def library_page():
+    return render_template("tailorkit/library.html", base=library.current())
+
+
+@bp.route("/library", methods=["POST"])
+def library_upload():
+    upload = request.files.get("file")
+    if not upload or not (upload.filename or "").lower().endswith(".pdf"):
+        flash("Choose a PDF.", "error")
+    else:
+        library.save_upload(upload)
+        flash("Replaced your base resume. It's read the next time you tailor.", "info")
+    return redirect(url_for("tailorkit.library_page"))
+
+
+def _base_or_404():
+    return library.current() or abort(404)
+
+
+@bp.route("/library/original.pdf")
+def library_pdf():
+    return send_file(_base_or_404().path, mimetype="application/pdf")
+
+
+@bp.route("/library/check.pdf")
+def library_check():
+    """The base resume as this app reads it, typeset with no tailoring -
+    compare it with the original to catch anything misread."""
+    entry = _base_or_404()
+    if not llm.is_configured() and not entry.is_read:
+        abort(400)
+    out_dir = os.path.join(entry.folder, ".check")
+    try:
+        pdf = document.build(library.structured(entry, refresh=bool(request.args.get("refresh"))), out_dir)
+    except Exception as exc:  # noqa: BLE001
+        return f"Couldn't read this resume: {exc}", 502
+    return send_file(pdf, mimetype="application/pdf", max_age=0)
+

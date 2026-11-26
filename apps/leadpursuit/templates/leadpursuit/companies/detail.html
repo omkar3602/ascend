@@ -1,0 +1,120 @@
+{% extends "leadpursuit/base.html" %}
+{% block title %}{{ company.name }} · Lead Tracker{% endblock %}
+{% block content %}
+<div class="company-page">
+  <a class="back-link" href="{{ url_for('leads.board') }}">← Leads</a>
+
+  <header class="company-head">
+    <span class="company-avatar company-avatar-lg">{{ company.name[0] | upper }}</span>
+    <div class="company-head-text">
+      <h1>{{ company.name }}</h1>
+      <div class="company-links muted small">
+        {% if company.domain %}<a href="https://{{ company.domain }}" target="_blank" rel="noopener">{{ company.domain }} ↗</a>{% endif %}
+        {% if company.careers_url %}<a href="{{ company.careers_url }}" target="_blank" rel="noopener">Careers ↗</a>{% endif %}
+        <span>Added {{ company.created_at | local_date }}</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="company-grid">
+    <div class="company-main">
+      <div id="board-live" data-live-url="{{ url_for('leads.live') }}" data-fragment-url="{{ url_for('companies.people_fragment', company_id=company.id) }}" data-signature="{{ signature }}">
+        {% include "leadpursuit/companies/_people.html" %}
+      </div>
+
+    </div>
+
+    <aside class="company-side">
+      <section class="side-card">
+        <div class="side-card-head"><h3>About</h3></div>
+        <dl class="about-list">
+          <dt>Website</dt><dd>{% if company.domain %}<a href="https://{{ company.domain }}" target="_blank" rel="noopener">{{ company.domain }}</a>{% else %}<span class="muted">-</span>{% endif %}</dd>
+          <dt>Careers</dt><dd>{% if company.careers_url %}<a href="{{ company.careers_url }}" target="_blank" rel="noopener">Open roles ↗</a>{% else %}<span class="muted">-</span>{% endif %}</dd>
+          <dt>Added</dt><dd>{{ company.created_at | local_date }}</dd>
+        </dl>
+        <details class="side-more">
+          <summary class="small">Edit</summary>
+          <form class="side-form" method="post" action="{{ url_for('companies.edit', company_id=company.id) }}">
+            <label class="form-field"><span>Name</span><input type="text" name="name" value="{{ company.name }}" required></label>
+            <label class="form-field"><span>Website</span><input type="text" name="website" value="{{ company.domain or '' }}" placeholder="company.com"></label>
+            <label class="form-field"><span>Careers page</span><input type="url" name="careers_url" value="{{ company.careers_url or '' }}" placeholder="https://…"></label>
+            <button class="btn btn-secondary" type="submit">Save</button>
+          </form>
+        </details>
+      </section>
+
+      <section class="side-card">
+        <div class="side-card-head"><h3>Roles <span class="muted">{{ roles | length }}</span></h3></div>
+        {% if roles %}
+        <ul class="role-links">
+          {% for role in roles %}
+          <li>
+            {% if role.url %}<a href="{{ role.url }}" target="_blank" rel="noopener">{{ role.title }} ↗</a>{% else %}{{ role.title }}{% endif %}
+            <div class="muted small">{{ 'added by you' if role.is_manual else (role.source_board or 'imported') }}{% if role.location %} · {{ role.location }}{% endif %}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted small">No roles yet.</p>
+        {% endif %}
+        <details class="side-more" {% if request.args.get('add_role') %}open{% endif %}>
+          <summary class="small">+ Add a role</summary>
+          <form class="side-form" method="post" action="{{ url_for('companies.add_opening', company_id=company.id) }}">
+            <label class="form-field"><span>Title</span><input type="text" name="title" required placeholder="Software Engineer, New Grad"></label>
+            <label class="form-field"><span>Posting URL <span class="muted">(optional)</span></span><input type="url" name="url" placeholder="https://…"></label>
+            <label class="form-field"><span>Notes <span class="muted">(optional)</span></span><textarea name="description" rows="3" placeholder="Anything worth remembering about the role"></textarea></label>
+            <button class="btn btn-secondary" type="submit">Add role</button>
+          </form>
+        </details>
+      </section>
+
+      {% if runs or other_companies %}
+      <section class="side-card">
+        <div class="side-card-head"><h3>History</h3></div>
+        {% if runs %}
+        <details class="side-more" {% if highlight_run %}open{% endif %}>
+          <summary class="small">Imports ({{ runs | length }})</summary>
+          {% for run in runs %}
+          <div class="mini-run {% if run.id == highlight_run %}run-highlight{% endif %}" id="run-{{ run.id }}">
+            <div class="mini-run-head"><span>{{ 'Added by hand' if run.query_text == 'added by hand' else run.query_text }}</span></div>
+            <div class="muted small">{{ run.started_at |leads_local_dt }}{% if run.contacts_found %} · {{ run.contacts_found }} {{ 'person' if run.contacts_found == 1 else 'people' }}{% endif %}{% if run.openings_found %} · {{ run.openings_found }} role{{ 's' if run.openings_found != 1 }}{% endif %}</div>
+            {% if run.error_message %}<div class="error-msg">{{ run.error_message }}</div>{% endif %}
+            {% if run.step_log_lines %}<ul class="step-log">{% for line in run.step_log_lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          {% endfor %}
+        </details>
+        {% endif %}
+        {% if other_companies %}
+        <details class="side-more">
+          <summary class="small">Merge into another company</summary>
+          <p class="muted small">If "{{ company.name }}" is the same company as another record, move its people, roles and history there. Duplicate people are folded together.</p>
+          <form method="post" action="{{ url_for('companies.merge') }}" class="side-form" data-confirm="Merge {{ company.name }} into the selected company? This can't be undone.">
+            <input type="hidden" name="source_company_id" value="{{ company.id }}">
+            <select name="target_company_id" required>
+              <option value="">Choose a company…</option>
+              {% for other in other_companies %}<option value="{{ other.id }}">{{ other.name }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-secondary" type="submit">Merge</button>
+          </form>
+        </details>
+        {% endif %}
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-scrim" data-close-drawer></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Lead">
+    <div class="drawer-bar">
+      <button class="btn btn-secondary" type="button" data-close-drawer>Close</button>
+      <a class="small muted" id="drawer-full" href="#">Open full page ↗</a>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('leadpursuit.static', filename='js/leads.js') }}"></script>
+{% endblock %}

@@ -15,7 +15,7 @@ import io
 import re
 from dataclasses import dataclass, field
 
-from services import linkedin as linkedin_links
+from apps.leadpursuit.services import linkedin as linkedin_links
 
 HEADER_ALIASES = {
     "url": {"opening link", "opening url", "job link", "job url", "link", "url", "posting",

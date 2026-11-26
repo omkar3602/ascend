@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from automation.filters import Candidate, label_age, normalize_sponsorship, parse_min_years
+from apps.autoapply.automation.filters import Candidate, label_age, normalize_sponsorship, parse_min_years
 
 
 def parse_iso(value):

@@ -5,8 +5,8 @@ import openai
 import pytest
 from pydantic import BaseModel
 
-import config
-from services import llm
+from apps.tailorkit import config
+from apps.tailorkit.services import llm
 
 
 class _Out(BaseModel):

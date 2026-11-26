@@ -22,7 +22,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt
 
-import config
+from apps.tailorkit import config
 
 CONVERT_TIMEOUT_S = 120
 FONT = "Calibri"

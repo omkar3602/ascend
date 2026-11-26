@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta
 
-from db import db
+from apps.leadpursuit.db import BIND, db
 
 # SearchRun status values (a run records how a set of people arrived).
 # Kept for the existing rows; new runs are always created completed.
@@ -44,6 +44,7 @@ ACTIVITY_KINDS = [(ACT_OUTREACH, "You messaged them"), (ACT_REPLY, "They message
 
 class Company(db.Model):
     __tablename__ = "companies"
+    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     # Freshened to the most recently typed spelling on each search so the UI
@@ -70,6 +71,7 @@ class Company(db.Model):
 
 class SearchRun(db.Model):
     __tablename__ = "search_runs"
+    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     company_id = db.Column(
@@ -113,6 +115,7 @@ class SearchRun(db.Model):
 
 class Contact(db.Model):
     __tablename__ = "contacts"
+    __bind_key__ = BIND
     # The same recruiter imported twice is the same row both times.
     # dedupe_key is "email:<address>".
     __table_args__ = (
@@ -190,7 +193,7 @@ class Contact(db.Model):
         """Move to `stage`, logging it. Returns True if it changed."""
         if stage == self.stage or stage not in STAGE_LABELS:
             return False
-        import config
+        from apps.leadpursuit import config
 
         old = self.stage
         self.stage = stage
@@ -229,7 +232,7 @@ class Contact(db.Model):
         the follow-up is a week after your most recent message to them, no
         matter what order things were logged, edited or removed in. Called
         after any change to the history."""
-        import config
+        from apps.leadpursuit import config
 
         messages = [a.happened_at for a in self.activities if a.kind in (ACT_OUTREACH, ACT_REPLY)]
         self.last_contact_at = max(messages) if messages else None
@@ -264,6 +267,7 @@ class LeadActivity(db.Model):
     sent, a note, or a stage change."""
 
     __tablename__ = "lead_activities"
+    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"), nullable=False, index=True)
@@ -282,6 +286,7 @@ class LeadActivity(db.Model):
 
 class JobOpening(db.Model):
     __tablename__ = "job_openings"
+    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     # Null for roles the user added by hand.

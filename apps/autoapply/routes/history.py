@@ -1,8 +1,8 @@
 from flask import Blueprint, abort, render_template, request
 
-from db import db
-from models import DECIDED_STATUSES, AutoApplyDecision, AutoApplyRun, Job
-from scrapers import SOURCES
+from apps.autoapply.db import db
+from apps.autoapply.models import DECIDED_STATUSES, AutoApplyDecision, AutoApplyRun, Job
+from apps.autoapply.scrapers import SOURCES
 
 history_bp = Blueprint("history", __name__, url_prefix="/history")
 
@@ -28,7 +28,7 @@ def history():
 
     jobs = query.order_by(Job.status_changed_at.desc()).all()
     return render_template(
-        "history.html",
+        "autoapply/history.html",
         jobs=jobs,
         sources=SOURCES,
         selected_source=source,
@@ -53,7 +53,7 @@ def auto_history():
 
     jobs = query.order_by(Job.status_changed_at.desc()).all()
     return render_template(
-        "auto_history.html",
+        "autoapply/auto_history.html",
         jobs=jobs,
         selected_status=status,
     )
@@ -63,7 +63,7 @@ def auto_history():
 def auto_runs():
     """Every scheduler pass, newest first (dry runs included, marked)."""
     runs = AutoApplyRun.query.order_by(AutoApplyRun.started_at.desc()).limit(200).all()
-    return render_template("auto_runs.html", runs=runs)
+    return render_template("autoapply/auto_runs.html", runs=runs)
 
 
 @history_bp.get("/auto/runs/<int:run_id>")
@@ -77,4 +77,4 @@ def auto_run(run_id):
     if verdict in ("pass", "skip"):
         query = query.filter(AutoApplyDecision.verdict == verdict)
     decisions = query.order_by(AutoApplyDecision.verdict.desc(), AutoApplyDecision.match_score.desc(), AutoApplyDecision.id).all()
-    return render_template("auto_run.html", run=run, decisions=decisions, selected_verdict=verdict)
+    return render_template("autoapply/auto_run.html", run=run, decisions=decisions, selected_verdict=verdict)

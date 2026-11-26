@@ -1,11 +1,15 @@
-from routes.companies import companies_bp
-from routes.imports import imports_bp
-from routes.leads import leads_bp
-from routes.startups import startups_bp
+from apps.leadpursuit.routes.companies import companies_bp
+from apps.leadpursuit.routes.imports import imports_bp
+from apps.leadpursuit.routes.leads import leads_bp
+from apps.leadpursuit.routes.startups import startups_bp
+
+# LeadPursuit lives under /leads, as it did behind Tailscale Serve: the board is
+# /leads, a lead is /leads/<id>, and the rest are /leads/startups,
+# /leads/companies and /leads/import.
+PREFIX = "/leads"
 
 
-def register_blueprints(app, *, board_at_mount=False):
-    app.register_blueprint(leads_bp, url_prefix="/" if board_at_mount else leads_bp.url_prefix)
-    app.register_blueprint(startups_bp)
-    app.register_blueprint(companies_bp)
-    app.register_blueprint(imports_bp)
+def register_blueprints(app):
+    app.register_blueprint(leads_bp, url_prefix=PREFIX)
+    for bp in (startups_bp, companies_bp, imports_bp):
+        app.register_blueprint(bp, url_prefix=PREFIX + bp.url_prefix)
