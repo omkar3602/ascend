@@ -1,2 +1,17 @@
 docs/inputs/*
 !docs/inputs/.keep
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and live data: never committed (each app's own .gitignore also
+# ignores its instance/ folder and, for AutoApply, browser_profiles/)
+.env
+instance/
+.DS_Store
+
+# Feature work happens in git worktrees here, never in the live checkout
+.worktrees/

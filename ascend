@@ -1,0 +1,285 @@
+#!/usr/bin/env bash
+#
+# Control script for Ascend: AutoApply (/), LeadPursuit (/leads) and TailorKit
+# (/resume) as one launchd service on one port.
+#
+#   ./ascend start      install + start (survives screen lock / logout)
+#   ./ascend stop       stop it
+#   ./ascend restart    pick up code, .env or DRY_RUN changes (stop, then start)
+#   ./ascend status     running? on what PID? are all three apps responding?
+#   ./ascend logs       tail the output and error logs
+#   ./ascend uninstall  stop and remove the launchd agent
+#   ./ascend plist      print the launchd plist it would write (token hidden)
+#
+# Settings read from the environment you run start/restart in:
+#   DRY_RUN=false          AutoApply really applies (default: true = report only)
+#   TSENTA_MCP_TOKEN=...   optional static Tsenta token (normally the one-time
+#                          browser sign-in in apps/autoapply/instance/tsenta_oauth.json)
+#   PORT=8000              the one port (default 8000)
+# Secrets (Azure key, SECRET_KEY, RESUME_EMAILS...) live in .env at the repo
+# root, never in the plist.
+#
+# The launchd plist is generated from this script's own location, so moving
+# the project directory just works - re-run `start` and it rewrites itself.
+
+set -euo pipefail
+
+# Where the project lives, in order: $ASCEND_HOME; this script's real
+# directory (symlinks followed); DEFAULT_REPO below.
+DEFAULT_REPO="/Volumes/Personal/Projects/_NEW_August_2026/ascend"
+
+# macOS ships BSD readlink, which has no -f, so walk the symlinks by hand.
+resolve_self_dir() {
+  local src="${BASH_SOURCE[0]}" dir
+  while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+  done
+  (cd -P "$(dirname "$src")" && pwd)
+}
+
+SELF_DIR="$(resolve_self_dir)"
+if [ -n "${ASCEND_HOME:-}" ]; then
+  REPO="$ASCEND_HOME"
+elif [ -f "$SELF_DIR/app.py" ]; then
+  REPO="$SELF_DIR"
+else
+  REPO="$DEFAULT_REPO"
+fi
+
+LABEL="com.ascend.server"
+# The agents Ascend replaces. Never run alongside them: two hourly schedulers
+# would apply twice.
+OLD_LABELS="com.autoapply.server com.emailsender.server com.resumetailor.server"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+PYTHON="$REPO/.venv/bin/python"
+PORT="${PORT:-8000}"
+# Anything but a clear "off" keeps dry run ON, so a typo can never switch real applying on.
+case "$(printf '%s' "${DRY_RUN:-true}" | tr '[:upper:]' '[:lower:]')" in
+  false|0|no|off) DRY_RUN_VALUE="false" ;;
+  *)              DRY_RUN_VALUE="true" ;;
+esac
+DOMAIN="gui/$(id -u)"
+OUT_LOG="/tmp/ascend.log"
+ERR_LOG="/tmp/ascend.err.log"
+
+die() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
+info() { printf '\033[32m==>\033[0m %s\n' "$1"; }
+
+xml_escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+
+# The Tsenta token is only written when it's set in the shell running this script,
+# and never printed (see cmd_plist).
+token_entry() {
+  [ -n "${TSENTA_MCP_TOKEN:-}" ] || return 0
+  printf '        <key>TSENTA_MCP_TOKEN</key>\n        <string>%s</string>\n' "$(xml_escape "$TSENTA_MCP_TOKEN")"
+}
+
+render_plist() {
+  # caffeinate -s defers system sleep only while the app runs, and only on
+  # AC power - the "plugged in, screen locked" case. No permanent pmset
+  # change, and normal sleep resumes the moment this stops.
+  cat <<PLIST_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/caffeinate</string>
+        <string>-s</string>
+        <string>$PYTHON</string>
+        <string>$REPO/app.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>$REPO</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PORT</key>
+        <string>$PORT</string>
+        <key>TZ</key>
+        <string>America/New_York</string>
+        <key>VAPID_CONTACT_EMAIL</key>
+        <string>mailto:omkarj3602@gmail.com</string>
+        <key>DRY_RUN</key>
+        <string>$DRY_RUN_VALUE</string>
+$(token_entry)
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>$OUT_LOG</string>
+    <key>StandardErrorPath</key>
+    <string>$ERR_LOG</string>
+</dict>
+</plist>
+PLIST_EOF
+}
+
+write_plist() {
+  mkdir -p "$(dirname "$PLIST")"
+  # Owner-only: it can hold the Tsenta token.
+  ( umask 077; render_plist > "$PLIST" )
+  chmod 600 "$PLIST"
+  plutil -lint "$PLIST" >/dev/null || die "generated plist is invalid"
+}
+
+cmd_plist() {
+  render_plist | sed -E '/TSENTA_MCP_TOKEN/{n;s#<string>.*</string>#<string>(hidden)</string>#;}'
+}
+
+is_loaded() { launchctl print "$DOMAIN/${1:-$LABEL}" >/dev/null 2>&1; }
+
+# `bootout`/`bootstrap` are the modern form; fall back to load/unload on
+# older macOS. Never `kickstart -k`: it reuses the old plist, so DRY_RUN or
+# token changes would silently not apply.
+do_bootstrap() { launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null || launchctl load "$PLIST"; }
+do_bootout()   { launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || launchctl unload "$PLIST" 2>/dev/null || true; }
+
+service_pid() {
+  launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '/^\tpid = /{print $3; exit}'
+}
+
+# The old per-app agents must be stopped and uninstalled first.
+check_old_agents_gone() {
+  local label running=""
+  for label in $OLD_LABELS; do
+    is_loaded "$label" && running="$running $label"
+  done
+  [ -z "$running" ] && return 0
+  die "an old agent is still loaded:$running
+  Ascend replaces it, and two hourly schedulers would apply twice. Stop and
+  uninstall the old ones first, from their own repos:
+    ./autoapply uninstall; ./emailsender uninstall; ./resumetailor uninstall"
+}
+
+# Something already on the port that isn't our service means launchd would
+# bind-fail and silently retry every ThrottleInterval forever. Catch it here
+# and say so instead.
+check_port_free() {
+  local holder
+  holder="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)"
+  [ -n "$holder" ] || return 0
+  die "port $PORT is already in use by pid $holder:
+    $(ps -p "$holder" -o command= 2>/dev/null)
+
+  That's probably an old app or this one running by hand. Stop it and re-run
+  './ascend start'. To use a different port instead: PORT=8010 ./ascend start"
+}
+
+require_repo() {
+  [ -f "$REPO/app.py" ] || die "can't find the project - looked in:
+    $REPO
+
+  Fix by any of:
+    export ASCEND_HOME=/path/to/ascend
+    symlink this script into the repo instead of copying it
+    edit DEFAULT_REPO at the top of this script"
+  [ -x "$PYTHON" ] || die "no virtualenv at $PYTHON
+  create it with: cd '$REPO' && /opt/homebrew/bin/python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+}
+
+cmd_start() {
+  require_repo
+  check_old_agents_gone
+  is_loaded || check_port_free
+  write_plist
+  if is_loaded; then
+    info "already loaded - reloading to pick up any changes"
+    do_bootout
+    sleep 1
+  fi
+  do_bootstrap
+  sleep 3
+  cmd_status
+}
+
+cmd_stop() {
+  if is_loaded; then do_bootout; info "stopped"; else info "not running"; fi
+}
+
+cmd_restart() {
+  [ -f "$PLIST" ] || die "not installed yet - run: ascend start"
+  require_repo
+  check_old_agents_gone
+  write_plist
+  if is_loaded; then do_bootout; sleep 1; fi
+  do_bootstrap
+  sleep 3
+  cmd_status
+}
+
+check_http() {
+  local name="$1" path="$2" code
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://127.0.0.1:$PORT$path" || true)"
+  if [ "$code" = "200" ]; then
+    printf '  %-12s \033[32mresponding\033[0m  http://127.0.0.1:%s%s\n' "$name" "$PORT" "$path"
+  else
+    printf '  %-12s \033[31mnot responding\033[0m (HTTP %s) at %s - check: ./ascend logs\n' "$name" "${code:-none}" "$path"
+  fi
+}
+
+cmd_status() {
+  if [ -f "$REPO/app.py" ]; then
+    printf 'project:  %s\n' "$REPO"
+  else
+    printf 'project:  \033[31m%s (not found)\033[0m\n' "$REPO"
+  fi
+  if ! is_loaded; then
+    printf 'service:  \033[31mnot running\033[0m\n'
+    printf 'start it: ascend start\n'
+    return 0
+  fi
+  local mode
+  mode="$(plutil -extract EnvironmentVariables.DRY_RUN raw "$PLIST" 2>/dev/null || echo true)"
+  if [ "$mode" = "false" ]; then printf 'applying: \033[31mLIVE\033[0m (DRY_RUN=false)\n'; else printf 'applying: dry run (nothing is applied)\n'; fi
+  local pid; pid="$(service_pid || true)"
+  printf 'service:  \033[32mrunning\033[0m%s\n' "${pid:+ (pid $pid)}"
+  printf 'http:\n'
+  check_http AutoApply /jobs/jobright
+  check_http LeadPursuit /leads
+  check_http TailorKit /resume/
+
+  if command -v tailscale >/dev/null 2>&1; then
+    local serve ts
+    serve="$(tailscale serve status 2>/dev/null || true)"
+    ts="$(printf '%s\n' "$serve" | grep -oE 'https://[^ ]+' | head -1 || true)"
+    [ -n "$ts" ] && printf 'phone:    %s\n' "$ts" \
+                 || printf 'phone:    not shared - run: tailscale serve --bg %s\n' "$PORT"
+    if printf '%s\n' "$serve" | grep -qE '127\.0\.0\.1:800[12]'; then
+      printf '\033[33mnote:\033[0m     Tailscale Serve still sends /leads or /resume to the old ports 8001/8002; remove them:\n'
+      printf '          tailscale serve --https=443 --set-path=/leads off; tailscale serve --https=443 --set-path=/resume off\n'
+    fi
+  fi
+}
+
+cmd_logs() {
+  info "tailing $OUT_LOG and $ERR_LOG (Ctrl+C to stop)"
+  touch "$OUT_LOG" "$ERR_LOG"
+  tail -f "$OUT_LOG" "$ERR_LOG"
+}
+
+cmd_uninstall() {
+  cmd_stop
+  rm -f "$PLIST"
+  info "removed $PLIST"
+}
+
+case "${1:-}" in
+  start)     cmd_start ;;
+  stop)      cmd_stop ;;
+  restart)   cmd_restart ;;
+  status)    cmd_status ;;
+  logs)      cmd_logs ;;
+  uninstall) cmd_uninstall ;;
+  plist)     cmd_plist ;;
+  *)
+    sed -n '3,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1 ;;
+esac

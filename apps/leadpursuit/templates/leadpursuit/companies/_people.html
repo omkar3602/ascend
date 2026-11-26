@@ -1,0 +1,86 @@
+{# The live part of the company page (swapped in by leads.js, like the
+   board): stage summary, people, and recent activity. #}
+<section class="company-section">
+  <div class="company-section-head">
+    <h2>People <span class="muted">{{ people | length }}</span></h2>
+    <div class="section-actions">
+    <details class="inline-add">
+      <summary class="btn btn-secondary">+ Add a person</summary>
+      <form class="inline-add-form" method="post" action="{{ url_for('leads.add_person', company_id=company.id) }}">
+        <input type="text" name="name" placeholder="Name" autocomplete="off">
+        <input type="text" name="title" placeholder="Title (optional)" autocomplete="off">
+        <input type="email" name="email" placeholder="name@{{ company.domain or 'company.com' }}" autocomplete="off">
+        <input type="url" name="linkedin_url" placeholder="LinkedIn profile" autocomplete="off">
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+    </details>
+    </div>
+  </div>
+
+  {% if stage_counts %}
+  <div class="stage-summary">
+    {% for key, label, n in stage_counts %}<span class="stage-chip col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ n }}</b></span>{% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="people-list">
+    {% for c in people %}
+    <article class="kcard person-card" data-contact-id="{{ c.id }}" data-stage-url="{{ url_for('leads.set_stage', contact_id=c.id) }}">
+      <div class="person-main">
+        <span class="company-avatar">{{ c.initials }}</span>
+        <div class="person-text">
+          <a class="kcard-name" href="{{ url_for('leads.lead', contact_id=c.id) }}" data-open-pane="{{ url_for('leads.pane', contact_id=c.id) }}">{{ c.display_name }}</a>{% if c.title %} <span class="muted small">· {{ c.title }}</span>{% endif %}
+          <div class="kcard-meta">
+            {% if c.via_effective in ('linkedin', 'both') %}{% if c.linkedin_url %}<a class="tag tag-via" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% else %}<span class="tag tag-via">LinkedIn</span>{% endif %}{% endif %}
+            {% if c.via_effective in ('email', 'both') %}<span class="tag tag-via" title="{{ c.email or 'no email on file' }}">Email</span>{% endif %}
+            {% if c.reached_out_by == 'them' %}<span class="tag">they reached out</span>{% endif %}
+            {% if c.follow_up_due %}<span class="tag tag-warn">follow-up due {{ c.follow_up_on.strftime('%b %-d') }}</span>{% elif c.follow_up_on and c.stage == 'contacted' %}<span class="muted small">follow up {{ c.follow_up_on.strftime('%b %-d') }}</span>{% endif %}
+            {% if c.last_contact_at %}<span class="muted small">last contact {{ c.last_contact_at | timeago }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="person-side">
+        <form class="kcard-stage" method="post" action="{{ url_for('leads.set_stage', contact_id=c.id) }}">
+          <select name="stage" aria-label="Stage for {{ c.display_name }}" data-card-stage>
+            {% for k, label, _ in stages %}<option value="{{ k }}" {% if k == c.stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </form>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty-block">
+      <p class="muted">No one here yet. Add the recruiter, founder or engineer you're talking to.</p>
+      <form method="post" action="{{ url_for('leads.remove_company', company_id=company.id) }}" data-confirm="Remove {{ company.name }}?" data-redirect="{{ url_for('leads.board') }}">
+        <button class="btn-link small" type="submit">Not interested - remove {{ company.name }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{% if activity %}
+<section class="company-section">
+  <h2>Recent activity</h2>
+  <ol class="timeline">
+    {% for a in activity %}
+    {% if a.kind == 'stage' %}
+    <li class="timeline-item timeline-stage timeline-compact">
+      <a href="{{ url_for('leads.lead', contact_id=a.contact_id) }}" data-open-pane="{{ url_for('leads.pane', contact_id=a.contact_id) }}">{{ a.contact.display_name }}</a>
+      <span class="muted small">{{ a.text }}</span>
+      <span class="muted small timeline-date">{{ a.happened_at | local_date }}</span>
+    </li>
+    {% else %}
+    <li class="timeline-item timeline-{{ a.kind }}">
+      <div class="timeline-meta">
+        <a href="{{ url_for('leads.lead', contact_id=a.contact_id) }}" data-open-pane="{{ url_for('leads.pane', contact_id=a.contact_id) }}"><strong>{{ a.contact.display_name }}</strong></a>
+        <span class="muted small">{{ {'outreach': 'you messaged', 'reply': 'messaged you', 'note': 'note'}[a.kind] }}</span>
+        {% if a.channel_label %}<span class="tag">{{ a.channel_label }}</span>{% endif %}
+        <span class="muted small timeline-date">{{ a.happened_at | local_date }}</span>
+      </div>
+      {% if a.text %}<div class="timeline-text">{{ a.text }}</div>{% endif %}
+    </li>
+    {% endif %}
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}

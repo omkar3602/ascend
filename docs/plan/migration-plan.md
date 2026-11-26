@@ -66,10 +66,10 @@ Done when: all three repos are green in CI on Python 3.12.
 
 **Phase 1: One repo, three apps unchanged (2 to 3 days)**
 
-- [ ] Create `ascend/`; move auto-apply to `apps/autoapply`, leads-tracker to `apps/leadpursuit`, resume-tailor to `apps/tailorkit` plus a new, empty `apps/dreamlist`, keeping git history with `git subtree` or `git filter-repo`
-- [ ] One app factory registers every blueprint at today's paths (`/`, `/leads`, `/resume`, and `/dream` once DreamList exists), so phone bookmarks and the installed PWA keep working; leads-tracker's `URL_PREFIX` handling is no longer needed
-- [ ] Keep both SQLite files through Flask-SQLAlchemy binds, and resume-tailor's file folders as they are
-- [ ] One `.env`, one launchd script, one port; remove the `/leads`, `/resume` and `/dream` Tailscale Serve paths
+- [x] Create `ascend/`; move auto-apply to `apps/autoapply`, leads-tracker to `apps/leadpursuit`, resume-tailor to `apps/tailorkit` plus a new, empty `apps/dreamlist`, keeping git history with `git subtree` or `git filter-repo` (done with `git filter-repo --to-subdirectory-filter`, so `git log apps/<app>/<file>` shows the full history)
+- [x] One app factory registers every blueprint at today's paths (`/`, `/leads`, `/resume`, and `/dream` once DreamList exists), so phone bookmarks and the installed PWA keep working; leads-tracker's `URL_PREFIX` handling is no longer needed
+- [x] Keep both SQLite files through Flask-SQLAlchemy binds, and resume-tailor's file folders as they are
+- [x] One `.env`, one launchd script, one port; remove the `/leads`, `/resume` and `/dream` Tailscale Serve paths (root `.env`, `./ascend`, port 8000; cut over on Nov 26 per `docs/runbooks/phase-1-cutover.md`; there was never a `/dream` path)
 
 Done when: 669 tests pass in one repo and all three apps answer on one port.
 
@@ -84,13 +84,14 @@ Today AutoApply and LeadPursuit work well on a phone, TailorKit only partly, and
 | TailorKit | One breakpoint (single column under 860 px), 16 px inputs; PDF preview in an iframe that iPhone Safari handles poorly, Library table doesn't scroll sideways, not installable |
 | DreamList | New; copies LeadPursuit's board, so phone-ready from the start |
 
+- [ ] Add Today, the suite home, at `/` (mockups `phone-today-*` and `laptop-today-*`; colors and fonts from `docs/design/tokens.md`). `/` stops redirecting to AutoApply's `/swipe`; every AutoApply page keeps its path. Today reads from more than one app, so it lives in the root app, not in `apps/`. Each app exposes what Today shows through a small function in its own package, and apps still never import each other. Per the mockups, Today has one card per app: LeadPursuit (new leads to review, follow-ups due today, replies this week), DreamList (new openings at your targets; how many roles are saved, tailoring and applied by hand), TailorKit (start a tailored resume or a reachout; the last resume tailored) and AutoApply (applied today out of the daily cap, last and next run). On laptops it adds an Up next list (follow-ups, roles to tailor and apply, Tsenta questions waiting on you), each row linking to its app. DreamList's card fills in once DreamList exists (Phase 5)
 - [ ] Move AutoApply's manifest and service worker into the shared `base.html`; it is already served from `/sw.js`, so it covers the whole suite. Rename the installed app to Ascend
-- [ ] Use LeadPursuit's bottom tab bar to switch between the four apps on a phone; keep each app's own tabs (TailorKit's Resume and Reachout) at the top, and no third layer
+- [ ] One way to move around, with five items in this order: Today, LeadPursuit, DreamList, TailorKit, AutoApply. On phones it's LeadPursuit's bottom tab bar; on laptops, a left sidebar with the Ascend logo. Keep each app's own tabs (TailorKit's Resume and Reachout) at the top, and no third layer
 - [ ] Reuse AutoApply's web push for LeadPursuit follow-ups and DreamList nudges, with one subscription per device
 - [ ] TailorKit on phones: replace the PDF iframe with a page image or an Open PDF button, and wrap tables so they scroll sideways
 - [ ] Check every page at 360 and 390 px wide, as AutoApply's were, with no sideways page scroll
 
-Done when: Ascend installs once from the Tailscale HTTPS address, all four apps are reachable from the bottom bar, and a tailored resume can be previewed and downloaded on an iPhone.
+Done when: Ascend installs once from the Tailscale HTTPS address, Today opens at `/`, Today and all four apps are reachable from the bottom bar (phone) and sidebar (laptop), and a tailored resume can be previewed and downloaded on an iPhone.
 
 **Phase 2: Real migrations (1 day)**
 

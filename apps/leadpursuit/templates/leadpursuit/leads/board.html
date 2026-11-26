@@ -1,0 +1,57 @@
+{% extends "leadpursuit/base.html" %}
+{% block title %}Leads · Lead Tracker{% endblock %}
+{% block content_class %}content-board{% endblock %}
+{% block content %}
+<div class="tab-header board-header">
+  <h1>Leads</h1>
+  <details class="add-menu">
+    <summary class="btn btn-primary">Add a lead ▾</summary>
+    <div class="add-menu-panel">
+      <form class="add-menu-form" method="post" action="{{ url_for('leads.add') }}">
+        <strong>Add by hand</strong>
+        <input type="text" name="company" placeholder="Company" required autocomplete="off">
+        <input type="text" name="name" placeholder="Person's name" autocomplete="off">
+        <input type="text" name="title" placeholder="Their title (optional)" autocomplete="off">
+        <input type="email" name="email" placeholder="Email (optional)" autocomplete="off">
+        <input type="url" name="linkedin_url" placeholder="LinkedIn profile (optional)" autocomplete="off">
+        <div class="add-menu-row">
+          <label><span class="muted small">Via</span>
+            <select name="via">{% for k, label in via_choices %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+          <label><span class="muted small">Who started it</span>
+            <select name="reached_out_by">{% for k, label in reached_choices %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+        </div>
+        <label><span class="muted small">Stage</span>
+          <select name="stage">
+            <option value="">Pick for me</option>
+            {% for k, label, _ in stages %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+          </select></label>
+        <textarea name="note" rows="2" placeholder="Note (optional)"></textarea>
+        <button class="btn btn-primary" type="submit">Add</button>
+        <span class="muted small">Leave the person blank to add just the company.</span>
+      </form>
+      <a class="add-menu-item" href="{{ url_for('startups.index') }}"><strong>Find startups</strong><span class="muted small">Browse YC companies that are hiring</span></a>
+      <a class="add-menu-item" href="{{ url_for('imports.index') }}"><strong>Import a list</strong><span class="muted small">Spreadsheet or pasted CSV rows</span></a>
+    </div>
+  </details>
+  <span class="tag tag-warn" id="due-count" {% if not follow_ups_due %}hidden{% endif %}>{{ follow_ups_due }} to follow up</span>
+</div>
+
+<div id="board-live" data-live-url="{{ url_for('leads.live') }}" data-fragment-url="{{ url_for('leads.board_fragment') }}" data-signature="{{ signature }}">
+{% include "leadpursuit/leads/_board_live.html" %}
+</div>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-scrim" data-close-drawer></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Lead">
+    <div class="drawer-bar">
+      <button class="btn btn-secondary" type="button" data-close-drawer>Close</button>
+      <a class="small muted" id="drawer-full" href="#">Open full page ↗</a>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('leadpursuit.static', filename='js/pane.js') }}"></script>
+<script src="{{ url_for('leadpursuit.static', filename='js/leads.js') }}"></script>
+{% endblock %}
