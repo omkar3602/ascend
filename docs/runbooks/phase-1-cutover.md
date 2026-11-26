@@ -79,7 +79,7 @@ tailscale serve --https=443 --set-path=/resume off
 tailscale serve status            # / -> http://127.0.0.1:8000 stays; other apps' paths (/ticket, /workouts) are untouched
 ```
 
-Then on the phone: open `/`, `/leads` and `/resume` from the existing bookmarks, and send a test push from AutoApply's settings.
+Then on the phone: open `/`, `/leads` and `/resume` from the existing bookmarks. There is no test-push button; every scheduled pass sends an "Auto-apply run" notification, so check that the next one arrives.
 
 ## Rollback
 
@@ -96,4 +96,4 @@ Any data written by Ascend in the meantime stays in `apps/*/instance/` and isn't
 
 ## Done on 2026-11-26
 
-Run by Claude at 5:05 PM, after the 5 PM pass (run 31) finished and with the daily cap already reached (Omkar's go-ahead). AutoApply was LIVE, so Ascend started with `DRY_RUN=false`. All copies were byte-identical, both integrity checks said ok, and the Tsenta check passed. `/`, `/leads` and `/resume` answer over the Tailscale HTTPS address from the one service on port 8000. Left for Omkar: open the bookmarks on the phone, and send a test push.
+Run by Claude at 5:05 PM, after the 5 PM pass (run 31) finished and with the daily cap already reached (Omkar's go-ahead). AutoApply was LIVE, so Ascend started with `DRY_RUN=false`. All copies were byte-identical, both integrity checks said ok, and the Tsenta check passed. `/`, `/leads` and `/resume` answer over the Tailscale HTTPS address from the one service on port 8000. Left for Omkar: open the bookmarks on the phone, and check that the 6 PM pass's "Auto-apply run" notification arrives.
