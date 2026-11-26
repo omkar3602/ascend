@@ -105,7 +105,7 @@ The hard part of login isn't the sign-in screen. It's that every secret and sess
 **Testing gate** (all must pass first):
 
 - [ ] Yellow 1 to red 3 have run for 2 weeks of daily use with no manual database fixes
-- [ ] All 277 tests (auto-apply 180, leads-tracker 62, resume-tailor 35) pass in CI on every push
+- [ ] All 669 tests (auto-apply 569, leads-tracker 62, resume-tailor 38) pass in CI on every push
 - [ ] Re-running any day's sync, import or apply pass creates no duplicates
 - [ ] The migration plan is done: one app, Postgres, Alembic migrations, a worker process
 
