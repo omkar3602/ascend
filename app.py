@@ -1,9 +1,10 @@
 """Ascend: one Flask app for the whole suite, on one port.
 
-    AutoApply    /          apps/autoapply     jobs.db         (bind "autoapply")
+    Today        /          today/             the suite home; reads every app, writes nothing
+    AutoApply    /swipe ... apps/autoapply     jobs.db         (bind "autoapply")
     LeadPursuit  /leads     apps/leadpursuit   emailsender.db  (bind "leadpursuit")
     TailorKit    /resume    apps/tailorkit     files in apps/tailorkit/instance/
-    DreamList    /dream     apps/dreamlist     (not built yet)
+    DreamList    /dream     apps/dreamlist     a placeholder page until Phase 5
 
 `python app.py` runs it (the launchd service started by ./ascend does this).
 Tests and tools call create_app(apps=[...], background=False) to build only
@@ -23,15 +24,34 @@ from werkzeug.middleware.proxy_fix import ProxyFix  # noqa: E402
 
 from apps.autoapply import config as autoapply_config  # noqa: E402
 from apps.autoapply import web as autoapply  # noqa: E402
+from apps.dreamlist import web as dreamlist  # noqa: E402
 from apps.leadpursuit import config as leadpursuit_config  # noqa: E402
 from apps.leadpursuit import web as leadpursuit  # noqa: E402
 from apps.tailorkit import web as tailorkit  # noqa: E402
+import today  # noqa: E402
+from core import web as core_web  # noqa: E402
 from core.db import db  # noqa: E402
 
 APPS = {
     "autoapply": autoapply,
     "leadpursuit": leadpursuit,
     "tailorkit": tailorkit,
+    "dreamlist": dreamlist,
+}
+# The suite nav, in this order on the phone's bottom bar and the laptop's
+# sidebar. An item whose app isn't mounted is left out.
+NAV = [
+    ("today", "Today", "today.index"),
+    ("leadpursuit", "LeadPursuit", "leads.board"),
+    ("dreamlist", "DreamList", "dreamlist.index"),
+    ("tailorkit", "TailorKit", "tailorkit.index"),
+    ("autoapply", "AutoApply", "swipe.swipe"),
+]
+# AutoApply already ships the installable-app files; Phase 1b moves them into the shared shell.
+PWA = {
+    "manifest": ("autoapply.static", "manifest.json"),
+    "icon": ("autoapply.static", "icons/icon-192.png"),
+    "service_worker": "autoapply.service_worker",
 }
 DATABASES = {
     "autoapply": autoapply_config.DATABASE_URI,
@@ -75,6 +95,9 @@ def create_app(config_overrides=None, background=None, apps=tuple(APPS)):
         db.init_app(app)
         Migrate(app, db, render_as_batch=True)  # SQLite needs batch mode to alter columns
 
+    app.extensions["ascend_apps"] = tuple(apps)
+    core_web.init_app(app, nav=NAV, pwa=PWA)
+    today.init_app(app)  # the suite home at /
     for name in apps:
         APPS[name].init_app(app, background=background)
 

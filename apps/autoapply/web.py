@@ -1,11 +1,12 @@
-"""AutoApply inside Ascend: its pages at / (swipe, history, jobs, push,
-settings), its static files at /static, its database setup and its
-background threads. The root app.py calls init_app()."""
+"""AutoApply inside Ascend: its pages (/swipe, /history, /jobs, /push,
+/settings), its static files at /static, its database setup and its
+background threads. / is Today, the suite home (today/). The root app.py
+calls init_app()."""
 
 from datetime import timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, redirect, send_from_directory, url_for
+from flask import Blueprint, send_from_directory
 
 from apps.autoapply import config as cfg
 from apps.autoapply import db_upgrade
@@ -22,11 +23,6 @@ DISPLAY_TZ = ZoneInfo("America/New_York")
 # Templates are under templates/autoapply/. Static files stay at /static, so the
 # service worker's cached URLs and the installed app's manifest keep working.
 bp = Blueprint("autoapply", __name__, template_folder="templates", static_folder="static", static_url_path="/static")
-
-
-@bp.route("/")
-def index():
-    return redirect(url_for("swipe.swipe"))
 
 
 @bp.route("/sw.js")

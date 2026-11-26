@@ -4,13 +4,14 @@ Omkar's job-search suite: four apps in one Flask process, on one port, behind on
 
 | App | Path | Folder | Data |
 |---|---|---|---|
-| AutoApply | `/` | `apps/autoapply` | `apps/autoapply/instance/jobs.db`, `tsenta_oauth.json`, VAPID key; `apps/autoapply/browser_profiles/` |
+| Today | `/` | `today/` | none: the suite home reads each app's `apps/<app>/today.py` summary and writes nothing |
+| AutoApply | `/swipe`, `/history`, … | `apps/autoapply` | `apps/autoapply/instance/jobs.db`, `tsenta_oauth.json`, VAPID key; `apps/autoapply/browser_profiles/` |
 | LeadPursuit | `/leads` | `apps/leadpursuit` | `apps/leadpursuit/instance/emailsender.db` |
 | TailorKit | `/resume` | `apps/tailorkit` | `apps/tailorkit/instance/` (base resume, one folder per run) |
-| DreamList | `/dream` | `apps/dreamlist` | not built yet (Phase 5) |
+| DreamList | `/dream` | `apps/dreamlist` | a placeholder page until Phase 5 |
 
 - `app.py`: the one app factory. Each app's `web.py` has an `init_app()`; both SQLite files are Flask-SQLAlchemy binds (`autoapply`, `leadpursuit`) on one `db` in `core/db.py`.
-- `core/`: code every app may use. **An app may import from `core`, never from another app.**
+- `core/`: code every app may use: the shared `db`, and the suite shell (`core/static/ascend.css` with the design tokens, `core/templates/core/shell.html` with the sidebar and bottom bar). **An app may import from `core`, never from another app.**
 - `ascend`: the one launchd control script (replaces `./autoapply`, `./emailsender`, `./resumetailor`).
 - `.env`: the one secrets file (see `.env.example`). `DRY_RUN`, `PORT` and `TZ` go in the plist via `./ascend`, not here.
 - The plan is in `docs/plan/`; progress in `docs/PROGRESS.md`.
