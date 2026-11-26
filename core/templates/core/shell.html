@@ -1,0 +1,59 @@
+{#- The suite shell: sidebar (laptop) and bottom tab bar (phone) around one page.
+    Pass active_app (today, leadpursuit, dreamlist, tailorkit or autoapply) to
+    mark the current item. suite_nav and the PWA URLs come from core/web.py. -#}
+{%- from "core/macros.html" import logo -%}
+{%- set icons = {
+  "today": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  "leadpursuit": '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-6-5-7"/>',
+  "dreamlist": '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+  "tailorkit": '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  "autoapply": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+} -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Ascend{% endblock %}</title>
+  <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='ascend.css') }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('core.static', filename='ascend-icon.svg') }}">
+  {%- if suite_manifest_url %}
+  <link rel="manifest" href="{{ suite_manifest_url }}">
+  {%- endif %}
+  {%- if suite_icon_url %}
+  <link rel="apple-touch-icon" href="{{ suite_icon_url }}">
+  {%- endif %}
+</head>
+<body>
+  <div class="shell">
+    <nav class="sidebar" aria-label="Apps">
+      <p class="brand">{{ logo(28) }}Ascend</p>
+      {%- for item in suite_nav %}
+      <a href="{{ item.url }}"{% if item.key == active_app %} aria-current="page"{% endif %}>{{ item.label }}</a>
+      {%- endfor %}
+    </nav>
+    <main class="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <nav class="bottombar" aria-label="Apps">
+    {%- for item in suite_nav %}
+    <a href="{{ item.url }}"{% if item.key == active_app %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ icons[item.key] | safe }}</svg>{{ item.label }}</a>
+    {%- endfor %}
+  </nav>
+  {%- if suite_sw_url %}
+  <script>
+    // Same registration as AutoApply's pages: the worker is served from the
+    // site root so it controls every page (push reminders depend on it).
+    if ("serviceWorker" in navigator && !["localhost", "127.0.0.1"].includes(location.hostname)) {
+      navigator.serviceWorker.register({{ suite_sw_url | tojson }}, { scope: "/" });
+    }
+  </script>
+  {%- endif %}
+</body>
+</html>

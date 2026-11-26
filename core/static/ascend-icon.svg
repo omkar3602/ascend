@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ascend">
+  <rect width="512" height="512" rx="118" fill="#14213D"/>
+  <g transform="translate(96 96) scale(5)">
+    <rect x="5" y="42" width="11" height="16" rx="3" fill="#FFFFFF"/>
+    <rect x="19" y="32" width="11" height="26" rx="3" fill="#9DB9F7"/>
+    <rect x="33" y="21" width="11" height="37" rx="3" fill="#F08A4B"/>
+    <rect x="47" y="8" width="11" height="50" rx="3" fill="#A78BFA"/>
+  </g>
+</svg>

@@ -1,0 +1,178 @@
+"""Today, the suite home at /."""
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pytest
+
+import today
+from app import create_app
+from apps.autoapply import config as autoapply_cfg
+from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
+from apps.autoapply.today import next_run_utc
+from apps.leadpursuit.models import ACT_REPLY, Company, Contact, LeadActivity, SearchRun
+from apps.tailorkit.services import jobs as tailor_jobs
+from core.db import db
+
+NY = ZoneInfo("America/New_York")
+
+
+@pytest.fixture
+def app(tmp_path):
+    app = create_app({"TESTING": True, "SQLALCHEMY_BINDS": {
+        "autoapply": f"sqlite:///{tmp_path / 'jobs.db'}",
+        "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}",
+    }}, background=False)
+    with app.app_context():
+        yield app
+        db.session.remove()
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+@pytest.fixture(autouse=True)
+def no_tailored_resumes(monkeypatch):
+    monkeypatch.setattr(tailor_jobs, "all_jobs", lambda: [])
+
+
+def _lead(name, stage, follow_up_on=None, company="Acme"):
+    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower())
+    db.session.add(co)
+    db.session.flush()
+    run = SearchRun(company_id=co.id, kind="import", query_text="t", status="completed")
+    db.session.add(run)
+    db.session.flush()
+    c = Contact(company_id=co.id, first_surfaced_run_id=run.id, dedupe_key=name, full_name=name, stage=stage,
+                follow_up_on=follow_up_on)
+    db.session.add(c)
+    db.session.commit()
+    return c
+
+
+def _ny_to_utc(y, m, d, hh, mm=0):
+    return datetime(y, m, d, hh, mm, tzinfo=NY).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def test_home_is_today_with_the_five_item_nav(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "<h1>Today</h1>" in html
+    for href in ('href="/"', 'href="/leads"', 'href="/dream/"', 'href="/resume/"', 'href="/swipe"'):
+        assert href in html, href
+    # Today, LeadPursuit, DreamList, TailorKit, AutoApply, in that order
+    sidebar = html[html.index('class="sidebar"'):html.index("</nav>")]
+    order = [sidebar.index(label) for label in ("Today", "LeadPursuit", "DreamList", "TailorKit", "AutoApply")]
+    assert order == sorted(order)
+    assert 'href="/" aria-current="page"' in html
+    assert 'href="/core/static/ascend.css"' in html and 'rel="manifest" href="/static/manifest.json"' in html
+
+
+def test_every_autoapply_page_keeps_its_path(client):
+    for path in ("/swipe", "/history", "/history/auto", "/history/auto/runs", "/jobs/jobright", "/settings", "/sw.js"):
+        assert client.get(path).status_code == 200, path
+
+
+def test_cards_show_each_apps_numbers(client, monkeypatch):
+    today_ny = datetime.now(NY).date()
+    _lead("Rae Reach", "reach")
+    _lead("Ray Reach", "reach")
+    _lead("Dee Due", "contacted", follow_up_on=today_ny - timedelta(days=1), company="Globex")
+    _lead("Fay Follow", "follow")
+    _lead("Nat NotYet", "contacted", follow_up_on=today_ny + timedelta(days=3))
+    replier = _lead("Rex Reply", "replied")
+    db.session.add(LeadActivity(contact_id=replier.id, kind=ACT_REPLY, happened_at=datetime.utcnow() - timedelta(days=2), text="hi"))
+    db.session.add(LeadActivity(contact_id=replier.id, kind=ACT_REPLY, happened_at=datetime.utcnow() - timedelta(days=9), text="old"))
+
+    run = AutoApplyRun(dry_run=False, status="done")
+    db.session.add(run)
+    db.session.flush()
+    db.session.add(AutoApplyDecision(run_id=run.id, verdict="pass", action="applied", company="Initech", created_at=datetime.utcnow()))
+    db.session.add(Job(source="tsenta", external_id="q1", title="SWE", company="Initech", job_url="https://initech.example/1",
+                       status="needs_review", applied_via="auto", status_changed_at=datetime.utcnow()))
+    db.session.commit()
+    monkeypatch.setattr(tailor_jobs, "all_jobs", lambda: [
+        {"id": "b", "status": "failed", "company": "Broken", "created_at": datetime.now().isoformat()},
+        {"id": "a", "status": "done", "company": "Globex", "role": "SWE", "created_at": datetime.now().isoformat()},
+    ])
+
+    html = client.get("/").get_data(as_text=True)
+    assert "2 leads to reach out" in html
+    assert "2 follow-ups due today" in html  # Dee (date passed) and Fay; not Nat
+    assert "1 reply in the last 7 days" in html
+    assert f"1 of {60} applied today" in html
+    assert "Last tailored: Globex, today" in html  # the latest finished run, not the failed one
+    assert "Answer Tsenta&#39;s questions" in html and "1 application waiting on you" in html
+    assert "Dee Due, Globex" in html and "Fay Follow, Acme" in html and "Nat NotYet" not in html
+
+
+def test_today_only_reads(client):
+    due = _lead("Dee Due", "contacted", follow_up_on=date.today() - timedelta(days=1))
+    client.get("/")
+    db.session.expire_all()
+    assert db.session.get(Contact, due.id).stage == "contacted"  # the board moves it; Today doesn't
+
+
+def test_an_empty_suite_says_so(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "0 leads to reach out" in html and "No runs yet" in html
+    assert "Paste a job description to start" in html and "Nothing is waiting on you." in html
+
+
+def test_one_failing_app_does_not_break_the_page(client, monkeypatch):
+    def broken():
+        raise RuntimeError("boom")
+    monkeypatch.setitem(today.SUMMARIES, "tailorkit", broken)
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "Couldn't load TailorKit just now." in html and "leads to reach out" in html
+
+
+def test_dry_run_is_flagged_on_the_autoapply_card(client, monkeypatch):
+    monkeypatch.setattr(autoapply_cfg, "DRY_RUN", True)
+    assert ">dry run<" in client.get("/").get_data(as_text=True)
+    monkeypatch.setattr(autoapply_cfg, "DRY_RUN", False)
+    assert ">dry run<" not in client.get("/").get_data(as_text=True)
+
+
+@pytest.mark.parametrize("now, expected", [
+    ((2026, 11, 26, 17, 30), (2026, 11, 26, 18)),  # next top of the hour
+    ((2026, 11, 26, 18, 0), (2026, 11, 26, 19)),   # a slot that just fired isn't "next"
+    ((2026, 11, 26, 23, 30), (2026, 11, 27, 6)),   # after 11 PM: 6 AM tomorrow
+    ((2026, 11, 27, 5, 10), (2026, 11, 27, 6)),    # before 6 AM: 6 AM today
+    ((2026, 11, 1, 0, 30), (2026, 11, 1, 6)),      # across the end of daylight saving time
+])
+def test_next_run_is_the_next_scheduled_slot(now, expected):
+    assert next_run_utc(_ny_to_utc(*now)) == _ny_to_utc(*expected)
+
+
+def test_times_read_as_new_york_wall_time():
+    now = _ny_to_utc(2026, 11, 26, 17, 30)
+    assert today.when_utc(_ny_to_utc(2026, 11, 26, 17, 0), now) == "5 PM"
+    assert today.when_utc(_ny_to_utc(2026, 11, 26, 17, 4), now) == "5:04 PM"
+    assert today.when_utc(_ny_to_utc(2026, 11, 27, 6, 0), now) == "tomorrow 6 AM"
+    assert today.when_local(datetime(2026, 11, 25, 9), today=date(2026, 11, 26)) == "yesterday"
+    assert today.when_local(datetime(2026, 11, 2, 9), today=date(2026, 11, 26)) == "Nov 2"
+
+
+def test_dreamlist_is_a_placeholder_until_phase_5(client):
+    assert client.get("/dream").status_code == 308
+    resp = client.get("/dream/")
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert "Coming soon" in html and 'href="/dream/" aria-current="page"' in html
+
+
+def test_shell_stylesheet_has_both_themes(client):
+    css = client.get("/core/static/ascend.css").get_data(as_text=True)
+    assert "--page: #F7F6F2" in css and "prefers-color-scheme: dark" in css and "--page: #0F1217" in css
+
+
+def test_today_shows_only_the_apps_that_are_mounted():
+    app = create_app({"TESTING": True}, background=False, apps=["tailorkit"])
+    html = app.test_client().get("/").get_data(as_text=True)
+    assert "Tailor a resume" in html and "leads to reach out" not in html and "applied today" not in html
+    assert 'href="/resume/"' in html and 'href="/leads"' not in html

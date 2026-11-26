@@ -1,0 +1,84 @@
+{% extends "core/shell.html" %}
+{% from "core/macros.html" import logo %}
+{% macro n_of(n, word, plural=None) -%}{{ n }} {{ word if n == 1 else (plural or word ~ "s") }}{%- endmacro %}
+{% block title %}Today · Ascend{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><span class="phone-only">{{ logo(16) }}</span><span class="phone-only">Ascend · {{ date_short }}</span><span class="laptop-only">{{ date_long }}</span></p>
+  <h1>Today</h1>
+</header>
+
+<div class="cards">
+  {%- set lp = cards.get("leadpursuit") %}
+  {%- if lp %}
+  {%- if lp.error %}
+  <div class="card"><span class="label app-leadpursuit">LeadPursuit</span><span class="detail">Couldn't load LeadPursuit just now.</span></div>
+  {%- else %}
+  <a class="card" href="{{ lp.url }}">
+    <span class="label app-leadpursuit">LeadPursuit</span>
+    <span class="headline">{{ n_of(lp.to_reach, "lead") }} to reach out</span>
+    <span class="detail">{{ n_of(lp.follow_ups_due, "follow-up") }} due today<span class="laptop-only"> · {{ n_of(lp.replies_7d, "reply", "replies") }} in the last 7 days</span></span>
+  </a>
+  {%- endif %}
+  {%- endif %}
+
+  {%- set dl = cards.get("dreamlist") %}
+  {%- if dl %}
+  <a class="card" href="{{ dl.url }}">
+    <span class="label app-dreamlist">DreamList</span>
+    <span class="headline">Coming soon</span>
+    <span class="detail">Openings at your target companies will show up here</span>
+  </a>
+  {%- endif %}
+
+  {%- set tk = cards.get("tailorkit") %}
+  {%- if tk %}
+  {%- if tk.error %}
+  <div class="card"><span class="label app-tailorkit">TailorKit</span><span class="detail">Couldn't load TailorKit just now.</span></div>
+  {%- else %}
+  <a class="card" href="{{ tk.url }}">
+    <span class="label app-tailorkit">TailorKit</span>
+    <span class="headline">Tailor a resume</span>
+    {%- if tk.last_at_local %}
+    <span class="detail">Last tailored: {{ tk.last_company or tk.last_role or "a resume" }}, {{ when_local(tk.last_at_local) }}</span>
+    {%- else %}
+    <span class="detail">Paste a job description to start</span>
+    {%- endif %}
+  </a>
+  {%- endif %}
+  {%- endif %}
+
+  {%- set aa = cards.get("autoapply") %}
+  {%- if aa %}
+  {%- if aa.error %}
+  <div class="card hero"><span class="label">AutoApply</span><span class="detail">Couldn't load AutoApply just now.</span></div>
+  {%- else %}
+  <a class="card hero" href="{{ aa.runs_url }}">
+    <span class="label">AutoApply · {{ aa.schedule }}{% if aa.dry_run %} · <span class="warning">dry run</span>{% endif %}</span>
+    <span class="headline">{{ aa.applied_today }} of {{ aa.daily_cap }} applied today</span>
+    <span class="detail">{% if aa.last_run_at %}Last run {{ when_utc(aa.last_run_at) }}{% else %}No runs yet{% endif %}{% if aa.next_run_at %} · next run {{ when_utc(aa.next_run_at) }}{% endif %}</span>
+  </a>
+  {%- endif %}
+  {%- endif %}
+</div>
+
+<section class="section laptop-only" aria-labelledby="up-next">
+  <h2 id="up-next">Up next</h2>
+  <div class="table-wrap">
+    {%- if rows %}
+    <table>
+      <thead><tr><th>What</th><th>Who or where</th><th>App</th></tr></thead>
+      <tbody>
+        {%- for what, who, key, app_label, url in rows %}
+        <tr><td><a href="{{ url }}">{{ what }}</a></td><td>{{ who }}</td><td class="app app-{{ key }}">{{ app_label }}</td></tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    {%- else %}
+    <p class="empty">Nothing is waiting on you.</p>
+    {%- endif %}
+  </div>
+</section>
+
+<p class="footnote phone-only">Manual and automated applications stay in separate apps, so you always know which ones a person sent.</p>
+{% endblock %}
