@@ -45,7 +45,7 @@ Both databases are managed by `migrations/` (Flask-Migrate, one revision chain w
 
 ```bash
 .venv/bin/flask --app app db migrate -m "what changed"   # write a revision from the models; review it
-./ascend migrate                                          # live: back up both databases, then upgrade
+./ascend migrate                                          # live: back up both databases (keeps the newest 10 of each), then upgrade
 DRY_RUN=false ./ascend restart                            # load the new code (keep DRY_RUN=false if AutoApply is live)
 ```
 

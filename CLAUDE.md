@@ -45,7 +45,7 @@ They were the live apps until the cutover. Read them freely; don't change them.
 ## How to deliver
 
 - One branch and one PR per phase or feature (`phase-0-ci`, `phase-1-merge`, `yellow-1-discover`, …). Never push to `master`/`main`.
-- A step is done only when its "Done when" line in the plan is met and the full test suite passes (669 tests at the start: auto-apply 569, leads-tracker 62, resume-tailor 38; the count only goes up).
+- A step is done only when its "Done when" line in the plan is met and the full test suite passes (669 tests at the start: auto-apply 569, leads-tracker 62, resume-tailor 38; 706 on Nov 26; the count only goes up).
 - Python 3.12 (Homebrew). Each app keeps its own tests; run them all before every PR.
 - Schema changes ship as Flask-Migrate migrations in `migrations/` (`flask --app app db migrate -m "..."`, then review the revision). The app never creates or changes tables at startup. On the live files they run only through `./ascend migrate` (it backs up both databases first), after Omkar's go-ahead.
 - Rule from the plan: an app may import from `core`, never from another app.
