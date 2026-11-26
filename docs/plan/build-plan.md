@@ -1,0 +1,132 @@
+# Build plan
+
+Only red 2 needs a new app. The suite becomes four apps: AutoApply (auto-apply; automated applying, unchanged apart from one guard), LeadPursuit (leads-tracker renamed; yellow 1), DreamList (new; red 1 and red 2) and TailorKit (resume-tailor renamed; red 3). After Phase 1 merges the repos into ascend/, the build order is: yellow 1, red 2 (it creates DreamList), red 1 (its Excel import feeds DreamList), red 3, then item 4. Read from auto-apply `bce7cd2`, leads-tracker `9073cb0` and resume-tailor `285d3bb` (all Nov 22 to 26, 2026).
+
+## Yellow 1: a Discover stage in LeadPursuit (leads-tracker)
+
+leads-tracker already covers most of yellow 1. `/import` reads the NYC Startup Leads columns exactly, and Find startups lists YC companies that are hiring. What's missing is a daily review queue, so the artifact stops being the place you work from.
+
+| Piece | In leads-tracker today | To build |
+| --- | --- | --- |
+| Daily file | `/import` takes .xlsx, .csv or pasted rows with the artifact's 7 columns, previews, keeps LinkedIn search links, and reuses rows on re-import (`services/import_sheet.py`) | It reads the first sheet (`wb.worksheets[0]`). Keep that: one Excel file per upload, one sheet. Record the day each upload belongs to (today by default), so Discover can group rows by day |
+| Startups | Find startups: YC's hiring list from the yc-oss mirror, cached 12 h, with filters; Add to leads makes a company card (`services/startup_search.py`) | Show what's new since your last visit, and, after the merge, each company's openings from DreamList's imported files (red 1) |
+| People | Typed in or imported; LinkedIn links tidied (`services/linkedin.py`) | Nothing automatic. The artifact can't hold real LinkedIn links, so Claude's daily chat file stays the source of people, through `/import` |
+| Review | Company cards under To reach out; Not interested removes one | A Discover tab with the artifact's day tabs and checkboxes, stored in the database: Keep (makes the company card or lead) and Dismiss |
+
+**Steps:**
+
+1. Make `/import` record the day each single-sheet upload belongs to; add a test that two uploads on different days stay separate.
+2. Add `DiscoveryRun` and `Candidate` tables. Flask-Migrate is already initialised in `app.py`, so create a `migrations/` folder and use it instead of growing `db_upgrade.py`.
+3. Build the Discover tab; Keep calls the existing Add to leads code.
+
+**Done when:** a day's file imports in one upload, the Discover tab shows that day's rows with checkboxes that survive a reload, and Keep puts the company on the board.
+
+## Red 1: Openings import (Excel) for your target companies
+
+For now there's no scraper. Claude Duet, or you, makes a dated .xlsx of openings at a short list of companies you apply to by hand, mostly big tech (one row per opening: company, role, location, link, date posted), and DreamList imports it the same way LeadPursuit's /import works. Those openings go only to DreamList. Automation never touches these companies; it keeps applying hourly to everything else.
+
+**Two lanes, never mixed:**
+
+|  | Automated lane | Manual lane |
+| --- | --- | --- |
+| Companies | Everything not on your target list | Your target list |
+| Finds jobs | auto-apply sources, hourly (Tsenta feed, Simplify, JobRight) | A daily .xlsx from Claude Duet or you, imported |
+| Applies | Tsenta, hourly from 6 AM to 11 PM | You, on the company's own site, with a tailored resume |
+| Recorded in | auto-apply's History and auto-apply runs | DreamList (red 2) |
+
+**The guard that keeps them apart:** the target list also feeds auto-apply's never-apply rule in `automation/filters.py`. A target company that turns up in Tsenta's feed is skipped with its reason logged, so the automation can't submit an application you meant to make yourself.
+
+**Where it lives:** DreamList, the new app in red 2. It owns the target-company list (name, careers URL, detected ATS) and the openings imported for it, with `first_seen_at` and `closed_at` on each opening. LeadPursuit keeps Find startups and Import for leads; DreamList's import is only for companies you apply to by hand. You load the target list the same way: an .xlsx upload (columns company, careers\_url, notes; first sheet only), where re-uploading updates companies instead of duplicating them. Both DreamList imports take .xlsx by default.
+
+**Later, if you add a scraper:** most big tech companies run their own careers sites rather than Greenhouse, Lever or Ashby, so it would need three kinds of adapter:
+
+1. Workday's JSON search, which auto-apply's description fetcher already reads.
+2. Greenhouse, Lever and Ashby public JSON for any mid-size targets ([Greenhouse](https://developers.greenhouse.io/job-board), [Ashby](https://developers.ashbyhq.com/docs/public-job-posting-api)).
+3. One adapter per custom careers site, using Playwright as auto-apply already does. Keep the list short, poll once a day, and check each site's terms.
+
+On import, apply auto-apply's title keywords, US-location and experience rules, so the list only shows roles you'd actually apply to.
+
+**Done when:** a day's .xlsx puts its target-company openings under Saved, with no duplicates on re-import, and the next auto-apply run logs those companies as skipped.
+
+## Red 2: DreamList, the Manual Application Tracker
+
+DreamList is a separate fourth app for applications you submit yourself to your dream companies. Keeping it its own app makes the split explicit: everything in AutoApply was submitted by automation, and everything in DreamList by you.
+
+**How it's built:** a new app folder, `apps/dreamlist`, inside `ascend/` on the shared stack (Flask, Flask-SQLAlchemy, Jinja with vanilla JS), served at `/dream` by the one app and launchd script from Phase 1. Copy LeadPursuit's board, drawer, history and live-refresh code (`templates/leads/`, `static/js/leads.js`) as the starting point, and use Flask-Migrate from day one. Each card links to LeadPursuit's company page, matched on LeadPursuit's normalised company name, so you can see your referral contacts there.
+
+|  | Leads board (exists) | DreamList board (to build) |
+| --- | --- | --- |
+| Card | A person at a company | One role you are applying to by hand |
+| Stages | To reach out, Contacted, Follow up, Replied, Interviewing, Closed | Saved, Tailoring, Applied, Assessment, Interviewing, Offer, Closed |
+| History | `lead_activities` | `application_activities`, same shape |
+| Follow-up | 7 days after your last message | Optional nudge if Applied hasn't moved in 14 days |
+| Links | Company, openings | Company, the opening, the tailored resume, a referral lead |
+
+**One card's path:**
+
+1. A new opening from red 1, or one you paste in, becomes a card under Saved.
+2. "Tailor resume" opens TailorKit's Resume tab with the job description filled in; the card moves to Tailoring and keeps a link to that run.
+3. After you submit on the company's site, "I applied" moves it to Applied and records the date.
+4. You drag it through Assessment, Interviewing, Offer or Closed; every move is logged.
+
+**Data:** a `ManualApplication` table (company, opening, stage, applied date, resume run id, optional referral contact) and an activity table modelled on `LeadActivity`. After the merge, both lanes become one `Application` table with `channel` set to manual or auto. That lets you compare response rates for manual and automated applications side by side.
+
+**Done when:** a target-company opening goes from Saved to Applied with its tailored resume attached, and its card links to that company's contacts in LeadPursuit.
+
+## Red 3: TailorKit with two tabs, Resume and Reachout
+
+resume-tailor becomes TailorKit, with two tabs: **Resume** (today's tailoring app, unchanged) and **Reachout** (the new generator). Both tabs share the same job description, the Azure OpenAI client and the Markdown prompt files. LeadPursuit stays AI-free; its AI drafting and Gmail code were removed on Nov 20.
+
+| Tab | Does | Built from |
+| --- | --- | --- |
+| Resume | Base resume, tailoring, one-page PDF and .docx, revisions, history | Today's resume-tailor pages, moved under `/resume` inside the app |
+| Reachout | A LinkedIn note or email for one person about one role, copy-ready | New: `prompts/reachout.md`, a `ReachoutDraft` schema, and the same `services/llm.py` helper |
+
+**Rename to TailorKit:** Phase 1 does this when it moves resume-tailor into `apps/tailorkit`, and the one launchd script replaces `./resumetailor`. The Resume tab keeps working at `/resume`. TailorKit is also where DreamList cards send you for "Tailor resume", and LeadPursuit leads for "Write reachout".
+
+**Steps:**
+
+1. Add a top-level tab bar to `templates/base.html`: Resume, which holds today's pages, and Reachout.
+2. Read the Instagram prompt line by line; drop anything that invents experience or tells the model to ignore rules. Save it as `prompts/reachout.md`. Prompts there are re-read on every call, and git keeps each version.
+3. Add a `ReachoutDraft` model to `services/schema.py` (subject, body, word count, facts used), called through `services/llm.py`.
+4. The Reachout tab takes a job (pick a past tailoring run, or paste a description), plus recipient name, title, channel (LinkedIn note or email) and tone. Runs save next to resume runs in `instance/outputs/`, so a job's resume and messages stay together.
+5. After sending by hand, log it in LeadPursuit with "You messaged them" and note the prompt's commit id. Reply rates per prompt version then come straight from `lead_activities`.
+
+**Upgrade while there:** `llm.py` asks Azure for `json_object` mode, then validates and repairs. Azure supports strict [structured outputs](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/structured-outputs) with a JSON schema, which removes the repair round-trip.
+
+**Fix before outreach quotes your resume:** `prompts/tailor.md` tells the model to add 80% of the posting's required skills and 70% of the preferred ones, even ones your base resume doesn't support. `enforce_facts` restores titles, companies and dates, but not skills or bullets. An outreach message that repeats those claims puts them in front of a recruiter twice. Limit added skills to ones you have actually used.
+
+**Sending volume:** deliverability guides put safe cold outreach at 30 to 50 emails a day from a warmed inbox, well below Gmail's 500 a day.
+
+## Item 4: login and BYOK, after the testing gate
+
+The hard part of login isn't the sign-in screen. It's that every secret and session in the three apps today belongs to one person on one Mac. Each of them must become per-user before a second person signs in.
+
+**Testing gate** (all must pass first):
+
+- [ ] Yellow 1 to red 3 have run for 2 weeks of daily use with no manual database fixes
+- [ ] All 277 tests (auto-apply 180, leads-tracker 62, resume-tailor 35) pass in CI on every push
+- [ ] Re-running any day's sync, import or apply pass creates no duplicates
+- [ ] The migration plan is done: one app, Postgres, Alembic migrations, a worker process
+
+**What is single-user today:**
+
+| Secret or session | Where it lives now | Per-user version |
+| --- | --- | --- |
+| Tsenta sign-in | `instance/tsenta_oauth.json` | One encrypted token row per user |
+| JobRight login | A Playwright Chrome profile in `browser_profiles/jobright/` | Hard to host for others; drop JobRight for other users, or keep it to you |
+| Azure OpenAI key | resume-tailor's `.env` | BYOK: each user's endpoint, key and deployment, encrypted |
+| Base resume | `instance/base_resume/` (with a second copy noted in leads-tracker) | One resume library per user in the file store |
+| Push reminders | VAPID keys and subscriptions in auto-apply's `instance/` | Subscriptions tied to a user |
+| Hosting | Your Mac, reached over Tailscale | A server with Chrome for Playwright and LibreOffice for PDFs |
+
+**Login:** Google sign-in with [Authlib](https://docs.authlib.org/en/1.7.1/oauth2/client/web/flask.html) and Flask-Login, asking only for openid, email and profile. Add `user_id` to every table, with Postgres [row-level security](https://aws.amazon.com/blogs/database/multi-tenant-data-isolation-with-postgresql-row-level-security) (FORCE on) as the backstop behind app-level filtering.
+
+**BYOK:**
+
+1. The settings page takes provider and key (Azure endpoint, key and deployment; or OpenAI, Anthropic, OpenRouter), makes one test call, and afterwards shows only the last 4 characters.
+2. Encrypt with envelope encryption: a fresh AES-GCM data key per secret, wrapped by a master key in Azure Key Vault. A managed vault such as WorkOS Vault is the alternative.
+3. Generalise TailorKit's `get_client()` to take the user's credentials. The rest of `llm.py` stays as it is.
+4. Never log keys; the existing `.env` pattern stays for your own instance.
+
+**Gmail:** none of the apps uses Gmail now, so Google's restricted-scope review only comes back if outreach starts sending. If it does, `gmail.send` needs verification only; drafts or inbox reading add a yearly CASA audit once past 100 users.

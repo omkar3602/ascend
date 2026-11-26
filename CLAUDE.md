@@ -1,0 +1,58 @@
+# Ascend
+
+Ascend is Omkar's job-search suite: four Flask apps merged into one modular monolith.
+
+| App | Comes from | Path today | Does |
+|---|---|---|---|
+| AutoApply | auto-apply (port 8000, `./autoapply`) | `/` | Hourly auto-apply through Tsenta, 6 AM to 11 PM |
+| LeadPursuit | leads-tracker (port 8001, `./emailsender`) | `/leads` | Lead CRM; gains a Discover stage (yellow 1) |
+| DreamList | new | `/dream` | Manual applications to target companies (red 1, red 2) |
+| TailorKit | resume-tailor (port 8002, `./resumetailor`) | `/resume` | Resume and Reachout tabs (red 3) |
+
+## The plan is in docs/plan/
+
+Read these before doing anything, and follow them phase by phase:
+- `docs/plan/migration-plan.md`: Phases 0 to 6, risks. **Start here.**
+- `docs/plan/build-plan.md`: yellow 1, red 1, red 2, red 3, item 4 (Phase 5).
+- `docs/plan/workflow.md`, `docs/plan/suite-decision.md`: background, names, repo layout.
+- `docs/design/`: colors, fonts, logo for any UI work. `docs/design/mockups/` has the screen mockups (read its README); use them from Phase 1b on, not before.
+
+Order: Phase 0 (in each old repo) → Phase 1 (merge into this repo) → Phase 5 features, alongside 1b to 4 → Phase 6 last.
+Inputs only Omkar has go in `docs/inputs/` (daily leads .xlsx, target companies). Ask for them; never invent them.
+
+If the plan and the code disagree, stop and say so. Don't guess.
+
+## Where the old repos are
+
+- auto-apply: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/auto-apply`
+- leads-tracker: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/leads-tracker`
+- resume-tailor: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/resume-tailor`
+
+They are the live apps running on this Mac. Read them freely; change them only in Phase 0 (CI and Python 3.12), on a branch.
+
+## Hard rules
+
+1. **Never submit a real application.** Keep `DRY_RUN=true` in any process you start. Never run an apply pass, `send-ready-applications`, or the hourly scheduler against the live Tsenta account unless Omkar says so in this session.
+2. **Live-app window.** auto-apply runs hourly 6 AM to 11 PM. Do schema changes, service restarts and cutover steps only outside that window, or with `DRY_RUN=true`.
+3. **Secrets stay put.** Never print, copy into chat, commit or edit `.env`, `instance/tsenta_oauth.json`, VAPID keys or `browser_profiles/`. To move them in Phase 1, tell Omkar the exact `cp` commands and let him run them.
+4. **Live databases.** Never write to `jobs.db` or `emailsender.db` directly. Work on copies. Migrations on the live files run only after a backup and Omkar's go-ahead.
+5. **launchd.** Use `launchctl bootout`/`bootstrap` (stop, then start) for env changes. Never `kickstart -k` after editing a plist; it does not reload the env.
+6. **Cutover.** Stop and uninstall the old `autoapply` agent before the new one starts, so the hourly scheduler never runs twice.
+7. **Ask first** before any `launchctl`, `tailscale serve`, `rm`, `git push --force`, or anything touching `~/Library/LaunchAgents`.
+
+## How to deliver
+
+- One branch and one PR per phase or feature (`phase-0-ci`, `phase-1-merge`, `yellow-1-discover`, …). Never push to `master`/`main`.
+- A step is done only when its "Done when" line in the plan is met and the full test suite passes (277 tests at the start; the count only goes up).
+- Python 3.12 (Homebrew). Each app keeps its own tests; run them all before every PR.
+- Schema changes ship as Flask-Migrate migrations. Don't grow `db_upgrade.py`.
+- Rule from the plan: an app may import from `core`, never from another app.
+- After each PR, update the matching checkbox in `docs/plan/migration-plan.md` or `build-plan.md`, and add a line to `docs/PROGRESS.md` (date, what merged, what's next, anything Omkar must do on the Mac).
+
+## Known traps (from the plan's Risks table)
+
+- `DRY_RUN` defaults to true in auto-apply; a new plist without `DRY_RUN=false` silently stops real applying. Log the effective value at startup.
+- `mcp==2.3.0` and Playwright must install cleanly on 3.12 before auto-apply moves.
+- Company names: auto-apply's are free text; use leads-tracker's normaliser and review unmatched names.
+- All datetimes are naive UTC. Keep them that way until a later, separate migration.
+- `prompts/tailor.md` adds skills the base resume doesn't support. Fix it before Reachout quotes the resume (red 3).

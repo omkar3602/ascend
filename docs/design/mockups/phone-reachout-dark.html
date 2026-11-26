@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Midnight · TailorKit: Reachout tab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+body{margin:0;background:#0F1217}
+a{color:#7AA2FF;text-decoration:none}a:hover{color:#9DB9FF}
+</style>
+</head>
+<body>
+<div style="max-width:390px;margin:0 auto">
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0F1217;color:#E8EAEE;font-family:'Inter',Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden">
+<header style="padding:20px 20px 10px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-direction:column;gap:2px">
+<p style="margin:0;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:#A78BFA">TailorKit</p>
+<h1 style="margin:0;font-family:'Space Grotesk',Arial,sans-serif;font-size:28px;font-weight:700">Write a reachout</h1>
+</div>
+<div role="tablist" aria-label="TailorKit tabs" style="display:flex;background:#232831;border-radius:10px;padding:4px">
+<button type="button" role="tab" aria-selected="false" style="flex:1;min-height:36px;border:0;border-radius:8px;background:transparent;font:600 14px 'Inter',Arial,sans-serif;color:#A3ACBA">Resume</button>
+<button type="button" role="tab" aria-selected="true" style="flex:1;min-height:36px;border:0;border-radius:8px;background:#181C23;font:600 14px 'Inter',Arial,sans-serif;color:#E8EAEE">Reachout</button>
+</div>
+</header>
+<main style="flex:1;overflow:auto;padding:4px 20px 16px;display:flex;flex-direction:column;gap:12px">
+<div style="background:#181C23;border:1px solid #2C323C;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px">
+<span style="font-size:12px;font-weight:600;color:#A3ACBA">To, filled in from LeadPursuit</span>
+<span style="font-family:'Space Grotesk',Arial,sans-serif;font-size:17px;font-weight:700">David Kamp, CTO · Versana</span>
+<span style="font-size:13px;color:#A3ACBA">Role: DevOps Engineer · resume tailored [date]</span>
+</div>
+<div style="display:flex;gap:8px">
+<button type="button" aria-pressed="true" style="flex:1;min-height:44px;border:0;border-radius:10px;background:#05070A;color:#F2F4F7;font:600 14px 'Inter',Arial,sans-serif">LinkedIn note</button>
+<button type="button" aria-pressed="false" style="flex:1;min-height:44px;border:1px solid #3A414D;border-radius:10px;background:#181C23;color:#E8EAEE;font:600 14px 'Inter',Arial,sans-serif">Email</button>
+</div>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#A3ACBA">Tone
+<select style="min-height:44px;border:1px solid #3A414D;border-radius:10px;background:#181C23;padding:0 10px;font:400 16px 'Inter',Arial,sans-serif;color:#E8EAEE"><option>Simple and direct</option><option>Formal</option><option>Casual</option></select>
+</label>
+<div style="background:#181C23;border:2px solid #5B8CFF;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:600;color:#9DB9FF">Draft · prompt reachout.md @ [commit]</span><span style="font-size:12px;color:#A3ACBA">[n] characters</span></div>
+<p style="margin:0;font-size:15px;line-height:1.5;color:#E8EAEE">Hi David, I saw Versana's DevOps Engineer opening. I built cloud data pipelines on AWS at SculptSoft and ETL tooling at JPMorgan, and I'd value a short chat about the role. Thanks, Omkar</p>
+<span style="font-size:12px;font-weight:600;color:#A3ACBA">Facts used from your resume</span>
+<div style="display:flex;flex-wrap:wrap;gap:6px"><span style="font-size:12px;background:#1D2A44;color:#9DB9FF;border-radius:999px;padding:4px 10px">AWS pipelines, SculptSoft</span><span style="font-size:12px;background:#1D2A44;color:#9DB9FF;border-radius:999px;padding:4px 10px">ETL tooling, JPMorgan</span></div>
+</div>
+<div style="display:flex;gap:8px">
+<button type="button" style="flex:1;min-height:48px;border:0;border-radius:10px;background:#5B8CFF;color:#FFFFFF;font:600 15px 'Inter',Arial,sans-serif">Copy</button>
+<button type="button" style="flex:1;min-height:48px;border:1px solid #3A414D;border-radius:10px;background:#181C23;color:#E8EAEE;font:600 15px 'Inter',Arial,sans-serif">Regenerate</button>
+</div>
+<a href="phone-discover-dark.html" style="min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:#05070A;color:#F2F4F7;font:600 15px 'Inter',Arial,sans-serif">Sent it? Log in LeadPursuit</a>
+<p style="margin:0;font-size:12px;line-height:1.45;color:#A3ACBA">TailorKit never sends. You send it yourself, then log it, and the lead moves to Contacted with a follow-up in 7 days.</p>
+</main>
+<nav aria-label="Apps" style="display:flex;border-top:1px solid #2C323C;background:#181C23;padding:8px 4px 20px">
+<a href="phone-today-dark.html" style="flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#A3ACBA"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today</a>
+<a href="phone-discover-dark.html" style="flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#A3ACBA"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-6-5-7"/></svg>LeadPursuit</a>
+<a href="phone-dreamlist-dark.html" style="flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#A3ACBA"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>DreamList</a>
+<a href="phone-reachout-dark.html" aria-current="page" style="flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#7AA2FF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>TailorKit</a>
+<a href="phone-autoapply-dark.html" style="flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#A3ACBA"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>AutoApply</a>
+</nav>
+</div>
+</div>
+</body>
+</html>

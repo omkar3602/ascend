@@ -1,0 +1,153 @@
+# Migration plan
+
+Stay on Flask. All three apps are already Flask with the same patterns, so the migration merges the three repos, plus DreamList once it exists, into one Flask app rather than rewriting anything. Read from auto-apply `bce7cd2`, leads-tracker `9073cb0` and resume-tailor `285d3bb`.
+
+**Final names:**
+
+| App | Repo and script | Today |
+| --- | --- | --- |
+| AutoApply | `autoapply`, `./autoapply` | auto-apply |
+| LeadPursuit | `leadpursuit`, `./leadpursuit` | leads-tracker (script `./emailsender`) |
+| DreamList | `dreamlist`, `./dreamlist` | new |
+| TailorKit | `tailorkit`, `./tailorkit` | resume-tailor (script `./resumetailor`) |
+
+DreamList starts after Phase 1, directly as `apps/dreamlist`, still separate from AutoApply's code and tables. TailorKit's two tabs, Resume and Reachout, are one app and move together as `apps/tailorkit`.
+
+## The three repos today
+
+The three apps already run as a suite on one Tailscale hostname: auto-apply at `/`, leads-tracker at `/leads`, resume-tailor at `/resume`. They share a stack and habits, but no code or data.
+
+|  | auto-apply | leads-tracker | resume-tailor |
+| --- | --- | --- | --- |
+| Does | Pulls listings, swipe triage, hourly auto-apply through Tsenta | Lead CRM: kanban by stage, history, follow-ups, import, YC startup finder | Tailors your base resume to a job, one-page PDF and .docx |
+| Python, excluding tests | 5,245 lines | 2,081 lines | 1,353 lines |
+| Tests | 180 | 62 | 35 |
+| Storage | SQLite `jobs.db` (WAL): jobs, runs, decisions, push subscriptions | SQLite `emailsender.db` (WAL): companies, contacts, lead\_activities, job\_openings, search\_runs | No database: JSON and PDF files per run in `instance/outputs/<id>/` |
+| Schema changes | `db_upgrade.py` adds columns by hand | Flask-Migrate initialised but no `migrations/` folder; `db_upgrade.py` does the work | None |
+| Background work | 4 threads in the web process: apply worker, reminder, hourly scheduler, Tsenta MCP loop | None; follow-ups advance when a page loads (`follow_ups.advance_due()`) | 1 thread per tailoring run |
+| Outside services | Tsenta MCP (OAuth), JobRight (Playwright, Google login), Simplify JSON, web push | yc-oss mirror of YC's directory | Azure OpenAI, LibreOffice |
+| Runtime | Xcode system Python; `./autoapply`; port 8000 | Homebrew Python 3.12; `./emailsender`; port 8001 | Homebrew Python 3.12; `./resumetailor`; port 8002 |
+
+**Where they overlap (what the merge removes):**
+
+- Companies twice: `Job.company` is free text in auto-apply; leads-tracker has a `companies` table keyed on a normalised name.
+- Job postings twice: auto-apply's `Job` and leads-tracker's `JobOpening`.
+- ATS detection twice: `job_boards.py` and `ats_boards.py`.
+- The base resume is copied between apps, and resume-tailor's README says replacing one doesn't replace the other.
+- Three near-identical launchd scripts, each with the same `kickstart -k` caveat, and the same SQLite WAL pragma code in two `db.py` files.
+
+## Flask or Django
+
+Stay on Flask. The repos make the case more strongly than before: three working apps, 277 tests and one shared style (app factory, blueprints, Flask-SQLAlchemy, Jinja with vanilla JS, launchd). Django would mean rewriting all three to get features Flask already has as extensions, one of which (Flask-Migrate) is already installed.
+
+| The suite needs | Flask path | Django path |
+| --- | --- | --- |
+| Migrations | Flask-Migrate, already initialised in leads-tracker | Built in |
+| Login (item 4) | Authlib for Google sign-in plus Flask-Login | Built-in auth plus django-allauth |
+| Admin screens | Your own History and company pages, or Flask-Admin | Built-in admin, the strongest reason to switch |
+| Background jobs | Your poll-loop clock, moved into a worker process | Django 6's task framework, or Celery |
+| What you keep | Every model, route, template and test across 8,679 lines | Models, queries, routes and tests rewritten in all three apps |
+
+**Most of the code doesn't care about the framework anyway:** the Tsenta client, filters, scrapers, resume tailoring, document fitting and lead logic are plain Python. A switch would rewrite only the web and ORM layer, which is the part that already works.
+
+**When to revisit:** if item 4 grows into a multi-user product that needs roles, permissions and an admin back office, Django's admin pays off. If the front end becomes a React or mobile app over a JSON API, FastAPI is the likelier move.
+
+## Plan of action
+
+Each phase leaves every app working. Make schema and service changes outside auto-apply's 6 AM to 11 PM window, or with `DRY_RUN=true`.
+
+**Phase 0: Safety net (1 day)**
+
+- [ ] Back up all three `instance/` folders, the two `.env` files, and `browser_profiles/`
+- [ ] Add GitHub Actions running pytest in each repo (277 tests)
+- [ ] Move auto-apply from Xcode's system Python to Homebrew Python 3.12, like the other two, and confirm its tests pass
+
+Done when: all three repos are green in CI on Python 3.12.
+
+**Phase 1: One repo, three apps unchanged (2 to 3 days)**
+
+- [ ] Create `ascend/`; move auto-apply to `apps/autoapply`, leads-tracker to `apps/leadpursuit`, resume-tailor to `apps/tailorkit` plus a new, empty `apps/dreamlist`, keeping git history with `git subtree` or `git filter-repo`
+- [ ] One app factory registers every blueprint at today's paths (`/`, `/leads`, `/resume`, and `/dream` once DreamList exists), so phone bookmarks and the installed PWA keep working; leads-tracker's `URL_PREFIX` handling is no longer needed
+- [ ] Keep both SQLite files through Flask-SQLAlchemy binds, and resume-tailor's file folders as they are
+- [ ] One `.env`, one launchd script, one port; remove the `/leads`, `/resume` and `/dream` Tailscale Serve paths
+
+Done when: 277 tests pass in one repo and all three apps answer on one port.
+
+**Phase 1b: One mobile app (2 to 3 days)**
+
+Today AutoApply and LeadPursuit work well on a phone, TailorKit only partly, and only AutoApply can be installed. The merged app should be one installable app with one way to move around.
+
+| App | On a phone today |
+| --- | --- |
+| AutoApply | Installable (manifest, service worker, icons), push reminders, touch swipe, checked at 360 and 390 px, History table scrolls sideways |
+| LeadPursuit | 9 breakpoints, bottom tab bar, stage dropdown instead of drag; not installable, no push |
+| TailorKit | One breakpoint (single column under 860 px), 16 px inputs; PDF preview in an iframe that iPhone Safari handles poorly, Library table doesn't scroll sideways, not installable |
+| DreamList | New; copies LeadPursuit's board, so phone-ready from the start |
+
+- [ ] Move AutoApply's manifest and service worker into the shared `base.html`; it is already served from `/sw.js`, so it covers the whole suite. Rename the installed app to Ascend
+- [ ] Use LeadPursuit's bottom tab bar to switch between the four apps on a phone; keep each app's own tabs (TailorKit's Resume and Reachout) at the top, and no third layer
+- [ ] Reuse AutoApply's web push for LeadPursuit follow-ups and DreamList nudges, with one subscription per device
+- [ ] TailorKit on phones: replace the PDF iframe with a page image or an Open PDF button, and wrap tables so they scroll sideways
+- [ ] Check every page at 360 and 390 px wide, as AutoApply's were, with no sideways page scroll
+
+Done when: Ascend installs once from the Tailscale HTTPS address, all four apps are reachable from the bottom bar, and a tailored resume can be previewed and downloaded on an iPhone.
+
+**Phase 2: Real migrations (1 day)**
+
+- [ ] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones
+- [ ] Delete both `db_upgrade.py` files; every later model change ships as a migration
+
+Done when: `flask db upgrade` builds both schemas on a fresh machine.
+
+**Phase 3: Shared core and Postgres (1 to 2 weeks)**
+
+- [ ] Run Postgres locally and copy both SQLite databases into it with a one-off script
+- [ ] `core.Company` from leads-tracker's `companies` and its normalised-name dedupe; backfill auto-apply jobs to it by company name
+- [ ] `core.JobPosting` merging auto-apply's `Job` posting fields and leads-tracker's `JobOpening`; one ATS detector replacing `job_boards.py` and `ats_boards.py`
+- [ ] `core.Application` with a `channel` column (auto or manual): auto rows carry auto-apply's apply state and Tsenta ids, and manual rows carry the red 2 board's stages
+- [ ] One base resume and a `ResumeVersion` row per resume-tailor run (the PDF and .docx stay as files)
+
+Done when: one company page shows its leads, openings, tailored resumes and applications.
+
+**Phase 4: Background work out of the web process (2 to 3 days)**
+
+- [ ] A `worker` entry point and second launchd agent run the apply worker, reminder, hourly scheduler, Tsenta loop and resume-tailoring jobs
+- [ ] Keep the queue as database rows (auto-apply's `queued` status, resume-tailor's job records); no Redis yet
+- [ ] Keep the poll-loop clock, which already survives the Mac sleeping
+
+Done when: restarting the website doesn't interrupt an apply pass or a tailoring run.
+
+**Phase 4b: Automatic lead intake from Claude Duet (after the merge; 1 to 2 days)**
+
+Until then, keep the manual .xlsx import. Afterwards, Duet drops each day's file into a private GitHub repo and the suite's worker picks it up. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on your laptop is exposed.
+
+- [ ] Confirm the Duet task can push to a GitHub repo; if not, use the fallback below
+- [ ] Create a private `leads-inbox` repo; the Duet task ends by saving `inbox/YYYY-MM-DD.json` with the 7 import columns, LinkedIn links included
+- [ ] Add an hourly worker job that lists new files in `inbox/`, runs them through the existing import code, and records each imported file so nothing imports twice
+- [ ] Send imported rows to LeadPursuit's Discover review queue (yellow 1), not straight onto the board
+- [ ] Store a fine-grained GitHub token, read-only for that one repo, in `.env`
+- [ ] Keep `/import` as the manual fallback
+
+Fallback: expose only `/api/import` over Tailscale Funnel with a secret token, and have Duet send the file there. This makes one endpoint on your Mac public.
+
+Done when: a day's Duet file appears in the Discover queue within an hour of Duet finishing, with no download or upload by you.
+
+**Phase 5: Build plan features**
+
+- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit
+
+**Phase 6: Login and BYOK**
+
+- [ ] Only after the testing gate in the Build plan tab passes
+
+## Risks in these repos
+
+| Risk | Where it bites | Guard |
+| --- | --- | --- |
+| `DRY_RUN` silently flips | auto-apply defaults it to true; a new plist without `DRY_RUN=false` stops real applying with no error | Log the effective value at startup and in each run's push summary |
+| launchd ignores env changes | All three scripts restart with `kickstart -k`, which doesn't re-read the plist | Use `stop` then `start` for env changes; fix this once in the merged script |
+| Lost logins and keys | `instance/tsenta_oauth.json`, `browser_profiles/`, the VAPID keys and both `.env` files are git-ignored and won't move with the repo | Copy them by hand in Phase 1; then run `tools/tsenta_login.py --check` and a test push |
+| Double applies at cutover | Old and new services both run the hourly scheduler | Stop and uninstall the old `autoapply` agent before starting the new one |
+| Company merge mismatches | auto-apply's free-text company names vs leads-tracker's normalised names | Use leads-tracker's normaliser, and review unmatched names before linking |
+| Python version jump | auto-apply moves from Xcode's system Python to 3.12; `mcp==2.3.0` and Playwright must install cleanly | Phase 0, with the full test suite run before anything else moves |
+| Naive UTC datetimes | Every table stores `datetime.utcnow()` without a timezone | Keep naive UTC through Phase 3; convert in a separate migration later |
