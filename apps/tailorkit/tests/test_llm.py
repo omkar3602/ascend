@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-import httpx
+import httpx2 as httpx  # the HTTP client openai depends on
 import openai
 import pytest
 from pydantic import BaseModel
