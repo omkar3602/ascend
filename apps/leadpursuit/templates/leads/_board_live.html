@@ -11,6 +11,11 @@
       <span class="kanban-dot"></span>
       <span class="kanban-title">{{ label }}</span>
       <span class="kanban-count">{{ rows | length }}</span>
+      {% if key == 'reach' and reach_leads %}
+      <form class="kanban-clear" method="post" action="{{ url_for('leads.clear_reach') }}" data-confirm="Delete all {{ reach_leads }} lead{{ 's' if reach_leads != 1 }} in To reach out? This can't be undone.">
+        <button class="btn-link small" type="submit" title="Delete every lead in this column">Clear all</button>
+      </form>
+      {% endif %}
     </header>
     <div class="kanban-cards">
       {% for row in rows %}
@@ -61,6 +66,11 @@
             </select>
           </form>
         </div>
+        {% if c.stage == 'reach' %}
+        <form class="kcard-delete" method="post" action="{{ url_for('leads.delete', contact_id=c.id) }}" data-confirm="Remove {{ c.display_name }} from the board?">
+          <button class="btn-link small muted" type="submit">Not interested - remove</button>
+        </form>
+        {% endif %}
       </article>
       {% endif %}
       {% else %}

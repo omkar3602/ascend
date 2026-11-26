@@ -33,6 +33,7 @@ from models import (
     local_date,
 )
 from services import dedupe, follow_ups, startup_search
+from services import linkedin as linkedin_links
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -68,16 +69,13 @@ def _valid_email(email):
 
 
 def _linkedin(raw):
-    """A LinkedIn profile URL, tidied (https, no query string or trailing
-    slash), or "" if blank. Raises ValueError if it isn't a LinkedIn link."""
-    raw = (raw or "").strip()
-    if not raw:
-        return ""
-    url = raw if "://" in raw else f"https://{raw}"
-    url = url.split("?")[0].split("#")[0].rstrip("/")
-    if not re.match(r"^https?://([a-z0-9-]+\.)?linkedin\.com/", url, re.I):
+    """A LinkedIn URL, tidied (https; no tracking query string on a profile, but
+    a search link keeps its query), or "" if blank. Raises ValueError if it isn't
+    a LinkedIn link."""
+    url = linkedin_links.tidy(raw)
+    if url is None:
         raise ValueError("That doesn't look like a LinkedIn link.")
-    return re.sub(r"^http://", "https://", url, flags=re.I)
+    return url
 
 
 def _parse_date(raw):
@@ -200,7 +198,9 @@ def _board_context():
     to Follow up first, so the board never shows a stale Contacted card."""
     follow_ups.advance_due()
     columns = _board()
-    return {"stages": STAGES, "columns": columns, "follow_ups_due": len(columns[STAGE_FOLLOW]), **_form_choices()}
+    reach_leads = sum(1 for row in columns[STAGE_REACH] if not row.get("company"))
+    return {"stages": STAGES, "columns": columns, "follow_ups_due": len(columns[STAGE_FOLLOW]),
+            "reach_leads": reach_leads, **_form_choices()}
 
 
 def _signature():
@@ -251,15 +251,21 @@ def _lead_or_404(contact_id):
     return db.session.get(Contact, contact_id) or abort(404)
 
 
+def _openings(contact):
+    """The company's roles (de-duplicated, newest first) for the lead's page."""
+    from routes.companies import _role_choices
+    return _role_choices(contact.company)
+
+
 @leads_bp.route("/<int:contact_id>")
 def lead(contact_id):
     """The lead on its own page."""
-    return render_template("leads/lead.html", c=_lead_or_404(contact_id), **_form_choices())
+    return render_template("leads/lead.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), **_form_choices())
 
 
 @leads_bp.route("/<int:contact_id>/pane")
 def pane(contact_id):
-    return render_template("leads/_lead_pane.html", c=_lead_or_404(contact_id), in_drawer=True, **_form_choices())
+    return render_template("leads/_lead_pane.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), in_drawer=True, **_form_choices())
 
 
 @leads_bp.route("/add", methods=["POST"])
@@ -417,6 +423,17 @@ def edit_activity(activity_id):
     db.session.commit()
     follow_ups.advance_due()
     return _done("Updated that entry.", contact=contact)
+
+
+@leads_bp.route("/clear-reach", methods=["POST"])
+def clear_reach():
+    """Delete every lead still in To reach out (nobody contacted yet) - for clearing out a bad import."""
+    contacts = Contact.query.filter_by(stage=STAGE_REACH).all()
+    for contact in contacts:
+        db.session.delete(contact)
+    db.session.commit()
+    flash(f"Removed {len(contacts)} lead{'s' if len(contacts) != 1 else ''} from To reach out.", "info")
+    return redirect(url_for("leads.board"))
 
 
 @leads_bp.route("/<int:contact_id>/delete", methods=["POST"])

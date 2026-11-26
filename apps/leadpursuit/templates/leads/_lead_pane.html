@@ -47,6 +47,22 @@
   </form>
 
   <section class="lead-section">
+    <h3 class="section-heading">Openings <span class="muted">{{ openings | length }}</span></h3>
+    {% if openings %}
+    <ul class="role-links">
+      {% for role in openings %}
+      <li>
+        {% if role.url %}<a href="{{ role.url }}" target="_blank" rel="noopener">{{ role.title }} ↗</a>{% else %}{{ role.title }}{% endif %}
+        <div class="muted small">{{ 'added by you' if role.is_manual else (role.source_board or 'imported') }}{% if not role.url %} · no link{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted small">No openings for {{ c.company.name }} yet. <a href="{{ url_for('companies.detail', company_id=c.company_id, add_role=1) }}">Add one</a></p>
+    {% endif %}
+  </section>
+
+  <section class="lead-section">
     <h3 class="section-heading">History</h3>
     <ol class="timeline">
       {% for a in c.activities %}

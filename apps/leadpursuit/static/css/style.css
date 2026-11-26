@@ -692,3 +692,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 /* Column snapping would pull each auto-scroll step back while dragging. */
 body.is-dragging .kanban { scroll-snap-type: none; }
 body.is-dragging .kanban-col { scroll-snap-align: none; }
+
+/* Clear all in the To reach out column header; each card's remove link reuses .btn-link like the company cards. */
+.kcard-delete { margin: 6px 0 0; }
+.kanban-clear { margin: 0 0 0 8px; }
+.kanban-head .kanban-count { margin-left: auto; }

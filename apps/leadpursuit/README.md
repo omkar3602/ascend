@@ -121,9 +121,16 @@ and YC jobs page attached) as a company card under **To reach out**.
 
 ### Import
 
-`/import` takes a `.xlsx`/`.csv` upload or pasted rows. Only **Company** and
-**Recruiter email** are required; **Recruiter name**, **Role title** and
-**Opening link** are optional. Headers are matched loosely. A preview shows
+`/import` takes a `.xlsx`/`.csv` upload or pasted rows. Columns: **Company**
+(required), **Opening title**, **Opening link**, **Recruiter name**,
+**Recruiter title**, **Recruiter email**, **Recruiter LinkedIn** (all optional).
+Headers are matched loosely. A row with no email is still added (by LinkedIn
+link or name); a row with no person at all adds just the company and its opening.
+An invalid email or a non-LinkedIn link skips that row. A LinkedIn search link
+keeps its `?keywords=` part. The opening (title and/or link) is saved as a role on
+the company page and shown on each lead of that company. An older sheet whose
+"Posting" column holds role names instead of links still works: they become the
+opening title and "Role" is read as the recruiter's title. A preview shows
 what will be added before anything is written; *Add to leads* creates the
 companies, their roles, and the people (under To reach out). Re-importing the
 same people reuses the existing rows.

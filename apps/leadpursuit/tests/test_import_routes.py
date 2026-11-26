@@ -68,3 +68,55 @@ def test_company_page_labels_imports(client, app):
     company = Company.query.one()
     page = client.get(f"/companies/{company.id}").get_data(as_text=True)
     assert "Imports (1)" in page and "list.csv" in page and "Backend Engineer" in page
+
+
+def test_confirm_without_email_adds_linkedin_name_only_and_company_only_rows(client, app):
+    def row(line, company, **kw):
+        return {"line": line, "company": company, "url": "", "name": "", "email": "", "title": "", "linkedin": "", **kw}
+    payload = json.dumps([
+        row(2, "Acme", name="Jane Doe", linkedin="https://www.linkedin.com/in/jane"),
+        row(3, "Acme", name="Sam Roe"),
+        row(4, "Beta", url="https://beta.com/jobs/1"),
+    ])
+    for _ in range(2):  # the second import must not duplicate anyone
+        assert client.post("/import/confirm", data={"filename": "x.csv", "payload": payload}).status_code == 302
+    acme = Company.query.filter_by(normalized_name="acme").one()
+    people = Contact.query.filter_by(company_id=acme.id).order_by(Contact.id).all()
+    assert [(c.full_name, c.email, c.linkedin_url, c.via_effective, c.stage) for c in people] == [
+        ("Jane Doe", None, "https://www.linkedin.com/in/jane", "linkedin", "reach"), ("Sam Roe", None, None, None, "reach")]
+    beta = Company.query.filter_by(normalized_name="beta").one()
+    assert Contact.query.filter_by(company_id=beta.id).count() == 0
+    assert JobOpening.query.filter_by(company_id=beta.id).count() == 1
+    assert client.get("/leads").status_code == 200
+
+
+def test_confirm_adds_email_to_existing_linkedin_contact(client, app):
+    base = {"line": 2, "company": "Acme", "url": "", "name": "Jane", "title": ""}
+    client.post("/import/confirm", data={"filename": "a", "payload": json.dumps([{**base, "email": "", "linkedin": "https://www.linkedin.com/in/jane"}])})
+    client.post("/import/confirm", data={"filename": "b", "payload": json.dumps([{**base, "email": "jane@acme.com", "linkedin": "https://www.linkedin.com/in/jane"}])})
+    c = Contact.query.one()
+    assert c.email == "jane@acme.com" and c.linkedin_url.endswith("/in/jane")
+
+
+def test_preview_shows_email_less_rows(client, app):
+    body = _preview(client, csv_text="Company,Name,LinkedIn\nAcme,Jane,linkedin.com/in/jane\nBeta,,\n").get_data(as_text=True)
+    assert "Acme" in body and "Beta" in body and "company only" in body and "Skipped rows" not in body
+
+
+def test_import_keeps_search_link_queries_and_role_names_without_links(client, app):
+    from services import linkedin
+    q = "https://www.linkedin.com/search/results/people/?keywords=Scott%20Purcell%20Bedrock"
+    assert linkedin.tidy(q + "#x") == q
+    assert linkedin.tidy("http://www.linkedin.com/in/jane/?utm_source=share") == "https://www.linkedin.com/in/jane"
+    assert linkedin.tidy("example.com/in/x") is None and linkedin.tidy("") == ""
+    sheet = f"Company,Posting,Contact,Role,Email,LinkedIn\nBedrock,Data Scientist,Scott Purcell,Head of TA,,{q}\nClark,AI Engineer,None found,,,\n"
+    body = _preview(client, csv_text=sheet).get_data(as_text=True)
+    assert "Role: Data Scientist" in body and "Head of TA" in body
+    payload = json.loads(__import__("re").search(r"name=\"payload\" value='(.*?)'>", body, __import__("re").S).group(1).replace("&#34;", '"'))
+    client.post("/import/confirm", data={"filename": "x.xlsx", "payload": json.dumps(payload)})
+    client.post("/import/confirm", data={"filename": "x.xlsx", "payload": json.dumps(payload)})   # twice: no duplicates
+    assert [(o.title, o.url) for o in JobOpening.query.order_by(JobOpening.id)] == [("Data Scientist", None), ("AI Engineer", None)]
+    c = Contact.query.one()
+    assert (c.full_name, c.title, c.linkedin_url) == ("Scott Purcell", "Head of TA", q)
+    page = client.get(f"/companies/{Company.query.filter_by(normalized_name='bedrock').one().id}").get_data(as_text=True)
+    assert "Data Scientist" in page

@@ -6,13 +6,16 @@ If no header matches, an unrecognized column whose values look like links
 is used anyway (see _guess_url_column) - a header we've never seen before
 isn't a good reason to silently draft general outreach for every row when
 the link was right there. Each row is one recruiter; rows are then grouped
-by (company, opening URL) so a batch gets one opening, one tailored resume,
-one email, N recipients.
+by (company, opening URL). Only the company is required: a row with no
+email is still added (as a name and/or LinkedIn link), and a row with no
+person at all adds just the company and its opening.
 """
 import csv
 import io
 import re
 from dataclasses import dataclass, field
+
+from services import linkedin as linkedin_links
 
 HEADER_ALIASES = {
     "url": {"opening link", "opening url", "job link", "job url", "link", "url", "posting",
@@ -24,9 +27,16 @@ HEADER_ALIASES = {
              "recruiter names"},
     "email": {"recruiter email", "recruiter emails", "email", "emails", "email address",
               "contact email", "e-mail", "e mail"},
-    "title": {"role", "job title", "title", "position", "opening", "role title"},
+    "linkedin": {"linkedin", "linkedin url", "linkedin link", "linkedin profile", "linkedin profile url",
+                 "recruiter linkedin", "recruiter linkedin url", "profile", "profile url", "profile link"},
+    "person_title": {"recruiter title", "recruiter role", "recruiter position", "contact title", "contact role",
+                     "contact position", "person title", "their title"},
+    "title": {"opening title", "opening name", "opening role", "posting title", "job opening", "role", "job title",
+              "title", "position", "opening", "role title"},
 }
-REQUIRED = ("company", "email")
+REQUIRED = ("company",)
+# Cells that mean "nothing here" rather than a name, email or link.
+PLACEHOLDERS = {"none", "none found", "not found", "n/a", "na", "n.a.", "unknown", "-", "--", "—", "tbd", "?"}
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # If no header matches the "url" aliases above, fall back to sniffing an
 # unmatched column's actual values - a sheet with a column literally titled
@@ -44,6 +54,8 @@ class Row:
     name: str = ""
     email: str = ""
     title: str = ""
+    linkedin: str = ""
+    person_title: str = ""   # the recruiter's own job title (Head of TA), not the opening's
     problems: list = field(default_factory=list)
 
     @property
@@ -144,7 +156,22 @@ def _rows_from_table(table):
         if idx is None or idx >= len(values):
             return ""
         value = values[idx]
-        return "" if value is None else str(value).strip()
+        text = "" if value is None else str(value).strip()
+        return "" if text.lower() in PLACEHOLDERS else text
+
+    # A "Posting" / "Job" column that holds role names (Data Scientist) rather than
+    # links is the opening's title, not its URL - and then a separate "Role" column
+    # is the person's own title (Head of TA).
+    if "url" in mapping and "person_title" not in mapping:   # explicit "Recruiter title" column: nothing to guess
+        values = [cell_value for cell_value in
+                  (str(r[mapping["url"]]).strip() for r in table[1:] if mapping["url"] < len(r) and r[mapping["url"]])
+                  if cell_value.lower() not in PLACEHOLDERS]
+        if values and sum(1 for v in values if URL_LIKE_RE.search(v)) * 2 < len(values):
+            if "title" in mapping:
+                mapping["person_title"] = mapping.pop("title")
+                used["person_title"] = used.pop("title")
+            mapping["title"] = mapping.pop("url")
+            used["title"] = used.pop("url")
 
     rows = []
     for line, values in enumerate(table[1:], start=2):
@@ -154,15 +181,19 @@ def _rows_from_table(table):
             line=line,
             company=cell(values, "company"),
             url=_clean_url(cell(values, "url")),
+            person_title=cell(values, "person_title"),
             name=re.sub(r"\s+", " ", cell(values, "name")),
             email=cell(values, "email").lower(),
             title=cell(values, "title"),
         )
+        linkedin = linkedin_links.tidy(cell(values, "linkedin"))
+        if linkedin is None:
+            row.problems.append(f"not a LinkedIn link {cell(values, 'linkedin')!r}")
+        else:
+            row.linkedin = linkedin
         if not row.company:
             row.problems.append("no company")
-        if not row.email:
-            row.problems.append("no email")
-        elif not EMAIL_RE.match(row.email):
+        if row.email and not EMAIL_RE.match(row.email):
             row.problems.append(f"invalid email {row.email!r}")
         rows.append(row)
     return ParsedSheet(used, rows, [])
@@ -208,17 +239,36 @@ def group_rows(rows):
     for row in rows:
         if not row.ok:
             continue
-        key = (row.company.strip().lower(), row.url.lower())
+        key = (row.company.strip().lower(), (row.url or row.title).lower())  # no link: one opening per role title
         if key not in groups:
             groups[key] = Group(company=row.company.strip(), url=row.url, title=row.title, contacts=[])
             order.append(key)
         group = groups[key]
         if row.title and not group.title:
             group.title = row.title
-        if any(c["email"] == row.email for c in group.contacts):
+        if not (row.name or row.email or row.linkedin):
+            continue  # company (and link) only: no person to add
+        person = {"name": row.name, "email": row.email, "linkedin": row.linkedin, "title": row.person_title}
+        same = next((c for c in group.contacts if _same_person(c, person)), None)
+        if same is not None:
+            for key in ("name", "email", "linkedin", "title"):
+                same[key] = same[key] or person[key]
             continue
-        group.contacts.append({"name": row.name, "email": row.email})
+        group.contacts.append(person)
     return [groups[k] for k in order]
+
+
+def _same_person(a, b):
+    """Same email or LinkedIn link, or the same name when neither detail
+    contradicts the other (a row with Jane's LinkedIn and another with her
+    email are one Jane)."""
+    if a["email"] and a["email"] == b["email"]:
+        return True
+    if a["linkedin"] and a["linkedin"].lower() == b["linkedin"].lower():
+        return True
+    if not a["name"] or a["name"].lower() != b["name"].lower():
+        return False
+    return not ((a["email"] and b["email"]) or (a["linkedin"] and b["linkedin"]))
 
 
 def split_name(full_name):

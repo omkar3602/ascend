@@ -13,13 +13,13 @@
         <span class="run-title">{{ g.company }}</span>
         {% if known.get(g.company) %}<span class="tag">joins existing "{{ known[g.company] }}"</span>{% else %}<span class="tag">new company</span>{% endif %}
       </div>
-      <span class="pill">{{ g.contacts | length }} {{ 'person' if g.contacts | length == 1 else 'people' }}</span>
+      <span class="pill">{% if g.contacts %}{{ g.contacts | length }} {{ 'person' if g.contacts | length == 1 else 'people' }}{% else %}company only{% endif %}</span>
     </div>
     <div class="muted small">
-      {% if g.url %}Role: <a href="{{ g.url }}" target="_blank" rel="noopener">{{ g.title or g.url }}</a> · added to the company's roles{% else %}No role link{% endif %}
+      {% if g.url %}Role: <a href="{{ g.url }}" target="_blank" rel="noopener">{{ g.title or g.url }}</a> · added to the company's roles{% elif g.title %}Role: {{ g.title }} · added to the company's roles (no link){% else %}No role link{% endif %}
     </div>
     <div class="chip-list" style="margin-top:8px">
-      {% for c in g.contacts %}<span class="pill">{{ c.name or 'no name' }} <span class="muted">· {{ c.email }}</span></span>{% endfor %}
+      {% for c in g.contacts %}<span class="pill">{{ c.name or c.email or 'LinkedIn only' }}{% if c.email and c.name %} <span class="muted">· {{ c.email }}</span>{% endif %}{% if c.title %} <span class="muted">· {{ c.title }}</span>{% endif %}{% if c.linkedin %} <span class="muted">· LinkedIn</span>{% endif %}</span>{% endfor %}
     </div>
   </section>
   {% endfor %}

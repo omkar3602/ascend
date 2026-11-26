@@ -275,3 +275,32 @@ def test_stage_entries_can_be_redated_but_keep_their_text(client, app):
 def local_date_of(dt):
     from models import local_date
     return local_date(dt)
+
+
+def test_to_reach_out_cards_have_a_quick_delete_and_the_column_can_be_cleared(client, app):
+    a, b = _lead("Ann One", email="a@x.com", company="A"), _lead("Bo Two", email="b@x.com", company="B")
+    kept = _lead("Cy Three", email="c@x.com", company="C", stage="contacted")
+    body = client.get("/leads/board-fragment").get_data(as_text=True)
+    assert body.count('class="kcard-delete"') == 2 and body.count("Not interested - remove") == 2 and "kcard-x" not in body and f"/leads/{a.id}/delete" in body and f"/leads/{kept.id}/delete" not in body  # To reach out only
+    assert "Clear all" in body and "Delete all 2 leads in To reach out" in body
+    resp = client.post(f"/leads/{a.id}/delete")                               # the remove link on a card
+    assert resp.status_code == 302 and Contact.query.count() == 2
+    assert "Delete all 1 lead in To reach out" in client.get("/leads/board-fragment").get_data(as_text=True)
+    resp = client.post("/leads/clear-reach")                                  # Clear all
+    assert resp.status_code == 302
+    assert [c.full_name for c in Contact.query.all()] == ["Cy Three"]         # contacted leads are never touched
+    assert "Clear all" not in client.get("/leads/board-fragment").get_data(as_text=True)
+
+
+def test_the_lead_shows_the_companys_openings_above_history(client, app):
+    from models import JobOpening
+    c = _lead()
+    db.session.add_all([JobOpening(company_id=c.company_id, source="import", title="Data Scientist", url="https://acme.com/j/1"),
+                        JobOpening(company_id=c.company_id, source="import", title="AI Engineer")])
+    db.session.commit()
+    for url in (f"/leads/{c.id}", f"/leads/{c.id}/pane"):
+        body = client.get(url).get_data(as_text=True)
+        assert body.index("Openings") < body.index("History")
+        assert 'href="https://acme.com/j/1"' in body and "Data Scientist ↗" in body and "AI Engineer" in body and "no link" in body
+    other = _lead("Solo", email="s@x.com", company="Solo")
+    assert "No openings for Solo yet" in client.get(f"/leads/{other.id}").get_data(as_text=True)
