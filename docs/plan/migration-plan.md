@@ -21,12 +21,12 @@ The three apps already run as a suite on one Tailscale hostname: auto-apply at `
 | --- | --- | --- | --- |
 | Does | Pulls listings, swipe triage, hourly auto-apply through Tsenta | Lead CRM: kanban by stage, history, follow-ups, import, YC startup finder | Tailors your base resume to a job, one-page PDF and .docx |
 | Python, excluding tests | 5,245 lines | 2,081 lines | 1,353 lines |
-| Tests | 180 | 62 | 35 |
+| Tests | 569 | 62 | 38 |
 | Storage | SQLite `jobs.db` (WAL): jobs, runs, decisions, push subscriptions | SQLite `emailsender.db` (WAL): companies, contacts, lead\_activities, job\_openings, search\_runs | No database: JSON and PDF files per run in `instance/outputs/<id>/` |
 | Schema changes | `db_upgrade.py` adds columns by hand | Flask-Migrate initialised but no `migrations/` folder; `db_upgrade.py` does the work | None |
 | Background work | 4 threads in the web process: apply worker, reminder, hourly scheduler, Tsenta MCP loop | None; follow-ups advance when a page loads (`follow_ups.advance_due()`) | 1 thread per tailoring run |
 | Outside services | Tsenta MCP (OAuth), JobRight (Playwright, Google login), Simplify JSON, web push | yc-oss mirror of YC's directory | Azure OpenAI, LibreOffice |
-| Runtime | Xcode system Python; `./autoapply`; port 8000 | Homebrew Python 3.12; `./emailsender`; port 8001 | Homebrew Python 3.12; `./resumetailor`; port 8002 |
+| Runtime | Homebrew Python 3.12; `./autoapply`; port 8000 | Homebrew Python 3.12; `./emailsender`; port 8001 | Homebrew Python 3.12; `./resumetailor`; port 8002 |
 
 **Where they overlap (what the merge removes):**
 
@@ -38,7 +38,7 @@ The three apps already run as a suite on one Tailscale hostname: auto-apply at `
 
 ## Flask or Django
 
-Stay on Flask. The repos make the case more strongly than before: three working apps, 277 tests and one shared style (app factory, blueprints, Flask-SQLAlchemy, Jinja with vanilla JS, launchd). Django would mean rewriting all three to get features Flask already has as extensions, one of which (Flask-Migrate) is already installed.
+Stay on Flask. The repos make the case more strongly than before: three working apps, 669 tests and one shared style (app factory, blueprints, Flask-SQLAlchemy, Jinja with vanilla JS, launchd). Django would mean rewriting all three to get features Flask already has as extensions, one of which (Flask-Migrate) is already installed.
 
 | The suite needs | Flask path | Django path |
 | --- | --- | --- |
@@ -58,9 +58,9 @@ Each phase leaves every app working. Make schema and service changes outside aut
 
 **Phase 0: Safety net (1 day)**
 
-- [ ] Back up all three `instance/` folders, the two `.env` files, and `browser_profiles/`
-- [ ] Add GitHub Actions running pytest in each repo (277 tests)
-- [ ] Move auto-apply from Xcode's system Python to Homebrew Python 3.12, like the other two, and confirm its tests pass
+- [x] Back up all three `instance/` folders, resume-tailor's `.env` (the only one; auto-apply and leads-tracker have none), and `browser_profiles/`
+- [x] Add GitHub Actions running pytest in each repo (669 tests: auto-apply 569, leads-tracker 62, resume-tailor 38)
+- [x] Move auto-apply from Xcode's system Python to Homebrew Python 3.12, like the other two, and confirm its tests pass (already done on Oct 8; Phase 0 confirmed it with a fresh install)
 
 Done when: all three repos are green in CI on Python 3.12.
 
@@ -71,7 +71,7 @@ Done when: all three repos are green in CI on Python 3.12.
 - [ ] Keep both SQLite files through Flask-SQLAlchemy binds, and resume-tailor's file folders as they are
 - [ ] One `.env`, one launchd script, one port; remove the `/leads`, `/resume` and `/dream` Tailscale Serve paths
 
-Done when: 277 tests pass in one repo and all three apps answer on one port.
+Done when: 669 tests pass in one repo and all three apps answer on one port.
 
 **Phase 1b: One mobile app (2 to 3 days)**
 
@@ -145,9 +145,9 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 | Risk | Where it bites | Guard |
 | --- | --- | --- |
 | `DRY_RUN` silently flips | auto-apply defaults it to true; a new plist without `DRY_RUN=false` stops real applying with no error | Log the effective value at startup and in each run's push summary |
-| launchd ignores env changes | All three scripts restart with `kickstart -k`, which doesn't re-read the plist | Use `stop` then `start` for env changes; fix this once in the merged script |
-| Lost logins and keys | `instance/tsenta_oauth.json`, `browser_profiles/`, the VAPID keys and both `.env` files are git-ignored and won't move with the repo | Copy them by hand in Phase 1; then run `tools/tsenta_login.py --check` and a test push |
+| launchd ignores env changes | leads-tracker's and resume-tailor's scripts restart with `kickstart -k` (auto-apply's already does stop then start), which doesn't re-read the plist | Use `stop` then `start` for env changes; fix this once in the merged script |
+| Lost logins and keys | `instance/tsenta_oauth.json`, `browser_profiles/`, the VAPID keys and resume-tailor's `.env` are git-ignored and won't move with the repo | Copy them by hand in Phase 1; then run `tools/tsenta_login.py --check` and a test push |
 | Double applies at cutover | Old and new services both run the hourly scheduler | Stop and uninstall the old `autoapply` agent before starting the new one |
 | Company merge mismatches | auto-apply's free-text company names vs leads-tracker's normalised names | Use leads-tracker's normaliser, and review unmatched names before linking |
-| Python version jump | auto-apply moves from Xcode's system Python to 3.12; `mcp==2.3.0` and Playwright must install cleanly | Phase 0, with the full test suite run before anything else moves |
+| Python version jump | Done in Phase 0: auto-apply already ran on 3.12, and a fresh install of `mcp==2.3.0` and Playwright passes | Phase 0, with the full test suite run before anything else moves |
 | Naive UTC datetimes | Every table stores `datetime.utcnow()` without a timezone | Keep naive UTC through Phase 3; convert in a separate migration later |
