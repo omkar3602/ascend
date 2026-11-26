@@ -204,7 +204,11 @@ def test_the_whole_cycle_login_restart_and_silent_refresh(tsenta_server, capsys)
     storage = oauth.FileTokenStorage(cfg.TSENTA_OAUTH_FILE)
     assert storage.has_login() and storage.has_refresh_token() and storage.oauth_metadata()["token_endpoint"].endswith("/oauth/token")
     assert oct(__import__("os").stat(cfg.TSENTA_OAUTH_FILE).st_mode & 0o777) == "0o600"
-    assert [e[0] for e in fake.log] == ["register", "authorize", "token"] and fake.log[2] == ("token", "authorization_code")   # PKCE verified by the fake
+    # One browser approval, then the code-for-token exchange (PKCE verified by the fake). The access
+    # token lives 1s, so on a slow machine the balance check right after may refresh it: allowed, and
+    # nothing else is.
+    assert [e[0] for e in fake.log[:3]] == ["register", "authorize", "token"] and fake.log[2] == ("token", "authorization_code")
+    assert all(e == ("token", "refresh_token") for e in fake.log[3:]), fake.log
 
     time.sleep(1.5)                                                                             # the access token (1s) is now expired
     assert run_main("--check") == 0                                                             # a brand-new provider: refreshes, no browser
