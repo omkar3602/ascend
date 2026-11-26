@@ -53,7 +53,7 @@ class Job(db.Model):
     raw_json = db.Column(db.Text)
 
     # Filled in by the scheduler (automation/auto_apply_run.py). Nullable and
-    # added to an existing database by db_upgrade.py, so old rows stay valid.
+    # added after the first release, so old rows stay valid.
     posted_at = db.Column(db.DateTime)               # exact post time (naive UTC) when the source gives one
     years_min = db.Column(db.Integer)
     sponsorship = db.Column(db.String(20))

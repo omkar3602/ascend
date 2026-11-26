@@ -1,7 +1,7 @@
 """AutoApply inside Ascend: its pages (/swipe, /history, /jobs, /push,
-/settings), its static files at /static, its database setup and its
-background threads. / is Today, the suite home (today/). The root app.py
-calls init_app()."""
+/settings), its static files at /static and its background threads. / is
+Today, the suite home (today/). Its tables are created and changed only by
+migrations/ (Flask-Migrate). The root app.py calls init_app()."""
 
 from datetime import timezone
 from zoneinfo import ZoneInfo
@@ -9,11 +9,9 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, send_from_directory
 
 from apps.autoapply import config as cfg
-from apps.autoapply import db_upgrade
 from apps.autoapply.automation.auto_apply_schedule import start_auto_apply_schedule
 from apps.autoapply.automation.reminders import start_daily_reminder
 from apps.autoapply.automation.tasks import start_apply_worker
-from apps.autoapply.db import BIND, db
 from apps.autoapply.routes import register_blueprints
 from apps.autoapply.scrapers import SOURCES
 
@@ -38,10 +36,7 @@ def service_worker():
 def init_app(app, background):
     """background=False builds AutoApply without starting any worker thread -
     for tests and one-off tools."""
-    with app.app_context():
-        db.create_all(bind_key=BIND)
-        db_upgrade.upgrade(db.engines[BIND])
-
+    # The schema is managed by migrations/ (flask db upgrade), not at startup.
     app.register_blueprint(bp)
     register_blueprints(app)
 

@@ -23,6 +23,7 @@ def app(tmp_path):
         "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}",
     }}, background=False)
     with app.app_context():
+        db.create_all(bind_key=["autoapply", "leadpursuit"])  # startup never builds tables; tests/test_migrations.py checks migrations match these
         yield app
         db.session.remove()
 

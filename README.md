@@ -23,6 +23,7 @@ Omkar's job-search suite: four apps in one Flask process, on one port, behind on
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/playwright install chrome
 cp .env.example .env    # then fill it in
+.venv/bin/flask --app app db upgrade   # a fresh machine: build both databases from migrations/
 ```
 
 ## Run
@@ -37,6 +38,18 @@ DRY_RUN=false ./ascend start    # AutoApply really applies
 `start` refuses to run while any of the old `com.autoapply.server`, `com.emailsender.server` or `com.resumetailor.server` agents is loaded, so the hourly scheduler never runs twice. Every start logs the effective `DRY_RUN`.
 
 AutoApply's tools run from the repo root, e.g. `.venv/bin/python apps/autoapply/tools/tsenta_login.py --check`.
+
+## Database changes
+
+Both databases are managed by `migrations/` (Flask-Migrate, one revision chain with an upgrade per database). The app never creates or changes tables at startup; it logs a warning when a database is behind the code.
+
+```bash
+.venv/bin/flask --app app db migrate -m "what changed"   # write a revision from the models; review it
+./ascend migrate                                          # live: back up both databases, then upgrade
+DRY_RUN=false ./ascend restart                            # load the new code (keep DRY_RUN=false if AutoApply is live)
+```
+
+A test fails if a model changes without a migration (`tests/test_migrations.py`).
 
 ## Tests
 

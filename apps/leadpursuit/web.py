@@ -1,12 +1,12 @@
 """LeadPursuit inside Ascend: its pages under /leads, its static files at
-/leads/static and its database setup. The root app.py calls init_app()."""
+/leads/static. Its tables are created and changed only by migrations/
+(Flask-Migrate). The root app.py calls init_app()."""
 import os
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, redirect, url_for
 
-from apps.leadpursuit import db_upgrade
 from apps.leadpursuit.db import BIND, db
 from apps.leadpursuit.routes import PREFIX, register_blueprints
 from core.db import enforce_foreign_keys
@@ -26,10 +26,9 @@ def board_with_slash():
 
 
 def init_app(app, background):
+    # The schema is managed by migrations/ (flask db upgrade), not at startup.
     with app.app_context():
         enforce_foreign_keys(db.engines[BIND])
-        db.create_all(bind_key=BIND)
-        db_upgrade.upgrade()
 
     app.register_blueprint(bp)
     register_blueprints(app)

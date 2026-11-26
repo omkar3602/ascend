@@ -10,6 +10,8 @@
 #   ./ascend logs       tail the output and error logs
 #   ./ascend uninstall  stop and remove the launchd agent
 #   ./ascend plist      print the launchd plist it would write (token hidden)
+#   ./ascend migrate    back up both databases, then apply new migrations
+#                       (./ascend migrate stamp <rev> marks a revision without running it)
 #
 # Settings read from the environment you run start/restart in:
 #   DRY_RUN=false          AutoApply really applies (default: true = report only)
@@ -265,6 +267,27 @@ cmd_logs() {
   tail -f "$OUT_LOG" "$ERR_LOG"
 }
 
+# Live schema changes only ever go through here: back up both SQLite files
+# (online backup, safe while the app runs) into apps/<app>/instance/backups/,
+# then run `flask db <command>` (upgrade by default). Background threads stay
+# off in this process, so it never starts a second scheduler.
+cmd_migrate() {
+  require_repo
+  local stamp pair app file src dir
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  for pair in autoapply:jobs.db leadpursuit:emailsender.db; do
+    app="${pair%%:*}"; file="${pair##*:}"; src="$REPO/apps/$app/instance/$file"
+    [ -f "$src" ] || { info "no $file yet - nothing to back up"; continue; }
+    dir="$REPO/apps/$app/instance/backups"
+    mkdir -p "$dir"
+    sqlite3 "$src" ".backup '$dir/$file.$stamp'" || die "backing up $src failed - nothing was migrated"
+    info "backed up $file to $dir/$file.$stamp"
+  done
+  [ $# -gt 0 ] || set -- upgrade
+  (cd "$REPO" && AUTOAPPLY_NO_BACKGROUND=1 "$REPO/.venv/bin/flask" --app app db "$@")
+  info "done - restart to load the new code: ./ascend restart (with DRY_RUN=false if AutoApply is live)"
+}
+
 cmd_uninstall() {
   cmd_stop
   rm -f "$PLIST"
@@ -279,7 +302,8 @@ case "${1:-}" in
   logs)      cmd_logs ;;
   uninstall) cmd_uninstall ;;
   plist)     cmd_plist ;;
+  migrate)   shift; cmd_migrate "$@" ;;
   *)
-    sed -n '3,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1 ;;
 esac

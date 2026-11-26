@@ -97,6 +97,8 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "DRY_RUN", True)
     app = create_app({"SQLALCHEMY_BINDS": {"autoapply": f"sqlite:///{tmp_path / 'test.db'}"}, "TESTING": True},
                      background=False, apps=["autoapply"])
+    with app.app_context():
+        db.create_all(bind_key="autoapply")  # tests build the schema directly; tests/test_migrations.py checks migrations match it
     pushes = []
     monkeypatch.setattr(run_mod.push, "send_to_all", lambda title, body, url="/": pushes.append((title, body, url)) or (1, 0, 0))
     app.pushes = pushes
@@ -685,24 +687,6 @@ def test_auto_history_lists_feed_jobs_and_needs_you(app):
     page = app.test_client().get("/history/auto").data.decode()
     assert "Needs you" in page and "https://acme.example/a" in page
     assert app.test_client().get("/history/auto?status=needs_review").status_code == 200
-
-
-def test_upgrade_adds_columns_to_an_old_database_and_is_repeatable(tmp_path):
-    import sqlite3
-    from sqlalchemy import create_engine
-    from apps.autoapply import db_upgrade
-    path = tmp_path / "old.db"
-    con = sqlite3.connect(path)
-    con.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, source VARCHAR(50), title VARCHAR(500))")
-    con.execute("INSERT INTO jobs (source, title) VALUES ('simplify', 'keep me')")
-    con.commit()
-    con.close()
-    engine = create_engine(f"sqlite:///{path}")
-    added = db_upgrade.upgrade(engine)
-    assert set(added) == {f"jobs.{c}" for c in db_upgrade.NEW_COLUMNS["jobs"]}
-    assert db_upgrade.upgrade(engine) == []
-    with engine.connect() as conn:
-        assert conn.exec_driver_sql("SELECT title, tsenta_job_id FROM jobs").fetchall() == [("keep me", None)]
 
 
 def test_the_plist_carries_dry_run_and_hides_the_token():
