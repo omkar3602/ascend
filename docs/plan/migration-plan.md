@@ -95,7 +95,7 @@ Done when: Ascend installs once from the Tailscale HTTPS address, Today opens at
 
 **Phase 2: Real migrations (1 day)**
 
-- [ ] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones (code done: one multi-database chain, revision `0001_baseline`; a stamped copy of each live database matched the models with 0 differences. Stamping the live files waits for Omkar's go-ahead: `docs/runbooks/phase-2-stamp.md`)
+- [x] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones (one multi-database chain, revision `0001_baseline`; a stamped copy of each live database matched the models with 0 differences; both live databases stamped on Nov 26 at 6:20 PM after a backup, per `docs/runbooks/phase-2-stamp.md`)
 - [x] Delete both `db_upgrade.py` files; every later model change ships as a migration. The app no longer creates or changes tables at startup; it logs a warning when a database is behind, and live changes run through `./ascend migrate`, which backs up both databases first. A test fails if a model changes without a migration
 
 Done when: `flask db upgrade` builds both schemas on a fresh machine.
