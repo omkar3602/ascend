@@ -11,7 +11,8 @@
 #   ./ascend uninstall  stop and remove the launchd agent
 #   ./ascend plist      print the launchd plist it would write (token hidden)
 #   ./ascend migrate    back up both databases, then apply new migrations
-#                       (./ascend migrate stamp <rev> marks a revision without running it)
+#                       (./ascend migrate stamp <rev> marks a revision without running it;
+#                       keeps the newest $BACKUPS_KEPT backups of each database, default 10)
 #
 # Settings read from the environment you run start/restart in:
 #   DRY_RUN=false          AutoApply really applies (default: true = report only)
@@ -269,11 +270,14 @@ cmd_logs() {
 
 # Live schema changes only ever go through here: back up both SQLite files
 # (online backup, safe while the app runs) into apps/<app>/instance/backups/,
-# then run `flask db <command>` (upgrade by default). Background threads stay
-# off in this process, so it never starts a second scheduler.
+# keep only the newest $BACKUPS_KEPT of each, then run `flask db <command>`
+# (upgrade by default). Background threads stay off in this process, so it
+# never starts a second scheduler.
+BACKUPS_KEPT="${BACKUPS_KEPT:-10}"
+
 cmd_migrate() {
   require_repo
-  local stamp pair app file src dir
+  local stamp pair app file src dir old
   stamp="$(date +%Y%m%d-%H%M%S)"
   for pair in autoapply:jobs.db leadpursuit:emailsender.db; do
     app="${pair%%:*}"; file="${pair##*:}"; src="$REPO/apps/$app/instance/$file"
@@ -282,6 +286,10 @@ cmd_migrate() {
     mkdir -p "$dir"
     sqlite3 "$src" ".backup '$dir/$file.$stamp'" || die "backing up $src failed - nothing was migrated"
     info "backed up $file to $dir/$file.$stamp"
+    # Names end in a sortable timestamp, so the oldest sort last.
+    ls -1 "$dir/$file".* 2>/dev/null | sort -r | tail -n +$((BACKUPS_KEPT + 1)) | while IFS= read -r old; do
+      rm -f -- "$old" && info "removed old backup $(basename "$old")"
+    done
   done
   [ $# -gt 0 ] || set -- upgrade
   (cd "$REPO" && AUTOAPPLY_NO_BACKGROUND=1 "$REPO/.venv/bin/flask" --app app db "$@")
@@ -304,6 +312,6 @@ case "${1:-}" in
   plist)     cmd_plist ;;
   migrate)   shift; cmd_migrate "$@" ;;
   *)
-    sed -n '3,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1 ;;
 esac

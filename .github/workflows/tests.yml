@@ -16,10 +16,10 @@ jobs:
       SOFFICE: /usr/bin/soffice
     steps:
       - uses: actions/checkout@v4
-      - name: Install LibreOffice and Carlito (metric-compatible with Calibri)
+      - name: Install LibreOffice, Carlito (metric-compatible with Calibri) and the sqlite3 CLI (./ascend migrate)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito
+          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito sqlite3
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
