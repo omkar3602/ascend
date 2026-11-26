@@ -4,6 +4,8 @@ Only red 2 needs a new app. The suite becomes four apps: AutoApply (auto-apply; 
 
 ## Yellow 1: a Discover stage in LeadPursuit (leads-tracker)
 
+**Status:** built Nov 26 (PR `yellow-1-discover`). `/import` files each upload's rows in Discover under a day (today by default, first sheet only); the Discover tab at `/leads/discover` has the day tabs, a checkbox per row, and Keep or Dismiss, stored in the database; Keep runs /import's existing add-to-leads code. Not built here: "what's new since your last visit" in Find startups, and the DreamList openings, which wait for red 1.
+
 leads-tracker already covers most of yellow 1. `/import` reads the NYC Startup Leads columns exactly, and Find startups lists YC companies that are hiring. What's missing is a daily review queue, so the artifact stops being the place you work from.
 
 | Piece | In leads-tracker today | To build |

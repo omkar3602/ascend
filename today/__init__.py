@@ -45,7 +45,11 @@ def _gather():
 def up_next(cards):
     """Rows for the Up next table: (what, who or where, app key, app label, url)."""
     rows = []
-    for lead in (cards.get("leadpursuit") or {}).get("follow_ups", []):
+    leads = cards.get("leadpursuit") or {}
+    if leads.get("to_review"):
+        n = leads["to_review"]
+        rows.append(("Review new leads", f"{n} waiting in Discover", "leadpursuit", "LeadPursuit", leads["discover_url"]))
+    for lead in leads.get("follow_ups", []):
         who = ", ".join(part for part in (lead["name"], lead["company"]) if part)
         rows.append(("Follow up", who, "leadpursuit", "LeadPursuit", lead["url"]))
     auto = cards.get("autoapply") or {}

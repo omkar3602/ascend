@@ -32,12 +32,13 @@
   <form method="post" action="{{ url_for('imports.confirm') }}">
     <input type="hidden" name="filename" value="{{ filename }}">
     <input type="hidden" name="payload" value='{{ payload }}'>
+    <label class="field-inline">These leads are for <input type="date" name="day" value="{{ today }}" required></label>
 
     <div class="pane-actions">
-      <button class="btn btn-primary" type="submit">Add to leads</button>
+      <button class="btn btn-primary" type="submit">Add to Discover</button>
       <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Cancel</a>
     </div>
   </form>
-  <p class="muted small">Everyone lands under To reach out. People already on the board aren't duplicated.</p>
+  <p class="muted small">They wait in Discover under that day. Keep puts a lead on the board under To reach out; people already on the board aren't duplicated, and re-uploading the same day's file adds only new rows.</p>
 </div>
 {% endblock %}

@@ -1,0 +1,61 @@
+{% extends "leadpursuit/base.html" %}
+{% block title %}Discover · Lead Tracker{% endblock %}
+{% block content %}
+<div class="discover-page">
+  <div class="tab-header">
+    <div>
+      <h1>Discover</h1>
+      <p class="muted">Each day's leads from your spreadsheet. Keep puts a lead on the board under To reach out.</p>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Import .xlsx</a>
+  </div>
+
+  {% if not days %}
+  <p class="empty-state">No leads yet. <a href="{{ url_for('imports.index') }}">Import today's spreadsheet</a> to review it here.</p>
+  {% else %}
+  <nav class="day-tabs" aria-label="Days">
+    {% for d, total, left in days %}
+    <a class="day-tab{% if d == day %} active{% endif %}" href="{{ url_for('discover.index', day=d.isoformat()) }}"{% if d == day %} aria-current="page"{% endif %}>
+      {{ d.strftime('%a, %b %-d') }} · {{ total }} {{ 'lead' if total == 1 else 'leads' }}{% if left %} <span class="day-left">{{ left }} to review</span>{% endif %}
+    </a>
+    {% endfor %}
+  </nav>
+
+  <form method="post" action="{{ url_for('discover.decide') }}">
+    <input type="hidden" name="day" value="{{ day.isoformat() }}">
+    {% if candidates %}
+    <table class="history-table discover-table">
+      <thead><tr><th class="pick"></th><th>Company</th><th>Opening</th><th>Contact</th><th>Reach by</th><th>Decision</th></tr></thead>
+      <tbody>
+        {% for c in candidates %}
+        <tr class="candidate candidate-{{ c.status }}">
+          <td class="pick">{% if c.status == 'pending' %}<input type="checkbox" name="ids" value="{{ c.id }}" aria-label="Select {{ c.company }}">{% endif %}</td>
+          <td class="company"><strong>{{ c.company }}</strong></td>
+          <td>{% if c.opening_url %}<a href="{{ c.opening_url }}" target="_blank" rel="noopener">{{ c.opening_title or "Opening" }}</a>{% elif c.opening_title %}{{ c.opening_title }}{% else %}<span class="muted">No opening</span>{% endif %}</td>
+          <td>{% if c.name %}{{ c.name }}{% if c.person_title %}<span class="muted">, {{ c.person_title }}</span>{% endif %}{% else %}<span class="muted">No named contact</span>{% endif %}</td>
+          <td>{% if c.email %}Email{% endif %}{% if c.email and c.linkedin_url %} · {% endif %}{% if c.linkedin_url %}<a href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn</a>{% endif %}{% if not (c.email or c.linkedin_url) %}<span class="muted">{{ c.reach_by }}</span>{% endif %}</td>
+          <td class="decision">
+            {% if c.status == 'pending' %}
+            <button class="btn btn-primary btn-small" type="submit" name="action" value="keep:{{ c.id }}">Keep</button>
+            <button class="btn btn-secondary btn-small" type="submit" name="action" value="dismiss:{{ c.id }}">Dismiss</button>
+            {% elif c.status == 'kept' %}
+            <span class="pill pill-kept">Kept</span>{% if c.contact_id %} <a href="{{ url_for('leads.lead', contact_id=c.contact_id) }}">Open lead</a>{% elif c.company_id %} <a href="{{ url_for('companies.detail', company_id=c.company_id) }}">Open company</a>{% endif %}
+            {% else %}
+            <span class="pill">Dismissed</span> <button class="btn-link" type="submit" name="action" value="restore:{{ c.id }}">Restore</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if candidates | selectattr('status', 'equalto', 'pending') | list %}
+    <div class="pane-actions">
+      <button class="btn btn-primary" type="submit" name="action" value="keep-selected">Keep selected</button>
+      <button class="btn btn-secondary" type="submit" name="action" value="dismiss-selected">Dismiss selected</button>
+    </div>
+    {% endif %}
+    {% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

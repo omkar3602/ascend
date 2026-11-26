@@ -5,7 +5,8 @@ from datetime import date, datetime, timedelta
 from flask import url_for
 from sqlalchemy import and_, or_
 
-from apps.leadpursuit.models import ACT_REPLY, STAGE_CONTACTED, STAGE_FOLLOW, STAGE_REACH, Contact, LeadActivity
+from apps.leadpursuit.models import ACT_REPLY, STAGE_CONTACTED, STAGE_FOLLOW, Contact, LeadActivity
+from apps.leadpursuit.services import discover
 
 UP_NEXT_LIMIT = 5
 
@@ -25,9 +26,8 @@ def summary(today=None, now_utc=None):
     due = Contact.query.filter(_due_filter(today))
     due_rows = due.order_by(Contact.follow_up_on.is_(None), Contact.follow_up_on, Contact.id).limit(UP_NEXT_LIMIT).all()
     return {
-        # Until Discover (yellow 1) adds a review queue, the leads waiting on
-        # you are the ones under To reach out.
-        "to_reach": Contact.query.filter(Contact.stage == STAGE_REACH).count(),
+        "to_review": discover.pending_count(),   # rows waiting in Discover, every day
+        "discover_url": url_for("discover.index"),
         "follow_ups_due": due.count(),
         "replies_7d": LeadActivity.query.filter(LeadActivity.kind == ACT_REPLY,
                                                 LeadActivity.happened_at >= now_utc - timedelta(days=7)).count(),

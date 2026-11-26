@@ -697,3 +697,26 @@ body.is-dragging .kanban-col { scroll-snap-align: none; }
 .kcard-delete { margin: 6px 0 0; }
 .kanban-clear { margin: 0 0 0 8px; }
 .kanban-head .kanban-count { margin-left: auto; }
+
+/* Discover (yellow 1): day tabs and the review table. */
+.day-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.day-tab { padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 14px; color: var(--muted); text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+.day-tab:hover { color: var(--text); background: var(--hover); }
+.day-tab.active { color: var(--text); border-color: var(--border-strong); background: var(--hover); font-weight: 600; }
+.day-left { font-weight: 400; color: var(--muted); }
+.discover-table .pick { width: 28px; }
+.discover-table .pick input { width: 18px; height: 18px; }
+.discover-table .decision { white-space: nowrap; }
+.discover-table .candidate-dismissed td { color: var(--muted); }
+.btn-small { padding: 5px 10px; font-size: 13px; }
+.pill-kept { background: var(--c0-bg); border: 1px solid var(--c0-border); }
+
+@media (max-width: 640px) {
+  .discover-table thead { display: none; }
+  .discover-table, .discover-table tbody, .discover-table tr, .discover-table td { display: block; width: 100%; }
+  .discover-table tr { position: relative; padding: 12px 14px 12px 44px; border-bottom: 1px solid var(--border); }
+  .discover-table td { border: 0; padding: 2px 0; }
+  .discover-table td.pick { position: absolute; left: 14px; top: 14px; width: auto; }
+  .discover-table td.decision { padding-top: 8px; white-space: normal; }
+  .discover-table .btn-small { min-height: 40px; padding: 8px 14px; }
+}

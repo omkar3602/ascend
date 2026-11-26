@@ -1,0 +1,106 @@
+"""Discover (build plan yellow 1): each day's spreadsheet becomes a review queue.
+
+/import's confirm step files the rows under a day (today by default) instead of
+putting them on the board. On the Discover tab each row is kept or dismissed:
+Keep runs the same "Add to leads" code /import always used
+(services/add_to_board.py), for that one row. Decisions are stored, so they
+survive a reload, and re-uploading a day's file adds only rows it didn't have.
+"""
+from datetime import date, datetime
+
+from sqlalchemy import func
+
+from apps.leadpursuit.db import db
+from apps.leadpursuit.models import (CANDIDATE_DISMISSED, CANDIDATE_KEPT, CANDIDATE_PENDING, Candidate,
+                                      DiscoveryRun)
+from apps.leadpursuit.services import add_to_board, dedupe, import_sheet
+from apps.leadpursuit.services.import_sheet import Row
+
+
+def candidate_key(row):
+    """Company, opening and person, as the import already tells them apart."""
+    opening = (row.url or row.title or "").strip().lower()
+    person = (row.email or row.linkedin or row.name or "").strip().lower()
+    return f"{dedupe.normalize_company_name(row.company)}|{opening}|{person}"
+
+
+def parse_day(value, default=None):
+    try:
+        return date.fromisoformat((value or "").strip())
+    except ValueError:
+        return default or date.today()
+
+
+def add_rows(rows, day, filename):
+    """File good import rows under `day`. Returns (run, added, already_there)."""
+    run = DiscoveryRun(day=day, filename=(filename or "import")[:255])
+    db.session.add(run)
+    db.session.flush()
+    seen = {key for (key,) in db.session.query(Candidate.dedupe_key).filter(Candidate.day == day)}
+    added = already = 0
+    for row in rows:
+        key = candidate_key(row)[:1000]
+        if key in seen:
+            already += 1
+            continue
+        seen.add(key)
+        db.session.add(Candidate(
+            run_id=run.id, day=day, company=row.company[:255],
+            opening_title=(row.title or None) and row.title[:500], opening_url=row.url or None,
+            name=(row.name or None) and row.name[:255], person_title=(row.person_title or None) and row.person_title[:255],
+            email=row.email or None, linkedin_url=row.linkedin or None, dedupe_key=key,
+        ))
+        added += 1
+    run.rows_added = added
+    return run, added, already
+
+
+def days():
+    """[(day, rows, still to review)], newest day first."""
+    pending = func.sum(db.case((Candidate.status == CANDIDATE_PENDING, 1), else_=0))
+    rows = (db.session.query(Candidate.day, func.count(Candidate.id), pending)
+            .group_by(Candidate.day).order_by(Candidate.day.desc()).all())
+    return [(d, total, int(left or 0)) for d, total, left in rows]
+
+
+def pending_count():
+    return Candidate.query.filter(Candidate.status == CANDIDATE_PENDING).count()
+
+
+def _row(candidate):
+    return Row(line=0, company=candidate.company, url=candidate.opening_url or "", name=candidate.name or "",
+               email=candidate.email or "", title=candidate.opening_title or "",
+               linkedin=candidate.linkedin_url or "", person_title=candidate.person_title or "")
+
+
+def keep(candidates):
+    """Put rows on the board under To reach out (the company, its opening and the
+    person). Rows from the same upload go in together, grouped by company and
+    opening exactly as /import's confirm step grouped them."""
+    todo = [c for c in candidates if c.status != CANDIDATE_KEPT]
+    by_upload = {}
+    for c in todo:
+        by_upload.setdefault(c.run_id, []).append(c)
+    for upload in by_upload.values():
+        add_to_board.add_groups(import_sheet.group_rows([_row(c) for c in upload]), label=upload[0].run.filename)
+    now = datetime.utcnow()
+    for c in todo:
+        company = dedupe.find_exact_company(c.company)
+        person = {"name": c.name or "", "email": c.email or "", "linkedin": c.linkedin_url or ""}
+        contact = add_to_board._find_contact(company, person) if (c.name or c.email or c.linkedin_url) else None
+        c.company_id = company.id
+        c.contact_id = contact.id if contact else None
+        c.status = CANDIDATE_KEPT
+        c.decided_at = now
+
+
+def dismiss(candidate):
+    if candidate.status == CANDIDATE_PENDING:
+        candidate.status = CANDIDATE_DISMISSED
+        candidate.decided_at = datetime.utcnow()
+
+
+def restore(candidate):
+    if candidate.status == CANDIDATE_DISMISSED:
+        candidate.status = CANDIDATE_PENDING
+        candidate.decided_at = None
