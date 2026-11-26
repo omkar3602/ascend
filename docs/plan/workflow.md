@@ -62,7 +62,7 @@ Yellow 1 and red 1 are one job done in order: move the Claude artifact into Lead
 
 | Marker | Note as written | Applies to | What it means | Status |
 | --- | --- | --- | --- | --- |
-| Yellow 1 | "Can ask Claude to maybe add to my website. Maybe add new stage to LEADS TRACKER." | Claude Artifact | Bring the daily lead artifact into your website as a new stage of Leads Tracker | Not started |
+| Yellow 1 | "Can ask Claude to maybe add to my website. Maybe add new stage to LEADS TRACKER." | Claude Artifact | Bring the daily lead artifact into your website as a new stage of Leads Tracker | Built Nov 26: the Discover tab in LeadPursuit |
 | Red 1 | "Let's do yellow 1 first and use similar architecture." | Openings Scraper | Ship yellow 1 first, then bring openings into DreamList the same way, as an .xlsx import with no scraper for now, for target companies applied to by hand | Not started |
 | Red 2 | "Todo: make like the LEADS TRACKER." | Manual Application Tracker | A board for applications you submit by hand, built like the Leads Tracker and kept apart from automated applications | Not started |
 | Red 3 | "Use the Claude prompt (found on Instagram)." | Reachout Generator | Generate messages from that prompt | Not started |

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="search-page">
   <h1>Add leads</h1>
-  <p class="lede">Upload a spreadsheet or paste rows: a company per row, plus any of recruiter name, email, LinkedIn profile and a job link. Email isn't required. Each person lands on your board under To reach out.</p>
+  <p class="lede">Upload a spreadsheet or paste rows: a company per row, plus any of recruiter name, email, LinkedIn profile and a job link. Email isn't required. For an .xlsx, the first sheet is read. The rows wait in Discover under the day you pick; Keep puts a person on your board under To reach out.</p>
 
   <form class="import-form" method="post" action="{{ url_for('imports.preview') }}" enctype="multipart/form-data">
     <label class="form-field">

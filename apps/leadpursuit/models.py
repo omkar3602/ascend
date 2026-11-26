@@ -312,3 +312,60 @@ class JobOpening(db.Model):
     @property
     def is_import(self):
         return self.source == "import"
+
+
+# Discover (build plan yellow 1): each day's spreadsheet waits here for review
+# before anything reaches the board.
+CANDIDATE_PENDING = "pending"
+CANDIDATE_KEPT = "kept"
+CANDIDATE_DISMISSED = "dismissed"
+
+
+class DiscoveryRun(db.Model):
+    """One spreadsheet upload and the day its rows belong to (today by default)."""
+    __tablename__ = "discovery_runs"
+    __bind_key__ = BIND
+
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, nullable=False, index=True)
+    filename = db.Column(db.String(255), nullable=False, default="import")
+    rows_added = db.Column(db.Integer, nullable=False, default=0)       # new candidates (re-uploads add only new rows)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    candidates = db.relationship("Candidate", back_populates="run")
+
+
+class Candidate(db.Model):
+    """One spreadsheet row waiting in Discover: Keep puts it on the board, Dismiss doesn't."""
+    __tablename__ = "candidates"
+    __bind_key__ = BIND
+    __table_args__ = (db.UniqueConstraint("day", "dedupe_key", name="uq_candidate_day_dedupe_key"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_id = db.Column(db.Integer, db.ForeignKey("discovery_runs.id"), nullable=False, index=True)
+    day = db.Column(db.Date, nullable=False, index=True)
+    company = db.Column(db.String(255), nullable=False)
+    opening_title = db.Column(db.String(500))
+    opening_url = db.Column(db.Text)
+    name = db.Column(db.String(255))
+    person_title = db.Column(db.String(255))
+    email = db.Column(db.String(320))
+    linkedin_url = db.Column(db.Text)
+    # Same row on the same day = same candidate, so re-uploading a file adds only new rows.
+    dedupe_key = db.Column(db.String(1000), nullable=False)
+    status = db.Column(db.String(10), nullable=False, default=CANDIDATE_PENDING, index=True)
+    decided_at = db.Column(db.DateTime)
+    # Set by Keep: where the row landed on the board.
+    company_id = db.Column(db.Integer, db.ForeignKey("companies.id"))
+    contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    run = db.relationship("DiscoveryRun", back_populates="candidates")
+    contact = db.relationship("Contact")
+
+    @property
+    def reach_by(self):
+        """How you could reach them, when there's no email or LinkedIn link to show."""
+        if self.email or self.linkedin_url:
+            return ", ".join(p for p in (self.email and "Email", self.linkedin_url and "LinkedIn") if p)
+        return "Name only" if self.name else "Company only"

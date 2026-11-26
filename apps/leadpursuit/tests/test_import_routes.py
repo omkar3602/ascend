@@ -1,8 +1,9 @@
 import io
 import json
+from datetime import date
 
 from apps.leadpursuit.db import db
-from apps.leadpursuit.models import Company, Contact, JobOpening, SearchRun
+from apps.leadpursuit.models import Candidate, Company, Contact, JobOpening, SearchRun
 
 CSV = """Company,Opening link,Recruiter name,Recruiter email
 Stripe,https://stripe.com/jobs/1,Jane Doe,jane@stripe.com
@@ -16,6 +17,16 @@ def _preview(client, **form):
     return client.post("/leads/import/preview", data=form, content_type="multipart/form-data")
 
 
+def _import_and_keep(client, data, day="2026-11-26"):
+    """Import rows (they wait in Discover under `day`), then Keep every new one, as on the Discover tab."""
+    resp = client.post("/leads/import/confirm", data={**data, "day": day})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/leads/discover?day={day}")
+    ids = [str(c.id) for c in Candidate.query.filter_by(day=date.fromisoformat(day), status="pending")]
+    if ids:
+        assert client.post("/leads/discover/decide", data={"day": day, "action": "keep-selected", "ids": ids}).status_code == 302
+    return resp
+
+
 def test_import_page_renders(client, app):
     assert client.get("/leads/import").status_code == 200
 
@@ -24,7 +35,8 @@ def test_preview_shows_groups_and_skips(client, app):
     resp = _preview(client, csv_text=CSV)
     body = resp.get_data(as_text=True)
     assert resp.status_code == 200
-    assert "2 people" in body and "Datadog" in body and "No role link" in body and "Add to leads" in body
+    assert "2 people" in body and "Datadog" in body and "No role link" in body and "Add to Discover" in body
+    assert 'type="date" name="day"' in body
     assert "Line 5" in body and "invalid email" in body
     assert 'name="payload"' in body and "new company" in body
     assert Company.query.count() == 0  # preview creates nothing
@@ -43,8 +55,7 @@ def test_confirm_adds_companies_roles_and_people_as_leads(client, app):
         {"line": 3, "company": "Stripe", "url": "https://stripe.com/jobs/1", "name": "Sam Roe", "email": "sam@stripe.com", "title": ""},
         {"line": 4, "company": "datadog inc", "url": "", "name": "Priya N", "email": "priya@datadoghq.com", "title": ""},
     ])
-    resp = client.post("/leads/import/confirm", data={"filename": "list.csv", "payload": payload})
-    assert resp.status_code == 302 and resp.headers["Location"].endswith("/leads")
+    _import_and_keep(client, {"filename": "list.csv", "payload": payload})
 
     assert Company.query.count() == 2                      # Datadog was reused, not duplicated
     stripe = Company.query.filter_by(normalized_name="stripe").one()
@@ -55,16 +66,16 @@ def test_confirm_adds_companies_roles_and_people_as_leads(client, app):
     contacts = Contact.query.filter_by(company_id=stripe.id).order_by(Contact.id).all()
     assert [(c.first_name, c.last_name, c.email, c.email_source, c.stage, c.via) for c in contacts] == [
         ("Jane", "Doe", "jane@stripe.com", "import", "reach", "email"), ("Sam", "Roe", "sam@stripe.com", "import", "reach", "email")]
-    assert "Added 3 people at 2 companies" in client.get("/leads").get_data(as_text=True)
+    assert "Kept 3 leads" in client.get("/leads").get_data(as_text=True)
 
-    # Importing the same people again reuses contacts and the opening.
-    client.post("/leads/import/confirm", data={"filename": "list.csv", "payload": payload})
+    # Importing the same people again (the next day) reuses contacts and the opening.
+    _import_and_keep(client, {"filename": "list.csv", "payload": payload}, day="2026-11-27")
     assert Contact.query.count() == 3 and JobOpening.query.count() == 1
 
 
 def test_company_page_labels_imports(client, app):
     payload = json.dumps([{"line": 2, "company": "Stripe", "url": "https://stripe.com/jobs/1", "name": "Jane Doe", "email": "jane@stripe.com", "title": "Backend Engineer"}])
-    client.post("/leads/import/confirm", data={"filename": "list.csv", "payload": payload})
+    _import_and_keep(client, {"filename": "list.csv", "payload": payload})
     company = Company.query.one()
     page = client.get(f"/leads/companies/{company.id}").get_data(as_text=True)
     assert "Imports (1)" in page and "list.csv" in page and "Backend Engineer" in page
@@ -78,8 +89,8 @@ def test_confirm_without_email_adds_linkedin_name_only_and_company_only_rows(cli
         row(3, "Acme", name="Sam Roe"),
         row(4, "Beta", url="https://beta.com/jobs/1"),
     ])
-    for _ in range(2):  # the second import must not duplicate anyone
-        assert client.post("/leads/import/confirm", data={"filename": "x.csv", "payload": payload}).status_code == 302
+    for day in ("2026-11-26", "2026-11-27"):  # the second import must not duplicate anyone
+        _import_and_keep(client, {"filename": "x.csv", "payload": payload}, day=day)
     acme = Company.query.filter_by(normalized_name="acme").one()
     people = Contact.query.filter_by(company_id=acme.id).order_by(Contact.id).all()
     assert [(c.full_name, c.email, c.linkedin_url, c.via_effective, c.stage) for c in people] == [
@@ -92,8 +103,8 @@ def test_confirm_without_email_adds_linkedin_name_only_and_company_only_rows(cli
 
 def test_confirm_adds_email_to_existing_linkedin_contact(client, app):
     base = {"line": 2, "company": "Acme", "url": "", "name": "Jane", "title": ""}
-    client.post("/leads/import/confirm", data={"filename": "a", "payload": json.dumps([{**base, "email": "", "linkedin": "https://www.linkedin.com/in/jane"}])})
-    client.post("/leads/import/confirm", data={"filename": "b", "payload": json.dumps([{**base, "email": "jane@acme.com", "linkedin": "https://www.linkedin.com/in/jane"}])})
+    _import_and_keep(client, {"filename": "a", "payload": json.dumps([{**base, "email": "", "linkedin": "https://www.linkedin.com/in/jane"}])})
+    _import_and_keep(client, {"filename": "b", "payload": json.dumps([{**base, "email": "jane@acme.com", "linkedin": "https://www.linkedin.com/in/jane"}])}, day="2026-11-27")
     c = Contact.query.one()
     assert c.email == "jane@acme.com" and c.linkedin_url.endswith("/in/jane")
 
@@ -113,8 +124,8 @@ def test_import_keeps_search_link_queries_and_role_names_without_links(client, a
     body = _preview(client, csv_text=sheet).get_data(as_text=True)
     assert "Role: Data Scientist" in body and "Head of TA" in body
     payload = json.loads(__import__("re").search(r"name=\"payload\" value='(.*?)'>", body, __import__("re").S).group(1).replace("&#34;", '"'))
-    client.post("/leads/import/confirm", data={"filename": "x.xlsx", "payload": json.dumps(payload)})
-    client.post("/leads/import/confirm", data={"filename": "x.xlsx", "payload": json.dumps(payload)})   # twice: no duplicates
+    _import_and_keep(client, {"filename": "x.xlsx", "payload": json.dumps(payload)})
+    _import_and_keep(client, {"filename": "x.xlsx", "payload": json.dumps(payload)}, day="2026-11-27")   # twice: no duplicates
     assert [(o.title, o.url) for o in JobOpening.query.order_by(JobOpening.id)] == [("Data Scientist", None), ("AI Engineer", None)]
     c = Contact.query.one()
     assert (c.full_name, c.title, c.linkedin_url) == ("Scott Purcell", "Head of TA", q)

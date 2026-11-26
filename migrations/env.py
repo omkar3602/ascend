@@ -54,11 +54,14 @@ def run_migrations_offline():
 
 
 def run_migrations_online():
-    # Don't write an empty revision when autogenerate finds no change.
+    # Don't write an empty revision when autogenerate finds no change. Alembic
+    # calls this once per database, so decide only after the last one: an
+    # unchanged first database must not discard changes in the second.
     def process_revision_directives(context, revision, directives):
-        if getattr(config.cmd_opts, "autogenerate", False):
+        if getattr(config.cmd_opts, "autogenerate", False) and directives:
             script = directives[0]
-            if all(ops.is_empty() for ops in script.upgrade_ops_list):
+            if len(script.upgrade_ops_list) >= len(bind_names) and all(
+                    ops.is_empty() for ops in script.upgrade_ops_list):
                 directives[:] = []
                 logger.info("No changes in schema detected.")
 

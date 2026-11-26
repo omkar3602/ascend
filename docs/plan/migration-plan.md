@@ -136,7 +136,7 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 **Phase 5: Build plan features**
 
 - [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit
-- Yellow 1 (Discover) waits for Phase 2 (decided Nov 26): its two new tables are the first schema change, and they ship as a migration on top of `0001_baseline`. Until then the daily Excel goes straight onto the board through `/leads/import`, which reads only the first sheet (the newest day in today's file). Still to decide before building Discover: the daily file has one sheet per day, named `YYYY-MM-DD` with the newest first, while the build plan says to read one sheet and date it today. Importing every date sheet and dating each by its name would match the file and the mockup's day tabs
+- Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview. Re-uploading a day's file adds only new rows
 
 **Phase 6: Login and BYOK**
 

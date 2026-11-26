@@ -9,7 +9,7 @@ from app import create_app
 from apps.autoapply import config as autoapply_cfg
 from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
 from apps.autoapply.today import next_run_utc
-from apps.leadpursuit.models import ACT_REPLY, Company, Contact, LeadActivity, SearchRun
+from apps.leadpursuit.models import ACT_REPLY, Candidate, Company, Contact, DiscoveryRun, LeadActivity, SearchRun
 from apps.tailorkit.services import jobs as tailor_jobs
 from core.db import db
 
@@ -86,6 +86,11 @@ def test_cards_show_each_apps_numbers(client, monkeypatch):
     replier = _lead("Rex Reply", "replied")
     db.session.add(LeadActivity(contact_id=replier.id, kind=ACT_REPLY, happened_at=datetime.utcnow() - timedelta(days=2), text="hi"))
     db.session.add(LeadActivity(contact_id=replier.id, kind=ACT_REPLY, happened_at=datetime.utcnow() - timedelta(days=9), text="old"))
+    upload = DiscoveryRun(day=today_ny, filename="leads.xlsx")
+    db.session.add(upload)
+    db.session.flush()
+    for i, status in enumerate(("pending", "pending", "kept")):
+        db.session.add(Candidate(run_id=upload.id, day=today_ny, company=f"Co{i}", dedupe_key=f"co{i}", status=status))
 
     run = AutoApplyRun(dry_run=False, status="done")
     db.session.add(run)
@@ -100,7 +105,7 @@ def test_cards_show_each_apps_numbers(client, monkeypatch):
     ])
 
     html = client.get("/").get_data(as_text=True)
-    assert "2 leads to reach out" in html
+    assert "2 new leads to review" in html and "2 waiting in Discover" in html  # the kept one isn't counted
     assert "2 follow-ups due today" in html  # Dee (date passed) and Fay; not Nat
     assert "1 reply in the last 7 days" in html
     assert f"1 of {60} applied today" in html
@@ -118,7 +123,7 @@ def test_today_only_reads(client):
 
 def test_an_empty_suite_says_so(client):
     html = client.get("/").get_data(as_text=True)
-    assert "0 leads to reach out" in html and "No runs yet" in html
+    assert "0 new leads to review" in html and "No runs yet" in html
     assert "Paste a job description to start" in html and "Nothing is waiting on you." in html
 
 
@@ -129,7 +134,7 @@ def test_one_failing_app_does_not_break_the_page(client, monkeypatch):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Couldn't load TailorKit just now." in html and "leads to reach out" in html
+    assert "Couldn't load TailorKit just now." in html and "new leads to review" in html
 
 
 def test_dry_run_is_flagged_on_the_autoapply_card(client, monkeypatch):
@@ -175,5 +180,5 @@ def test_shell_stylesheet_has_both_themes(client):
 def test_today_shows_only_the_apps_that_are_mounted():
     app = create_app({"TESTING": True}, background=False, apps=["tailorkit"])
     html = app.test_client().get("/").get_data(as_text=True)
-    assert "Tailor a resume" in html and "leads to reach out" not in html and "applied today" not in html
+    assert "Tailor a resume" in html and "to review" not in html and "applied today" not in html
     assert 'href="/resume/"' in html and 'href="/leads"' not in html

@@ -16,7 +16,8 @@ from core import migrations
 from core.db import db
 
 AUTOAPPLY_TABLES = {"jobs", "push_subscriptions", "auto_apply_runs", "auto_apply_decisions"}
-LEADPURSUIT_TABLES = {"companies", "search_runs", "contacts", "lead_activities", "job_openings"}
+LEADPURSUIT_TABLES = {"companies", "search_runs", "contacts", "lead_activities", "job_openings",
+                      "discovery_runs", "candidates"}
 
 
 @pytest.fixture
@@ -81,17 +82,17 @@ def test_status_says_when_a_database_is_behind(app, caplog):
     assert migrations.warn_if_behind(app) == [] and caplog.text == ""
 
 
-def test_stamping_an_existing_database_leaves_its_data_alone(app, paths):
-    """What Phase 2 does to the live files: tables already there, so stamp, don't upgrade."""
+def test_upgrading_a_database_with_data_keeps_the_data(app, paths):
+    """What the live databases go through: at 0001_baseline with real rows, then upgraded to head."""
     with app.app_context():
-        db.create_all(bind_key="leadpursuit")
+        flask_migrate.upgrade(revision="0001_baseline")
         with db.engines["leadpursuit"].begin() as conn:
             conn.exec_driver_sql("INSERT INTO companies (name, normalized_name, created_at, updated_at) "
                                  "VALUES ('Acme', 'acme', '2026-11-26', '2026-11-26')")
-        flask_migrate.stamp(revision="0001_baseline")
-        flask_migrate.upgrade()  # nothing after the baseline yet: a no-op
+        flask_migrate.upgrade()
         with db.engines["leadpursuit"].connect() as conn:
             assert conn.exec_driver_sql("SELECT name FROM companies").fetchall() == [("Acme",)]
+    assert {"discovery_runs", "candidates"} <= _tables(paths["leadpursuit"])
 
 
 def test_flask_db_upgrade_builds_both_schemas_on_a_fresh_machine(tmp_path):
@@ -119,3 +120,24 @@ def test_background_threads_start_only_when_asked(monkeypatch, paths):
     assert started == []  # tools, tests and `flask db ...` never start a second scheduler
     create_app(binds, background=True)
     assert sorted(started) == ["start_apply_worker", "start_auto_apply_schedule", "start_daily_reminder"]
+
+
+def test_autogenerate_with_no_model_change_writes_nothing(tmp_path):
+    """Alembic asks once per database whether a revision is empty; an unchanged
+    first database once made it drop the second database's changes."""
+    import shutil
+    migrations_copy = tmp_path / "migrations"
+    shutil.copytree(os.path.join(ROOT, "migrations"), migrations_copy, ignore=shutil.ignore_patterns("__pycache__"))
+    env = {**os.environ, "DRY_RUN": "true",
+           "AUTOAPPLY_INSTANCE_DIR": str(tmp_path / "autoapply"),
+           "LEADPURSUIT_INSTANCE_DIR": str(tmp_path / "leadpursuit"),
+           "TAILORKIT_INSTANCE_DIR": str(tmp_path / "tailorkit")}
+    flask = [sys.executable, "-m", "flask", "--app", "app", "db"]
+    up = subprocess.run(flask + ["upgrade", "-d", str(migrations_copy)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+    assert up.returncode == 0, up.stderr
+    before = sorted(p.name for p in (migrations_copy / "versions").glob("*.py"))
+    done = subprocess.run(flask + ["migrate", "-d", str(migrations_copy), "-m", "nothing"], cwd=ROOT, env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert "No changes in schema detected" in done.stderr + done.stdout
+    assert sorted(p.name for p in (migrations_copy / "versions").glob("*.py")) == before

@@ -14,9 +14,9 @@
   {%- if lp.error %}
   <div class="card"><span class="label app-leadpursuit">LeadPursuit</span><span class="detail">Couldn't load LeadPursuit just now.</span></div>
   {%- else %}
-  <a class="card" href="{{ lp.url }}">
+  <a class="card" href="{{ lp.discover_url }}">
     <span class="label app-leadpursuit">LeadPursuit</span>
-    <span class="headline">{{ n_of(lp.to_reach, "lead") }} to reach out</span>
+    <span class="headline">{{ n_of(lp.to_review, "new lead") }} to review</span>
     <span class="detail">{{ n_of(lp.follow_ups_due, "follow-up") }} due today<span class="laptop-only"> · {{ n_of(lp.replies_7d, "reply", "replies") }} in the last 7 days</span></span>
   </a>
   {%- endif %}
