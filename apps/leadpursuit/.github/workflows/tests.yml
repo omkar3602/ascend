@@ -8,6 +8,9 @@ on:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    env:
+      # Same as the launchd plist: follow-up dates use the local calendar day.
+      TZ: America/New_York
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
