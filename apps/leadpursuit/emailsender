@@ -1,0 +1,234 @@
+#!/usr/bin/env bash
+#
+# Control script for the Lead Tracker background service.
+#
+#   ./emailsender start      install + start (survives screen lock / logout)
+#   ./emailsender stop       stop it
+#   ./emailsender restart    pick up code changes (NOT env var changes - see below)
+#   ./emailsender status     running? on what PID? responding? phone URL?
+#   ./emailsender logs       tail the output and error logs
+#   ./emailsender serve      put Tailscale Serve in front of it at /leads
+#   ./emailsender uninstall  stop and remove the launchd agent
+#
+# The launchd plist is generated from this script's own location, so moving
+# the project just needs another `start`.
+#
+# Secrets (API keys) live in the project's .env file, which the app reads at
+# startup - they are deliberately NOT baked into the plist. `restart` uses
+# `launchctl kickstart -k`, which restarts the process but does not re-read
+# the plist, so a PORT/TZ/URL_PREFIX change needs `stop` then `start`.
+# Editing .env only needs `restart` (the app re-reads it on boot).
+
+set -euo pipefail
+
+DEFAULT_REPO="/Volumes/Personal/Projects/_NEW_August_2026/job-automation/leads-tracker"
+
+resolve_self_dir() {
+  local src="${BASH_SOURCE[0]}" dir
+  while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+  done
+  (cd -P "$(dirname "$src")" && pwd)
+}
+
+SELF_DIR="$(resolve_self_dir)"
+if [ -n "${EMAILSENDER_HOME:-}" ]; then
+  REPO="$EMAILSENDER_HOME"
+elif [ -f "$SELF_DIR/app.py" ]; then
+  REPO="$SELF_DIR"
+else
+  REPO="$DEFAULT_REPO"
+fi
+
+LABEL="com.emailsender.server"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+PYTHON="$REPO/.venv/bin/python"
+PORT="${PORT:-8001}"
+URL_PREFIX="${URL_PREFIX:-/leads}"
+DOMAIN="gui/$(id -u)"
+OUT_LOG="/tmp/emailsender.log"
+ERR_LOG="/tmp/emailsender.err.log"
+
+die() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
+info() { printf '\033[32m==>\033[0m %s\n' "$1"; }
+
+write_plist() {
+  mkdir -p "$(dirname "$PLIST")"
+  # caffeinate -s defers system sleep only while the app runs, and only on
+  # AC power. Normal sleep resumes the moment this stops.
+  cat > "$PLIST" <<PLIST_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/caffeinate</string>
+        <string>-s</string>
+        <string>$PYTHON</string>
+        <string>$REPO/app.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>$REPO</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PORT</key>
+        <string>$PORT</string>
+        <key>TZ</key>
+        <string>America/New_York</string>
+        <key>URL_PREFIX</key>
+        <string>$URL_PREFIX</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    <string>$OUT_LOG</string>
+    <key>StandardErrorPath</key>
+    <string>$ERR_LOG</string>
+</dict>
+</plist>
+PLIST_EOF
+  plutil -lint "$PLIST" >/dev/null || die "generated plist is invalid"
+}
+
+is_loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+do_bootstrap() { launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null || launchctl load "$PLIST"; }
+do_bootout()   { launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || launchctl unload "$PLIST" 2>/dev/null || true; }
+service_pid()  { launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '/^\tpid = /{print $3; exit}'; }
+
+check_port_free() {
+  local holder
+  holder="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)"
+  [ -n "$holder" ] || return 0
+  die "port $PORT is already in use by pid $holder:
+    $(ps -p "$holder" -o command= 2>/dev/null)
+
+  That's probably the app already running by hand. Stop it (Ctrl+C in its
+  terminal, or: kill $holder) and re-run './emailsender start'.
+  To run this service on a different port instead: PORT=8002 ./emailsender start"
+}
+
+require_repo() {
+  [ -f "$REPO/app.py" ] || die "can't find the project - looked in:
+    $REPO
+
+  Fix by any of:
+    export EMAILSENDER_HOME=/path/to/leads-tracker
+    symlink this script into the repo instead of copying it
+    edit DEFAULT_REPO at the top of this script"
+  [ -x "$PYTHON" ] || die "no virtualenv at $PYTHON
+  create it with: cd '$REPO' && /opt/homebrew/bin/python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+  [ -f "$REPO/.env" ] || info "note: no .env file yet - copy .env.example and add your API keys"
+}
+
+cmd_start() {
+  require_repo
+  is_loaded || check_port_free
+  write_plist
+  if is_loaded; then
+    info "already loaded - restarting to pick up any changes"
+    launchctl kickstart -k "$DOMAIN/$LABEL" >/dev/null
+  else
+    do_bootstrap
+  fi
+  sleep 2
+  cmd_status
+}
+
+cmd_stop() {
+  if is_loaded; then do_bootout; info "stopped"; else info "not running"; fi
+}
+
+cmd_restart() {
+  [ -f "$PLIST" ] || die "not installed yet - run: emailsender start"
+  require_repo
+  write_plist
+  if is_loaded; then launchctl kickstart -k "$DOMAIN/$LABEL" >/dev/null; else do_bootstrap; fi
+  sleep 2
+  cmd_status
+}
+
+tailscale_url() {
+  command -v tailscale >/dev/null 2>&1 || return 1
+  # `tailscale serve status` lists every mount; find the line for our path.
+  tailscale serve status 2>/dev/null | awk -v port="$PORT" -v prefix="$URL_PREFIX" '
+    /^https:\/\// { host = $1 }
+    $0 ~ ("127.0.0.1:" port) && host != "" { print host prefix; exit }
+  '
+}
+
+cmd_status() {
+  if [ -f "$REPO/app.py" ]; then
+    printf 'project:  %s\n' "$REPO"
+  else
+    printf 'project:  \033[31m%s (not found)\033[0m\n' "$REPO"
+  fi
+  if ! is_loaded; then
+    printf 'service:  \033[31mnot running\033[0m\n'
+    printf 'start it: emailsender start\n'
+    return 0
+  fi
+  local pid; pid="$(service_pid || true)"
+  printf 'service:  \033[32mrunning\033[0m%s\n' "${pid:+ (pid $pid)}"
+
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:$PORT/leads" || true)"
+  if [ "$code" = "200" ]; then
+    printf 'http:     \033[32mresponding\033[0m on http://127.0.0.1:%s\n' "$PORT"
+  else
+    printf 'http:     \033[31mnot responding\033[0m on port %s (HTTP %s) - check: ./emailsender logs\n' "$PORT" "${code:-none}"
+  fi
+
+  if command -v tailscale >/dev/null 2>&1; then
+    local ts; ts="$(tailscale_url || true)"
+    if [ -n "$ts" ]; then
+      printf 'phone:    %s\n' "$ts"
+    else
+      printf 'phone:    not shared - run: ./emailsender serve\n'
+    fi
+  fi
+}
+
+cmd_serve() {
+  command -v tailscale >/dev/null 2>&1 || die "tailscale CLI not found"
+  info "mounting http://127.0.0.1:$PORT at $URL_PREFIX on your tailnet"
+  tailscale serve --bg --set-path="$URL_PREFIX" "$PORT"
+  echo
+  tailscale serve status
+  echo
+  info "open the URL above followed by $URL_PREFIX on your phone (same tailnet)"
+}
+
+cmd_logs() {
+  info "tailing $OUT_LOG and $ERR_LOG (Ctrl+C to stop)"
+  touch "$OUT_LOG" "$ERR_LOG"
+  tail -f "$OUT_LOG" "$ERR_LOG"
+}
+
+cmd_uninstall() {
+  cmd_stop
+  rm -f "$PLIST"
+  info "removed $PLIST"
+}
+
+case "${1:-}" in
+  start)     cmd_start ;;
+  stop)      cmd_stop ;;
+  restart)   cmd_restart ;;
+  status)    cmd_status ;;
+  logs)      cmd_logs ;;
+  serve)     cmd_serve ;;
+  uninstall) cmd_uninstall ;;
+  *)
+    sed -n '3,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1 ;;
+esac
