@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 #
 # Control script for Ascend: Today (/), AutoApply (/autoapply), LeadPursuit
-# (/leadpursuit), DreamList (/dreamlist) and TailorKit (/tailorkit) as one
-# launchd service on one port, on one database (DATABASE_URL in .env).
+# (/leadpursuit), DreamList (/dreamlist) and TailorKit (/tailorkit) on one port
+# and one database (DATABASE_URL in .env), as two launchd agents: the website
+# (com.ascend.server, app.py) and the worker that runs all background work
+# (com.ascend.worker, worker.py: applies, the hourly scheduler, reminders,
+# tailoring runs). Restarting only the website never interrupts the worker.
 #
-#   ./ascend start      install + start (survives screen lock / logout)
-#   ./ascend stop       stop it
-#   ./ascend restart    pick up code or .env changes (stop, then start; keeps the mode)
-#   ./ascend status     running? on what PID? are all three apps responding?
-#   ./ascend logs       tail the output and error logs
-#   ./ascend uninstall  stop and remove the launchd agent
-#   ./ascend plist      print the launchd plist it would write (token hidden)
+#   ./ascend start      install + start both (survives screen lock / logout)
+#   ./ascend stop       stop both
+#   ./ascend restart    pick up code or .env changes in both (stop, then start; keeps the mode)
+#   ./ascend restart web     the website only: an apply pass or tailoring run carries on
+#   ./ascend restart worker  the worker only (a half-done tailoring run starts over)
+#   ./ascend status     running? on what PIDs? are the apps responding?
+#   ./ascend logs       tail the output and error logs of both
+#   ./ascend uninstall  stop and remove both launchd agents
+#   ./ascend plist [web|worker]  print a launchd plist it would write (token hidden)
 #   ./ascend migrate    back up the database, then apply new migrations
 #                       (./ascend migrate stamp <rev> marks a revision without running it;
 #                       keeps the newest $BACKUPS_KEPT backups, default 10)
@@ -59,6 +64,9 @@ LABEL="com.ascend.server"
 # would apply twice.
 OLD_LABELS="com.autoapply.server com.emailsender.server com.resumetailor.server"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+# Phase 4: the background work runs in its own agent.
+WORKER_LABEL="com.ascend.worker"
+WORKER_PLIST="$HOME/Library/LaunchAgents/$WORKER_LABEL.plist"
 PYTHON="$REPO/.venv/bin/python"
 PORT="${PORT:-8000}"
 # Anything but a clear "off" keeps dry run ON, so a typo can never switch real applying on.
@@ -68,8 +76,9 @@ PORT="${PORT:-8000}"
 # can never switch real applying on.
 if [ -n "${DRY_RUN+set}" ]; then
   REQUESTED_DRY_RUN="$DRY_RUN"
-elif [ -f "$PLIST" ]; then
-  REQUESTED_DRY_RUN="$(awk '/<key>DRY_RUN<\/key>/ { getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit }' "$PLIST")"
+elif [ -f "$PLIST" ] || [ -f "$WORKER_PLIST" ]; then
+  installed="$PLIST"; [ -f "$installed" ] || installed="$WORKER_PLIST"
+  REQUESTED_DRY_RUN="$(awk '/<key>DRY_RUN<\/key>/ { getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit }' "$installed")"
 else
   REQUESTED_DRY_RUN="true"
 fi
@@ -80,6 +89,8 @@ esac
 DOMAIN="gui/$(id -u)"
 OUT_LOG="/tmp/ascend.log"
 ERR_LOG="/tmp/ascend.err.log"
+WORKER_OUT_LOG="/tmp/ascend-worker.log"
+WORKER_ERR_LOG="/tmp/ascend-worker.err.log"
 
 die() { printf '\033[31merror:\033[0m %s\n' "$1" >&2; exit 1; }
 info() { printf '\033[32m==>\033[0m %s\n' "$1"; }
@@ -93,7 +104,13 @@ token_entry() {
   printf '        <key>TSENTA_MCP_TOKEN</key>\n        <string>%s</string>\n' "$(xml_escape "$TSENTA_MCP_TOKEN")"
 }
 
+# render_plist [web|worker]: the website (app.py) or the worker (worker.py).
+# Both get the same environment, so they always agree on DRY_RUN.
 render_plist() {
+  local label="$LABEL" script="app.py" out="$OUT_LOG" err="$ERR_LOG"
+  if [ "${1:-web}" = "worker" ]; then
+    label="$WORKER_LABEL" script="worker.py" out="$WORKER_OUT_LOG" err="$WORKER_ERR_LOG"
+  fi
   # caffeinate -s defers system sleep only while the app runs, and only on
   # AC power - the "plugged in, screen locked" case. No permanent pmset
   # change, and normal sleep resumes the moment this stops.
@@ -102,13 +119,13 @@ render_plist() {
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>$LABEL</string>
+    <string>$label</string>
     <key>ProgramArguments</key>
     <array>
         <string>/usr/bin/caffeinate</string>
         <string>-s</string>
         <string>$PYTHON</string>
-        <string>$REPO/app.py</string>
+        <string>$REPO/$script</string>
     </array>
     <key>WorkingDirectory</key>
     <string>$REPO</string>
@@ -131,24 +148,26 @@ $(token_entry)
     <key>ThrottleInterval</key>
     <integer>30</integer>
     <key>StandardOutPath</key>
-    <string>$OUT_LOG</string>
+    <string>$out</string>
     <key>StandardErrorPath</key>
-    <string>$ERR_LOG</string>
+    <string>$err</string>
 </dict>
 </plist>
 PLIST_EOF
 }
 
 write_plist() {
-  mkdir -p "$(dirname "$PLIST")"
+  local which="${1:-web}" path="$PLIST"
+  [ "$which" = "worker" ] && path="$WORKER_PLIST"
+  mkdir -p "$(dirname "$path")"
   # Owner-only: it can hold the Tsenta token.
-  ( umask 077; render_plist > "$PLIST" )
-  chmod 600 "$PLIST"
-  plutil -lint "$PLIST" >/dev/null || die "generated plist is invalid"
+  ( umask 077; render_plist "$which" > "$path" )
+  chmod 600 "$path"
+  plutil -lint "$path" >/dev/null || die "generated plist is invalid"
 }
 
 cmd_plist() {
-  render_plist | sed -E '/TSENTA_MCP_TOKEN/{n;s#<string>.*</string>#<string>(hidden)</string>#;}'
+  render_plist "${1:-web}" | sed -E '/TSENTA_MCP_TOKEN/{n;s#<string>.*</string>#<string>(hidden)</string>#;}'
 }
 
 is_loaded() { launchctl print "$DOMAIN/${1:-$LABEL}" >/dev/null 2>&1; }
@@ -156,11 +175,22 @@ is_loaded() { launchctl print "$DOMAIN/${1:-$LABEL}" >/dev/null 2>&1; }
 # `bootout`/`bootstrap` are the modern form; fall back to load/unload on
 # older macOS. Never `kickstart -k`: it reuses the old plist, so DRY_RUN or
 # token changes would silently not apply.
-do_bootstrap() { launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null || launchctl load "$PLIST"; }
-do_bootout()   { launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || launchctl unload "$PLIST" 2>/dev/null || true; }
+# do_bootstrap/do_bootout [web|worker]
+plist_of() { if [ "${1:-web}" = "worker" ]; then echo "$WORKER_PLIST"; else echo "$PLIST"; fi; }
+label_of() { if [ "${1:-web}" = "worker" ]; then echo "$WORKER_LABEL"; else echo "$LABEL"; fi; }
+do_bootstrap() { launchctl bootstrap "$DOMAIN" "$(plist_of "$1")" 2>/dev/null || launchctl load "$(plist_of "$1")"; }
+do_bootout()   { launchctl bootout "$DOMAIN/$(label_of "$1")" 2>/dev/null || launchctl unload "$(plist_of "$1")" 2>/dev/null || true; }
 
 service_pid() {
-  launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk '/^\tpid = /{print $3; exit}'
+  launchctl print "$DOMAIN/$(label_of "$1")" 2>/dev/null | awk '/^\tpid = /{print $3; exit}'
+}
+
+# (Re)load one agent: write its plist, stop it if loaded, start it.
+reload_agent() {
+  local which="$1"
+  write_plist "$which"
+  if is_loaded "$(label_of "$which")"; then do_bootout "$which"; sleep 1; fi
+  do_bootstrap "$which"
 }
 
 # The old per-app agents must be stopped and uninstalled first.
@@ -205,29 +235,32 @@ require_repo() {
 cmd_start() {
   require_repo
   check_old_agents_gone
-  is_loaded || check_port_free
-  write_plist
-  if is_loaded; then
-    info "already loaded - reloading to pick up any changes"
-    do_bootout
-    sleep 1
-  fi
-  do_bootstrap
+  is_loaded "$LABEL" || check_port_free
+  is_loaded "$LABEL" && info "already loaded - reloading to pick up any changes"
+  reload_agent web
+  reload_agent worker
   sleep 3
   cmd_status
 }
 
 cmd_stop() {
-  if is_loaded; then do_bootout; info "stopped"; else info "not running"; fi
+  local which
+  for which in worker web; do
+    if is_loaded "$(label_of "$which")"; then do_bootout "$which"; info "stopped the $which"; else info "the $which isn't running"; fi
+  done
 }
 
+# restart [web|worker]: both by default (after pulling new code both need it).
 cmd_restart() {
   [ -f "$PLIST" ] || die "not installed yet - run: ascend start"
   require_repo
   check_old_agents_gone
-  write_plist
-  if is_loaded; then do_bootout; sleep 1; fi
-  do_bootstrap
+  case "${1:-both}" in
+    web)    reload_agent web ;;
+    worker) reload_agent worker ;;
+    both)   reload_agent web; reload_agent worker ;;
+    *)      die "restart what? web, worker, or nothing for both" ;;
+  esac
   sleep 3
   cmd_status
 }
@@ -248,16 +281,23 @@ cmd_status() {
   else
     printf 'project:  \033[31m%s (not found)\033[0m\n' "$REPO"
   fi
-  if ! is_loaded; then
+  if ! is_loaded "$LABEL" && ! is_loaded "$WORKER_LABEL"; then
     printf 'service:  \033[31mnot running\033[0m\n'
     printf 'start it: ascend start\n'
     return 0
   fi
   local mode
-  mode="$(plutil -extract EnvironmentVariables.DRY_RUN raw "$PLIST" 2>/dev/null || echo true)"
+  mode="$(plutil -extract EnvironmentVariables.DRY_RUN raw "$WORKER_PLIST" 2>/dev/null || plutil -extract EnvironmentVariables.DRY_RUN raw "$PLIST" 2>/dev/null || echo true)"
   if [ "$mode" = "false" ]; then printf 'applying: \033[31mLIVE\033[0m (DRY_RUN=false)\n'; else printf 'applying: dry run (nothing is applied)\n'; fi
-  local pid; pid="$(service_pid || true)"
-  printf 'service:  \033[32mrunning\033[0m%s\n' "${pid:+ (pid $pid)}"
+  local pid which
+  for which in web worker; do
+    if is_loaded "$(label_of "$which")"; then
+      pid="$(service_pid "$which" || true)"
+      printf '%-9s \033[32mrunning\033[0m%s\n' "$which:" "${pid:+ (pid $pid)}"
+    else
+      printf '%-9s \033[31mnot running\033[0m - start it: ascend restart %s\n' "$which:" "$which"
+    fi
+  done
   printf 'http:\n'
   check_http AutoApply /autoapply/jobs/jobright
   check_http LeadPursuit /leadpursuit
@@ -277,9 +317,9 @@ cmd_status() {
 }
 
 cmd_logs() {
-  info "tailing $OUT_LOG and $ERR_LOG (Ctrl+C to stop)"
-  touch "$OUT_LOG" "$ERR_LOG"
-  tail -f "$OUT_LOG" "$ERR_LOG"
+  info "tailing the website's and the worker's logs (Ctrl+C to stop)"
+  touch "$OUT_LOG" "$ERR_LOG" "$WORKER_OUT_LOG" "$WORKER_ERR_LOG"
+  tail -f "$OUT_LOG" "$ERR_LOG" "$WORKER_OUT_LOG" "$WORKER_ERR_LOG"
 }
 
 # Live schema changes only ever go through here: back up the database
@@ -298,20 +338,20 @@ cmd_migrate() {
 
 cmd_uninstall() {
   cmd_stop
-  rm -f "$PLIST"
-  info "removed $PLIST"
+  rm -f "$PLIST" "$WORKER_PLIST"
+  info "removed $PLIST and $WORKER_PLIST"
 }
 
 case "${1:-}" in
   start)     cmd_start ;;
   stop)      cmd_stop ;;
-  restart)   cmd_restart ;;
+  restart)   shift; cmd_restart "$@" ;;
   status)    cmd_status ;;
   logs)      cmd_logs ;;
   uninstall) cmd_uninstall ;;
-  plist)     cmd_plist ;;
+  plist)     shift; cmd_plist "$@" ;;
   migrate)   shift; cmd_migrate "$@" ;;
   *)
-    sed -n '3,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1 ;;
 esac

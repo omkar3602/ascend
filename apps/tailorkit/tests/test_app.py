@@ -10,10 +10,12 @@ from apps.tailorkit.services.schema import TailorResult, Resume
 from apps.tailorkit.tests.conftest import needs_office, sample_resume
 
 
+_APP = []
+
+
 @pytest.fixture(scope="module")
 def tailorkit_app(tmp_path_factory):
-    # Built once, as the old module-level app was: create_app runs
-    # jobs.flag_orphans(), which must not catch a previous test's running job.
+    # Built once, as the old module-level app was.
     from app import create_app
     from core.db import db
     from tests.dbutil import fresh_url
@@ -22,6 +24,7 @@ def tailorkit_app(tmp_path_factory):
                      background=False, apps=["tailorkit"])
     with app.app_context():
         db.create_all()   # resume_versions (Phase 3)
+    _APP[:] = [app]
     return app
 
 
@@ -59,14 +62,16 @@ def _docx_text(path):
     return "\n".join(p.text for p in Document(path).paragraphs)
 
 
-def _wait(job_id, timeout=60):
-    end = time.time() + timeout
-    while time.time() < end:
-        job = jobs.load(job_id)
-        if job["status"] in (jobs.DONE, jobs.FAILED):
-            return job
-        time.sleep(0.2)
-    raise AssertionError("job never finished")
+def _wait(job_id):
+    """Run the queue as the worker would (Phase 4: the website only queues runs)."""
+
+    app = _APP[0]
+    with app.app_context():
+        while jobs.run_next():
+            pass
+    job = jobs.load(job_id)
+    assert job["status"] in (jobs.DONE, jobs.FAILED), job["status"]
+    return job
 
 
 @needs_office

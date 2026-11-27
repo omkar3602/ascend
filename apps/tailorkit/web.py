@@ -23,9 +23,12 @@ bp = Blueprint("tailorkit", __name__, template_folder="templates", static_folder
 
 
 def init_app(app, background):
-    with app.app_context():
-        jobs.flag_orphans()
     app.register_blueprint(bp)
+    if background:
+        # The worker (worker.py), never the website: a website restart leaves runs alone.
+        with app.app_context():
+            jobs.requeue_interrupted()
+        jobs.start_runners(app)
 
 
 @bp.before_request
