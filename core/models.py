@@ -35,6 +35,11 @@ class Company(db.Model):
     # Whether LeadPursuit's board shows it. AutoApply alone meets hundreds of
     # companies a week; only the ones you added to LeadPursuit are leads.
     on_leads_board = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # On your DreamList target list (red 1): you apply here yourself, so
+    # AutoApply never does (its target-company rule reads this flag).
+    is_target = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false(), index=True)
+    target_notes = db.Column(db.Text)
+    target_since = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -71,7 +76,12 @@ class JobPosting(db.Model):
     posted_at = db.Column(db.DateTime)               # exact post time when the source gives one
     years_min = db.Column(db.Integer)
     sponsorship = db.Column(db.String(20))
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)   # when the suite first saw it
+    closed_at = db.Column(db.DateTime)               # DreamList: when you closed its card (filled, or not for you)
+
+    @property
+    def first_seen_at(self):
+        return self.created_at
 
     company = db.relationship(Company, backref=db.backref("postings", lazy="dynamic"))
 

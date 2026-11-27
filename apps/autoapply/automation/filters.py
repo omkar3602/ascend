@@ -35,7 +35,7 @@ NO_SPONSORSHIP = "NO_SPONSORSHIP"
 # What the per-run summary counts, in display order.
 CATEGORIES = (
     "title", "location", "recency", "experience", "blocked-domain",
-    "no-apply-list", "sponsorship", "clearance", "unsupported-ats", "duplicate", "company-limit",
+    "no-apply-list", "target-company", "sponsorship", "clearance", "unsupported-ats", "duplicate", "company-limit",
 )
 
 
@@ -420,6 +420,28 @@ def rule_never_apply(c, now=None):
     return None
 
 
+# ---------------------------------------------------------------- DreamList's target companies
+
+# Companies on your DreamList target list (build plan red 1): you apply to them
+# yourself, so the automation never does. Loaded from the database at the
+# start of each pass (auto_apply_run.load_target_companies); matched on the
+# suite's normalised company name, the same key DreamList stores them by.
+_target_companies = frozenset()
+
+
+def set_target_companies(normalized_names):
+    global _target_companies
+    _target_companies = frozenset(n for n in normalized_names if n)
+
+
+def rule_target_company(c, now=None):
+    from core.companies import normalize_company_name
+
+    if c.company and normalize_company_name(c.company) in _target_companies:
+        return f"{c.company} is on your DreamList target list - you apply there yourself"
+    return None
+
+
 # ---------------------------------------------------------------- experience
 
 _NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "fifteen": 15}
@@ -602,6 +624,7 @@ def rule_unsupported_ats(c, now=None):
 RULES: list = [
     ("blocked-domain", rule_blocked_domain),
     ("no-apply-list", rule_never_apply),
+    ("target-company", rule_target_company),
     ("title", rule_title),
     ("location", rule_location),
     ("recency", rule_recency),

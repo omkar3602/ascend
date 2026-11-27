@@ -61,3 +61,10 @@
   .dl-add-form { position: fixed; left: 16px; right: 16px; top: 80px; width: auto; }
 }
 .dl-section details { margin-bottom: 16px; }
+.dl-report { margin-bottom: 20px; }
+.dl-add-inline { display: grid; gap: 8px; }
+.suite-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.suite-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--as-border); }
+.suite-list li:first-child { border-top: 0; padding-top: 0; }
+.suite-list form { margin: 0; flex: none; }
+@media (max-width: 760px) { .dl-head-actions .btn { min-height: 40px; } }

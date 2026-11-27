@@ -1,0 +1,8 @@
+{#- What an import did. `report` is imports.Report. -#}
+<section class="card dl-section dl-report">
+  <h2>What happened</h2>
+  <p>{{ report.added | length }} added{% if report.updated %} · {{ report.updated | length }} updated{% endif %} · {{ report.already | length }} already there{% if report.skipped %} · {{ report.skipped | length }} skipped{% endif %}</p>
+  {% if report.added %}<details open><summary class="small">Added</summary><ul class="dl-links">{% for x in report.added %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if report.updated %}<details><summary class="small">Updated</summary><ul class="dl-links">{% for x in report.updated %}<li>{{ x }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if report.skipped %}<details><summary class="small">Skipped, and why</summary><ul class="dl-links">{% for x, why in report.skipped %}<li>{{ x }} <span class="muted small">· {{ why }}</span></li>{% endfor %}</ul></details>{% endif %}
+</section>

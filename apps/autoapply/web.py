@@ -14,6 +14,7 @@ from apps.autoapply.automation.reminders import start_daily_reminder
 from apps.autoapply.automation.tasks import start_apply_worker
 from apps.autoapply.routes import register_blueprints
 from apps.autoapply.scrapers import SOURCES
+from core import web as core_web
 
 DEFAULT_SOURCE = next(iter(SOURCES))
 DISPLAY_TZ = ZoneInfo("America/New_York")
@@ -36,6 +37,9 @@ def init_app(app, background):
     # The schema is managed by migrations/ (flask db upgrade), not at startup.
     app.register_blueprint(bp)
     register_blueprints(app)
+    # What AutoApply offers the other apps: its role rules, so DreamList's import
+    # lists only roles you'd actually apply to (build plan red 1).
+    core_web.provide(app, "role_skip_reason", role_skip_reason)
 
     # A plist without DRY_RUN=false silently stops real applying, so say which
     # mode this process is in every time it starts.
@@ -60,3 +64,17 @@ def init_app(app, background):
             return None
         return value.replace(tzinfo=timezone.utc).astimezone(DISPLAY_TZ).strftime(fmt)
 
+
+
+def role_skip_reason(title, location="", description=None):
+    """Why AutoApply's title, US-location and experience rules would pass on a
+    role, or None if it fits. For other apps; nothing here applies anywhere."""
+    from apps.autoapply.automation import filters
+
+    cand = filters.Candidate(source="dreamlist", title=title or "", locations=[location] if location else [],
+                             description=description)
+    for rule in (filters.rule_title, filters.rule_location, filters.rule_experience):
+        reason = rule(cand)
+        if reason:
+            return reason
+    return None
