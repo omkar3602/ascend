@@ -96,16 +96,16 @@ Done when: Ascend installs once from the Tailscale HTTPS address, Today opens at
 
 Met on Nov 26: deployed at 7:41 PM; Ascend installed on Omkar's iPhone from the Tailscale address with notifications on (a test push arrived), Today opens at `/`, every app is reachable from the bottom bar and sidebar, and a tailored resume was downloaded on the iPhone.
 
-**Phase 1c: One look (added Nov 26)**
+**Phase 1c: One look (added Nov 26)** ✅ Done Nov 26
 
 Phase 1b gave every page the same frame (sidebar, bottom bar, logo, installed app), but inside it each app still has its own look: AutoApply is light, LeadPursuit and TailorKit are dark, and only Today and the DreamList placeholder use the design tokens. Discover was built in LeadPursuit's style, not its mockup. This phase puts every page on `docs/design/tokens.md` and the mockups, with no new features, before red 2, so DreamList (which copies LeadPursuit's board) is built once in the final look.
 
 - [x] One stylesheet base on the tokens (`--as-*` in `core/static/shell.css`; the base is `core/static/base.css`, plus error and success colours added to the tokens): fonts, colours, cards, buttons, tables, forms and flashes that every app's pages use, in light ("Original") and dark ("Midnight") following the system; each app's own CSS keeps only what is specific to it
-- [ ] AutoApply on the tokens: swipe, the source tabs, History, Auto History and runs (mockups `phone-autoapply-*`, `laptop-autoapply-*`)
+- [x] AutoApply on the tokens: swipe, the source tabs, History, Auto History and runs (mockups `phone-autoapply-*`, `laptop-autoapply-*`) (the runs page follows the mockup's layout with existing data only: no Pause or Run now, and no never-apply card until red 1)
 - [x] LeadPursuit on the tokens: the board, lead and company pages, Find startups, Import, and Discover matched to its mockups (`phone-discover-*`, `laptop-discover-*`) (its own variables point at the tokens, generic rules moved to `core/static/base.css`; Discover is a table on laptops and a card per lead on phones, as in the mockups, keeping the plan's checkboxes and LeadPursuit's own tabs)
 - [x] TailorKit on the tokens: Tailor, a tailored resume, and Base resume (on `core/static/base.css`, following the system's light or dark)
-- [ ] Drop the per-app theme forcing (`as-theme-light` / `as-theme-dark`): every page follows the system's light or dark setting
-- [ ] Check every page at 360, 390 and 1440 px in both themes, with no sideways page scroll, as in Phase 1b
+- [x] Drop the per-app theme forcing (`as-theme-light` / `as-theme-dark`): every page follows the system's light or dark setting
+- [x] Check every page at 360, 390 and 1440 px in both themes, with no sideways page scroll, as in Phase 1b (all 19 pages, 114 checks, on copies of the live data)
 
 Done when: every page of every app uses the tokens in both themes and matches its mockup where one exists, with no new features and every test passing.
 

@@ -1,37 +1,77 @@
 {% extends "autoapply/base.html" %}
-{% block title %}Auto-Apply Runs · AutoApply{% endblock %}
-
+{% block title %}Hourly runs · AutoApply{% endblock %}
+{#- Laid out as docs/design/mockups/*-autoapply-*, with existing data only (Phase 1c adds no features):
+    no Pause or Run now buttons, and no never-apply list until red 1. -#}
 {% block content %}
-<div class="tab-header">
-  <h1>Auto-Apply Runs</h1>
-  <a class="link-btn" href="{{ url_for('history.auto_history') }}">&larr; History</a>
-</div>
+<div class="runs-page">
+  <header class="runs-head">
+    <div>
+      <p class="runs-eyebrow">AutoApply</p>
+      <h1 class="runs-title">Hourly runs</h1>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('history.auto_history') }}">Auto History</a>
+  </header>
 
-<div class="table-scroll">
-<table class="history-table">
-  <thead>
-    <tr><th>Started</th><th>Mode</th><th>Status</th><th>Found</th><th>Passed</th><th title="Passed every rule but left out because a cap (per run, daily or balance) was full">Not applied (cap)</th><th>Applied / would</th><th>Median age</th><th>Failed</th><th>Needs you</th><th>Skipped by rule</th><th></th></tr>
-  </thead>
-  <tbody>
-    {% for run in runs %}
-    <tr>
-      <td>{{ run.started_at | local_dt or "—" }}</td>
-      <td>{{ "DRY RUN" if run.dry_run else "Live" }}{{ " · manual" if run.trigger == "manual" else "" }}</td>
-      <td>{{ run.status }}</td>
-      <td>{{ run.found }}</td>
-      <td>{{ run.passed }}</td>
-      <td>{{ run.capped or '—' }}</td>
-      <td>{{ run.would_apply if run.dry_run else run.applied }}</td>
-      <td>{{ run.median_age_min ~ 'm' if run.median_age_min is not none else '—' }}</td>
-      <td>{{ run.failed }}</td>
-      <td>{{ run.needs_you }}</td>
-      <td class="history-detail">{% for k, v in run.skipped.items() %}{{ k }} {{ v }}{{ ", " if not loop.last }}{% else %}—{% endfor %}</td>
-      <td><a href="{{ url_for('history.auto_run', run_id=run.id) }}">Details</a></td>
-    </tr>
-    {% else %}
-    <tr><td colspan="12" class="empty-state">No runs yet.</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
+  <div class="runs-stats">
+    <div class="runs-stat runs-stat-hero">
+      <span class="runs-stat-label">{% if summary.dry_run %}Dry run: nothing is applied{% else %}Live: DRY_RUN off{% endif %}</span>
+      <span class="runs-stat-value">{{ summary.applied_today }} of {{ summary.daily_cap }}</span>
+      <span class="runs-stat-detail">applied today</span>
+    </div>
+    <div class="runs-stat">
+      <span class="runs-stat-label">Next run</span>
+      <span class="runs-stat-value">{{ summary.next_run_at | local_dt("%-I:%M %p") if summary.next_run_at else "—" }}</span>
+      <span class="runs-stat-detail">6 AM to 11 PM, every hour</span>
+    </div>
+    <a class="runs-stat" href="{{ summary.needs_you_url }}">
+      <span class="runs-stat-label">Waiting on you</span>
+      <span class="runs-stat-value">{{ summary.needs_you }}</span>
+      <span class="runs-stat-detail">Tsenta questions to answer</span>
+    </a>
+  </div>
+
+  <div class="runs-grid">
+    <section class="runs-section">
+      <h2>Recent runs</h2>
+      <div class="table-scroll">
+      <table class="history-table">
+        <thead>
+          <tr><th>Started</th><th>Mode</th><th>Status</th><th>Found</th><th>Passed</th><th title="Passed every rule but left out because a cap (per run, daily or balance) was full">Not applied (cap)</th><th>Applied / would</th><th>Median age</th><th>Failed</th><th>Needs you</th><th>Skipped by rule</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for run in runs %}
+          <tr>
+            <td>{{ run.started_at | local_dt or "—" }}</td>
+            <td>{{ "DRY RUN" if run.dry_run else "Live" }}{{ " · manual" if run.trigger == "manual" else "" }}</td>
+            <td><span class="run-status run-status-{{ run.status }}">{{ run.status }}</span></td>
+            <td>{{ run.found }}</td>
+            <td>{{ run.passed }}</td>
+            <td>{{ run.capped or '—' }}</td>
+            <td>{{ run.would_apply if run.dry_run else run.applied }}</td>
+            <td>{{ run.median_age_min ~ 'm' if run.median_age_min is not none else '—' }}</td>
+            <td>{{ run.failed }}</td>
+            <td>{{ run.needs_you }}</td>
+            <td class="history-detail">{% for k, v in run.skipped.items() %}{{ k }} {{ v }}{{ ", " if not loop.last }}{% else %}—{% endfor %}</td>
+            <td><a href="{{ url_for('history.auto_run', run_id=run.id) }}">Details</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="12" class="empty-state">No runs yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <aside class="runs-why">
+      <h2>Why jobs were skipped</h2>
+      {% if skipped %}
+      <p class="muted small">In the latest run:</p>
+      <div class="runs-chips">{% for reason, n in skipped %}<span class="runs-chip">{{ reason }} · {{ n }}</span>{% endfor %}</div>
+      {% else %}
+      <p class="muted small">Nothing skipped in the latest run.</p>
+      {% endif %}
+      <p class="muted small">Everything here was applied by the automation, kept apart from what you send by hand in DreamList.</p>
+    </aside>
+  </div>
 </div>
 {% endblock %}

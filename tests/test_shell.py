@@ -14,9 +14,9 @@ NAV = [("Today", "/"), ("LeadPursuit", "/leads"), ("DreamList", "/dream/"), ("Ta
 # A page of each app, the nav item it marks, its forced theme, and its own tabs (kept at the top).
 PAGES = [
     ("/", "/", None, []),
-    ("/swipe", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
-    ("/history", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
-    ("/history/auto/runs", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
+    ("/swipe", "/swipe", None, ["Swipe mode", "History", "Auto History"]),
+    ("/history", "/swipe", None, ["Swipe mode", "History", "Auto History"]),
+    ("/history/auto/runs", "/swipe", None, ["Swipe mode", "History", "Auto History"]),
     ("/leads", "/leads", None, ["Leads", "Discover", "Find"]),
     ("/leads/discover", "/leads", None, ["Leads", "Discover", "Find"]),
     ("/leads/import", "/leads", None, ["Leads", "Discover", "Find"]),
@@ -106,8 +106,16 @@ def test_old_autoapply_pwa_files_are_gone(client):
 
 
 @pytest.mark.parametrize("path, own_css", [("/resume/", "/resume/static/style.css"), ("/resume/library", "/resume/static/style.css"),
-                                           ("/leads", "/leads/static/css/style.css"), ("/leads/discover", "/leads/static/css/style.css")])
+                                           ("/leads", "/leads/static/css/style.css"), ("/leads/discover", "/leads/static/css/style.css"),
+                                           ("/swipe", "/static/css/style.css"), ("/history/auto/runs", "/static/css/style.css")])
 def test_restyled_apps_load_the_shared_base(client, path, own_css):
     """Phase 1c: an app on the tokens loads core/static/base.css before its own CSS."""
     html = client.get(path).get_data(as_text=True)
     assert html.index('href="/core/static/base.css"') < html.index(f'href="{own_css}"')
+
+
+def test_the_runs_page_has_the_mockups_summary_and_no_new_controls(client):
+    html = client.get("/history/auto/runs").get_data(as_text=True)
+    assert "Hourly runs" in html and "applied today" in html and "Next run" in html and "Waiting on you" in html
+    assert "Why jobs were skipped" in html
+    assert "Run now" not in html and "Pause" not in html  # Phase 1c restyles; it adds no controls

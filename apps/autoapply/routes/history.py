@@ -62,8 +62,12 @@ def auto_history():
 @history_bp.get("/auto/runs")
 def auto_runs():
     """Every scheduler pass, newest first (dry runs included, marked)."""
+    from apps.autoapply import today
+
     runs = AutoApplyRun.query.order_by(AutoApplyRun.started_at.desc()).limit(200).all()
-    return render_template("autoapply/auto_runs.html", runs=runs)
+    latest = runs[0] if runs else None
+    skipped = sorted(latest.skipped.items(), key=lambda kv: -kv[1]) if latest else []
+    return render_template("autoapply/auto_runs.html", runs=runs, summary=today.summary(), skipped=skipped)
 
 
 @history_bp.get("/auto/runs/<int:run_id>")

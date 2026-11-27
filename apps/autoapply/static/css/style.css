@@ -1,55 +1,27 @@
+/* AutoApply: only what's specific to it. The page, header, tabs, buttons and
+   fields come from core/static/base.css. Its own variables point at the
+   design tokens (--as-*, light or dark with the system). */
 :root {
-  --text: #1a1a1a;
-  --muted: #6b6b6b;
-  --border: #e5e5e5;
-  --bg: #fafafa;
-  --card-radius: 14px;
-  --btn-radius: 8px;
+  --text: var(--as-ink);
+  --muted: var(--as-body);
+  --border: var(--as-border);
+  --bg: var(--as-page);
+  --card-radius: 16px;
+  --btn-radius: 10px;
 
-  --c0-bg: #d7f5e3; --c0-border: #b7e8ca;
-  --c1-bg: #fbdde3; --c1-border: #f4c0cb;
-  --c2-bg: #fbf0c9; --c2-border: #f0e0a0;
-  --c3-bg: #e6def9; --c3-border: #d3c4f2;
-  --c4-bg: #fbe4cf; --c4-border: #f2cca8;
-  --c5-bg: #d9ecfb; --c5-border: #b9dcf5;
+  /* The swipe cards' colours: palette tints mixed into the card colour, so they work on light and dark. */
+  --c0-bg: color-mix(in srgb, var(--as-success) 16%, var(--as-card)); --c0-border: color-mix(in srgb, var(--as-success) 35%, var(--as-card));
+  --c1-bg: color-mix(in srgb, var(--as-error) 14%, var(--as-card));   --c1-border: color-mix(in srgb, var(--as-error) 32%, var(--as-card));
+  --c2-bg: color-mix(in srgb, #D69E2E 18%, var(--as-card));           --c2-border: color-mix(in srgb, #D69E2E 38%, var(--as-card));
+  --c3-bg: color-mix(in srgb, var(--as-app-tailorkit) 14%, var(--as-card)); --c3-border: color-mix(in srgb, var(--as-app-tailorkit) 32%, var(--as-card));
+  --c4-bg: color-mix(in srgb, var(--as-warm) 14%, var(--as-card));    --c4-border: color-mix(in srgb, var(--as-warm) 32%, var(--as-card));
+  --c5-bg: color-mix(in srgb, var(--as-accent) 14%, var(--as-card));  --c5-border: color-mix(in srgb, var(--as-accent) 32%, var(--as-card));
 }
 
-* { box-sizing: border-box; }
 
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  color: var(--text);
-  background: var(--bg);
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  padding: 16px 32px;
-  background: #fff;
-  border-bottom: 1px solid var(--border);
-}
-
-.brand { font-weight: 700; font-size: 18px; white-space: nowrap; }
-
-/* flex-wrap + row-gap, not a forced single line: the tab count has grown
-   past what one row fits at common laptop widths (8 tabs + the notif bell
-   by 2026-10-19), and without this each tab's own label text was wrapping
-   mid-word inside its pill instead of the row wrapping cleanly as a whole. */
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; row-gap: 6px; }
-
-.tab-link {
-  padding: 8px 14px;
-  border-radius: 8px;
-  text-decoration: none;
-  color: var(--muted);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.tab-link.active { background: #111; color: #fff; }
-.tab-link:hover:not(.active) { background: #f0f0f0; }
+.brand { color: var(--as-app-autoapply); }
+/* AutoApply has many tabs: on a laptop the row wraps instead of scrolling. */
+.tabs { flex-wrap: wrap; row-gap: 6px; overflow-x: visible; }
 
 .topbar-actions { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 4px; }
 
@@ -63,7 +35,7 @@ body {
   border-radius: 8px;
   cursor: pointer;
 }
-.notif-btn:hover { background: #f0f0f0; }
+.notif-btn:hover { background: var(--as-row); }
 .notif-btn[hidden] { display: none; }
 
 .settings-wrap { position: relative; }
@@ -77,13 +49,13 @@ body {
   cursor: pointer;
   color: var(--muted);
 }
-.settings-btn:hover { background: #f0f0f0; }
+.settings-btn:hover { background: var(--as-row); }
 .settings-panel {
   position: absolute;
   top: 48px;
   right: 0;
   z-index: 20;
-  background: #fff;
+  background: var(--as-card);
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
   padding: 14px 16px;
@@ -117,7 +89,7 @@ body {
 .sync-pill {
   font-size: 13px;
   color: var(--muted);
-  background: #eee;
+  background: var(--as-row);
   padding: 4px 10px;
   border-radius: 999px;
 }
@@ -132,9 +104,10 @@ body {
 
 .card {
   position: relative;
+  padding: 0; /* the job card pads its own sections; the base card's padding would inset its footer */
   border-radius: var(--card-radius);
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--as-card);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -165,7 +138,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.72);
+  background: color-mix(in srgb, var(--as-card) 72%, transparent);
   z-index: 5;
 }
 .card-loading-overlay { border-radius: var(--card-radius); color: var(--text); }
@@ -175,7 +148,7 @@ body {
 
 .sync-error {
   font-size: 13px;
-  color: #b3261e;
+  color: var(--as-error);
 }
 
 .card-color-0 { background: var(--c0-bg); }
@@ -189,20 +162,20 @@ body {
 .location { font-weight: 600; font-size: 14px; }
 .badge-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .badge {
-  background: rgba(0,0,0,0.08);
+  background: color-mix(in srgb, var(--as-ink) 8%, transparent);
   padding: 2px 8px;
   border-radius: 999px;
   font-weight: 600;
 }
 .badge-board {
-  background: #1a1a1a;
-  color: #fff;
-  border: 1px solid #1a1a1a;
+  background: var(--as-ink);
+  color: var(--as-page);
+  border: 1px solid var(--as-ink);
 }
 .badge-board-unknown {
   background: transparent;
   color: var(--muted);
-  border: 1px dashed rgba(0,0,0,0.25);
+  border: 1px dashed color-mix(in srgb, var(--as-ink) 25%, transparent);
 }
 
 .card-title {
@@ -219,8 +192,8 @@ body {
 .tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px 0; }
 .tag {
   font-size: 12px;
-  background: rgba(255,255,255,0.6);
-  border: 1px solid rgba(0,0,0,0.08);
+  background: color-mix(in srgb, var(--as-card) 60%, transparent);
+  border: 1px solid color-mix(in srgb, var(--as-ink) 8%, transparent);
   padding: 3px 9px;
   border-radius: 999px;
   color: var(--text);
@@ -229,12 +202,12 @@ body {
 .card-links { padding: 12px 16px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .link-btn { font-size: 13px; color: var(--text); text-decoration: none; font-weight: 600; }
 .link-btn:hover { text-decoration: underline; }
-.link-btn + .link-btn { padding-left: 10px; border-left: 1px solid rgba(0,0,0,0.15); }
+.link-btn + .link-btn { padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--as-ink) 15%, transparent); }
 
 .card-footer {
   margin-top: auto;
   padding: 16px;
-  background: #fff;
+  background: var(--as-card);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -245,8 +218,8 @@ body {
 .company-avatar {
   width: 28px; height: 28px;
   border-radius: 6px;
-  background: #111;
-  color: #fff;
+  background: var(--as-ink);
+  color: var(--as-page);
   display: flex; align-items: center; justify-content: center;
   font-size: 13px; font-weight: 700;
   flex-shrink: 0;
@@ -255,23 +228,15 @@ body {
 
 .card-buttons { display: flex; gap: 8px; flex-shrink: 0; }
 
-.btn {
-  border: none;
-  border-radius: var(--btn-radius);
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn-pass { background: #fff; border: 1px solid #ccc; color: var(--text); }
-.btn-pass:hover { background: #f5f5f5; }
-.btn-apply { background: #111; color: #fff; }
-.btn-apply:hover { background: #000; }
+/* The job cards' own buttons (smaller than the base's .btn). */
+.card-buttons .btn, .detail-actions .btn { min-height: 40px; padding: 8px 16px; font-size: 14px; }
+.btn-pass { background: var(--as-card); border: 1px solid var(--as-button-border); color: var(--text); }
+.btn-pass:hover { background: var(--as-row); }
+.btn-apply { background: var(--as-ink); color: var(--as-page); }
+.btn-apply:hover { background: var(--as-ink); }
 .btn-apply:disabled { opacity: 0.6; cursor: default; }
-.btn-secondary { background: #fff; border: 1px solid #ccc; }
-.btn-primary { background: #111; color: #fff; text-decoration: none; display: inline-block; }
 
-.error-msg { padding: 0 16px 12px; color: #b3261e; font-size: 12px; }
+.error-msg { padding: 0 16px 12px; color: var(--as-error); font-size: 12px; }
 
 .empty-state { color: var(--muted); padding: 40px 0; grid-column: 1 / -1; text-align: center; }
 
@@ -344,8 +309,8 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-.swipe-stamp-pass { right: 5%; color: #b3261e; border-color: #b3261e; transform: rotate(18deg); }
-.swipe-stamp-apply { left: 5%; color: #1e7a3e; border-color: #1e7a3e; transform: rotate(-18deg); }
+.swipe-stamp-pass { right: 5%; color: var(--as-error); border-color: var(--as-error); transform: rotate(18deg); }
+.swipe-stamp-apply { left: 5%; color: var(--as-success); border-color: var(--as-success); transform: rotate(-18deg); }
 
 .swipe-title {
   padding: 10px 16px 0;
@@ -364,17 +329,17 @@ body {
      show through instead of the browser's default gray, so the scrollbar
      blends into whichever card it's on - only the thumb needs a color. */
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.22) transparent;
+  scrollbar-color: color-mix(in srgb, var(--as-ink) 22%, transparent) transparent;
 }
 .swipe-body .description { margin: 8px 0 16px; }
 
 .swipe-body::-webkit-scrollbar { width: 8px; }
 .swipe-body::-webkit-scrollbar-track { background: transparent; }
 .swipe-body::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.22);
+  background: color-mix(in srgb, var(--as-ink) 22%, transparent);
   border-radius: 999px;
 }
-.swipe-body::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.35); }
+.swipe-body::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--as-ink) 35%, transparent); }
 
 .swipe-empty {
   color: var(--muted);
@@ -395,7 +360,7 @@ body {
   height: 84px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--as-card);
   font-size: 22px;
   display: flex;
   align-items: center;
@@ -405,8 +370,8 @@ body {
   color: var(--text);
 }
 .swipe-btn:disabled { opacity: 0.4; cursor: default; }
-.swipe-btn-pass { color: #b3261e; }
-.swipe-btn-apply { color: #1e7a3e; }
+.swipe-btn-pass { color: var(--as-error); }
+.swipe-btn-apply { color: var(--as-success); }
 .swipe-btn-link { width: 56px; height: 56px; font-size: 17px; color: var(--muted); align-self: center; }
 .swipe-btn-undo {
   position: absolute;
@@ -437,7 +402,7 @@ body {
 /* Wide tables scroll inside their box at every width, so the page never scrolls sideways
    (the suite sidebar leaves a laptop 220px narrower). */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.history-table { width: 100%; border-collapse: collapse; background: #fff; }
+.history-table { width: 100%; border-collapse: collapse; background: var(--as-card); border: 1px solid var(--border); border-radius: 14px; }
 .history-table th, .history-table td {
   text-align: left;
   padding: 10px 12px;
@@ -446,9 +411,9 @@ body {
 }
 .history-table th:first-child, .history-table td:first-child { width: 1%; padding-right: 0; }
 .status-badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.status-applied { background: #d7f5e3; }
-.status-passed { background: #eee; color: var(--muted); }
-.status-apply_failed { background: #fbdde3; color: #b3261e; }
+.status-applied { background: var(--as-success-fill); color: var(--as-success); }
+.status-passed { background: var(--as-row); color: var(--muted); }
+.status-apply_failed { background: var(--as-error-fill); color: var(--as-error); }
 .history-detail { color: var(--muted); font-size: 13px; max-width: 320px; }
 
 /* Phone layout: two rows. Brand + the gear/bell on top; under them the
@@ -519,4 +484,33 @@ body {
   }
 
   .swipe-btn-undo { width: 38px; height: 38px; font-size: 16px; }
+}
+
+/* Hourly runs, laid out as docs/design/mockups/*-autoapply-*. */
+.runs-page { display: flex; flex-direction: column; gap: 24px; }
+.runs-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.runs-eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--as-app-autoapply); }
+.runs-title { margin: 0; font: 700 40px/1.1 var(--as-font-heading); }
+.runs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.runs-stat { display: flex; flex-direction: column; gap: 6px; padding: 20px; background: var(--as-card); border: 1px solid var(--border); border-radius: 16px; color: var(--text); text-decoration: none; }
+a.runs-stat:hover { color: var(--text); border-color: var(--as-accent); }
+.runs-stat-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.runs-stat-value { font: 700 28px/1.15 var(--as-font-heading); }
+.runs-stat-detail { font-size: 14px; color: var(--muted); }
+.runs-stat-hero { background: var(--as-hero-bg); border-color: transparent; color: var(--as-hero-text); }
+.runs-stat-hero .runs-stat-label { color: #9DB9F7; }
+.runs-stat-hero .runs-stat-detail { color: var(--as-hero-sub); }
+/* The runs table has 12 columns, so it keeps the full width and the skip reasons sit below it. */
+.runs-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.runs-section h2, .runs-why h2 { margin: 0 0 12px; font: 700 22px/1.2 var(--as-font-heading); }
+.runs-why { padding: 20px; background: var(--as-card); border: 1px solid var(--border); border-radius: 16px; }
+.runs-why p { margin: 0 0 10px; }
+.runs-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.runs-chip { padding: 4px 12px; border-radius: 999px; background: var(--as-accent-fill); color: var(--as-accent-text); font-size: 13px; font-weight: 600; }
+.run-status { font-weight: 600; }
+.run-status-done { color: var(--as-success); }
+.run-status-failed { color: var(--as-error); }
+@media (max-width: 899px) {
+  .runs-title { font-size: 32px; }
+  .runs-stats { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
