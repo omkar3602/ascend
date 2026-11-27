@@ -39,6 +39,10 @@ h1, h2 { font-family: var(--as-font-heading); font-weight: 700; margin: 0; }
   gap: 6px;
 }
 .page-head h1 { font-size: 40px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* The reminders bell (core/static/push.js shows it once it knows the state). */
+.bell { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--as-button-border); background: var(--as-card); font-size: 20px; cursor: pointer; }
+.bell:hover { border-color: var(--as-accent); }
 
 /* Cards */
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }

@@ -26,8 +26,9 @@ from zoneinfo import ZoneInfo
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation import candidates as cand_mod
-from apps.autoapply.automation import filters, push, schedule_state, tsenta_mcp
+from apps.autoapply.automation import filters, schedule_state, tsenta_mcp
 from apps.autoapply.automation.tsenta_oauth import NeedsLogin, find_needs_login
+from core import push
 from apps.autoapply.db import db
 from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
 
