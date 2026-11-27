@@ -11,9 +11,13 @@ Since Phase 3 every app shares one database, named by DATABASE_URL in .env
 The shared tables (companies, job postings, applications, resume versions) are
 in core/models.py.
 
-`python app.py` runs it (the launchd service started by ./ascend does this).
-Tests and tools call create_app(apps=[...], background=False) to build only
-the app they need, with no worker threads.
+`python app.py` runs the website (launchd agent com.ascend.server). Since
+Phase 4 the background work (AutoApply's apply worker, reminder and hourly
+scheduler, LeadPursuit's morning reminder, TailorKit's tailoring runs) runs in
+a second process, `python worker.py` (com.ascend.worker), so restarting the
+website never interrupts an apply pass or a tailoring run. Both are started
+by ./ascend. Tests and tools call create_app(apps=[...]) to build only the
+app they need, with no background work.
 """
 import logging
 import os
@@ -92,10 +96,11 @@ def engine_options(url):
 def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
     """apps picks which apps to mount (all of them by default).
 
-    background=True starts AutoApply's worker threads (apply worker, daily
-    reminder, hourly scheduler). Only the service entry point at the bottom
-    of this file does that, so tools, tests and `flask db ...` commands never
-    start a second scheduler next to the running service.
+    background=True starts every app's background work (AutoApply's apply
+    worker, reminder and hourly scheduler; LeadPursuit's morning reminder;
+    TailorKit's tailoring queue). Only worker.py does that, so the website,
+    tools, tests and `flask db ...` commands never start a second scheduler
+    next to the running worker.
     config_overrides is applied last; tests use it to point
     SQLALCHEMY_DATABASE_URI at a temporary database.
     """
@@ -150,9 +155,7 @@ if __name__ == "__main__":
     debug = os.environ.get("ASCEND_DEBUG", "").lower() == "true"
     port = int(os.environ.get("PORT", "8000"))
     # threaded=True so a slow request (a big import, a PDF build) never blocks
-    # the rest of the suite.
-    # The service: the only place background threads start (AUTOAPPLY_NO_BACKGROUND=1 turns them off).
-    background = os.environ.get("AUTOAPPLY_NO_BACKGROUND") != "1"
-    app = create_app(background=background)
+    # the rest of the suite. No background work here: that's worker.py's.
+    app = create_app(background=False)
     migrations.warn_if_behind(app)  # says so loudly; never migrates by itself
     app.run(debug=debug, use_reloader=False, port=port, threaded=True)

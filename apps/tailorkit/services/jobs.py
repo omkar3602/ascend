@@ -8,8 +8,9 @@
 
 The folders are the history. Since Phase 3 each run also has a row in the
 suite's resume_versions table (core.ResumeVersion), kept in step with job.json
-by record(), so other apps can find a company's tailored resumes. Each job
-runs on its own thread; the page polls job.json until it's done.
+by record(), so other apps can find a company's tailored resumes. Since
+Phase 4 those rows are also the queue: the website creates a run, the worker
+process runs it (see "the queue" below); the page polls job.json until it's done.
 """
 import json
 import logging
@@ -18,10 +19,11 @@ import re
 import secrets
 import shutil
 import threading
-from contextlib import nullcontext
+import time
 from datetime import datetime, timezone
 
-from flask import current_app, has_app_context
+from flask import has_app_context
+from sqlalchemy import update
 
 from apps.tailorkit import config
 from apps.tailorkit.services import library, tailor
@@ -33,8 +35,6 @@ log = logging.getLogger(__name__)
 
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
 _write_lock = threading.Lock()
-# LibreOffice and the model calls are the slow parts; two at once is plenty.
-_slots = threading.BoundedSemaphore(2)
 
 
 def _dir(job_id):
@@ -163,27 +163,86 @@ def create(job_description, instructions, parent_id=None, email="", projects=Non
         "posting_id": posting_id,
     }
     _save(job)
-    record(job)
-    app = current_app._get_current_object() if has_app_context() else None
-    threading.Thread(target=_run, args=(job_id, app), daemon=True, name=f"job-{job_id}").start()
+    record(job)   # its queued row is what the worker picks up
     return job_id
 
 
-def _run(job_id, app=None):
-    # The run's own app context, so record() can write its row from this thread.
-    with app.app_context() if app is not None else nullcontext():
-        _run_job(job_id)
+# --- the queue (Phase 4) ------------------------------------------------------
+# The website only creates runs. The worker process (worker.py) runs them:
+# RUNNERS threads each claim the oldest queued resume_versions row and run it,
+# so a website restart never interrupts a run.
+
+RUNNERS = 2           # LibreOffice and the model calls are the slow parts; two at once is plenty
+POLL_INTERVAL_S = 2
 
 
-def _run_job(job_id):
+def _claim():
+    """Move the oldest queued run to running and return its id, or None.
+    The conditional update means two runners can never take the same run."""
+    while True:
+        row = (ResumeVersion.query.filter_by(status=QUEUED)
+               .order_by(ResumeVersion.created_at, ResumeVersion.id).first())
+        if row is None:
+            db.session.rollback()
+            return None
+        taken = db.session.execute(
+            update(ResumeVersion).where(ResumeVersion.id == row.id, ResumeVersion.status == QUEUED)
+            .values(status=RUNNING)).rowcount
+        db.session.commit()
+        if taken == 1:
+            return row.run_id
+
+
+def run_next():
+    """Run the oldest queued run to the end, in this thread. Returns its id,
+    or None when the queue is empty. Needs an app context."""
+    job_id = _claim()
+    if job_id is None:
+        return None
     job = load(job_id)
-    with _slots:
-        _update(job, status=RUNNING)
-        try:
-            _work(job)
-        except Exception as exc:  # noqa: BLE001 - shown on the page, never raised
-            log.exception("job %s failed", job_id)
-            _update(job, status=FAILED, error=str(exc), step="Failed")
+    if job is None:   # its folder was deleted while it waited
+        ResumeVersion.query.filter_by(run_id=job_id).delete()
+        db.session.commit()
+        return job_id
+    _update(job, status=RUNNING)
+    try:
+        _work(job)
+    except Exception as exc:  # noqa: BLE001 - shown on the page, never raised
+        log.exception("job %s failed", job_id)
+        _update(job, status=FAILED, error=str(exc), step="Failed")
+    return job_id
+
+
+def requeue_interrupted():
+    """At worker start: a run left running by a worker restart goes back in
+    the queue and starts over (a run is safe to repeat: nothing was sent
+    anywhere). Runs whose row is missing get one."""
+    for job in all_jobs():
+        if job["status"] == RUNNING:
+            _update(job, status=QUEUED, step="Waiting to start again (the worker restarted)")
+        elif job["status"] == QUEUED:
+            record(job)
+
+
+def start_runners(app):
+    """The worker's tailoring threads. Safe to call more than once."""
+    if getattr(start_runners, "started", False):
+        return
+    start_runners.started = True
+
+    def runner():
+        with app.app_context():
+            while True:
+                try:
+                    if run_next() is None:
+                        time.sleep(POLL_INTERVAL_S)
+                except Exception:  # noqa: BLE001 - a runner must never die
+                    db.session.rollback()
+                    log.exception("[tailorkit] runner error - backing off")
+                    time.sleep(POLL_INTERVAL_S * 5)
+
+    for n in range(RUNNERS):
+        threading.Thread(target=runner, daemon=True, name=f"tailorkit-runner-{n}").start()
 
 
 def _work(job):
@@ -219,10 +278,3 @@ def _work(job):
     with open(os.path.join(out_dir, "resume.json"), "w") as fh:
         json.dump(resume, fh, indent=2)
     _update(job, status=DONE, step="Done", pages=pages, level=level, notes=notes + fit_notes)
-
-
-def flag_orphans():
-    """A job left queued/running by a restart will never finish - say so."""
-    for job in all_jobs():
-        if job["status"] in (QUEUED, RUNNING):
-            _update(job, status=FAILED, step="Failed", error="Interrupted by an app restart - run it again.")

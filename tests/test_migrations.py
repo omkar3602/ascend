@@ -123,6 +123,10 @@ def test_background_threads_start_only_when_asked(monkeypatch, url):
     started = []
     for name in ("start_apply_worker", "start_daily_reminder", "start_auto_apply_schedule"):
         monkeypatch.setattr(autoapply_web, name, lambda app, name=name: started.append(name))
+    from apps.leadpursuit import web as leadpursuit_web
+    from apps.tailorkit.services import jobs
+    monkeypatch.setattr(leadpursuit_web.DailyJob, "start", lambda self, app: None)
+    monkeypatch.setattr(jobs, "start_runners", lambda app: None)
     config = {"SQLALCHEMY_DATABASE_URI": url}
     create_app(config)
     assert started == []  # tools, tests and `flask db ...` never start a second scheduler
