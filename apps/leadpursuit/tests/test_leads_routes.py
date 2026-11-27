@@ -180,11 +180,12 @@ def test_board_cards_open_the_lead_in_the_drawer(client, app):
     assert "Log it" in pane and "History" in pane and "Edit details" in pane
 
 
-def test_navbar_is_leads_and_find(client, app):
+def test_navbar_is_leads_discover_and_find(client, app):
     body = client.get("/leads").get_data(as_text=True)
-    nav = body[body.index('<nav class="tabs">'):body.index("</nav>")]
-    labels = [label for label in ("Leads", "Find", "Drafts", "Inbox", "Settings") if f"<span>{label}</span>" in nav]
-    assert sorted(labels, key=nav.index) == ["Leads", "Find"]
+    start = body.index('<nav class="tabs">')  # LeadPursuit's own tabs, after the suite sidebar
+    nav = body[start:body.index("</nav>", start)]
+    labels = [label for label in ("Leads", "Discover", "Find", "Drafts", "Inbox", "Settings") if f"<span>{label}</span>" in nav]
+    assert sorted(labels, key=nav.index) == ["Leads", "Discover", "Find"]
 
 
 def test_leaving_follow_up_removes_the_due_tag(client, app):

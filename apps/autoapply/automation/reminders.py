@@ -66,7 +66,7 @@ def start_daily_reminder(app):
                         schedule_state.save(STATE_KEY, _last_fired_date.isoformat())
                         sent, failed, pruned = push.send_to_all(
                             "Time to apply",
-                            "New listings are waiting in Auto Apply - go swipe through today's batch.",
+                            "New listings are waiting in AutoApply - go swipe through today's batch.",
                             url="/swipe",
                         )
                         app.logger.info(

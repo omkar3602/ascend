@@ -434,6 +434,9 @@ body {
 /* History */
 .filters { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .filters select { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); }
+/* Wide tables scroll inside their box at every width, so the page never scrolls sideways
+   (the suite sidebar leaves a laptop 220px narrower). */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .history-table { width: 100%; border-collapse: collapse; background: #fff; }
 .history-table th, .history-table td {
   text-align: left;
@@ -498,9 +501,10 @@ body {
      card used on desktop), and only trim a little off .content's 16px side
      padding as breathing room around it rather than running the card
      edge-to-edge. 156px = topbar height (92px at this breakpoint) +
-     .content's top/bottom padding (16px + 48px) above. */
+     .content's top/bottom padding (16px + 48px) above, and the suite's bottom
+     tab bar (core/static/shell.css) takes its own height off the bottom. */
   .swipe-page {
-    min-height: calc(95dvh - 156px);
+    min-height: calc(95dvh - 156px - var(--as-bar-height, 0px) - env(safe-area-inset-bottom));
   }
   .swipe-deck {
     width: calc(90% + 12px);

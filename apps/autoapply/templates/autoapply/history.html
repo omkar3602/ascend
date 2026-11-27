@@ -1,5 +1,5 @@
 {% extends "autoapply/base.html" %}
-{% block title %}History · Auto Apply{% endblock %}
+{% block title %}History · AutoApply{% endblock %}
 
 {% block content %}
 <div class="tab-header">
@@ -23,6 +23,7 @@
   <button type="button" class="btn btn-secondary" id="export-links-btn" disabled>Export Selected Links</button>
 </form>
 
+<div class="table-scroll">
 <table class="history-table" id="history-table">
   <thead>
     <tr>
@@ -53,6 +54,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}
 
 {% block scripts %}

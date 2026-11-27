@@ -96,6 +96,10 @@ input[type=file] { font-size: 14px; color: var(--muted); }
 .table th, .table td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .table th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 .row-actions { display: flex; gap: 14px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+/* Tables scroll sideways inside their box on a phone instead of squashing. */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll .table { min-width: 480px; }
+.pdf-phone { display: none; }
 .row-actions form { margin: 0; }
 
 @media (max-width: 860px) {
@@ -103,7 +107,9 @@ input[type=file] { font-size: 14px; color: var(--muted); }
   .content { padding: 16px; }
   .layout { grid-template-columns: 1fr; }
   .card { padding: 16px; }
-  .pdf { height: 70vh; }
+  /* Phones: no inline PDF frame; an Open PDF button instead (see job.html). */
+  .pdf, .pdf-link { display: none; }
+  .pdf-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 8px; }
   input[type=text], select, textarea { font-size: 16px; } /* no zoom-on-focus in iOS Safari */
   .row-actions { justify-content: flex-start; }
 }

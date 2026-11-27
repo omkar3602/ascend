@@ -48,12 +48,6 @@ NAV = [
     ("tailorkit", "TailorKit", "tailorkit.index"),
     ("autoapply", "AutoApply", "swipe.swipe"),
 ]
-# AutoApply already ships the installable-app files; Phase 1b moves them into the shared shell.
-PWA = {
-    "manifest": ("autoapply.static", "manifest.json"),
-    "icon": ("autoapply.static", "icons/icon-192.png"),
-    "service_worker": "autoapply.service_worker",
-}
 DATABASES = {
     "autoapply": autoapply_config.DATABASE_URI,
     "leadpursuit": leadpursuit_config.DATABASE_URI,
@@ -100,7 +94,7 @@ def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
         Migrate(app, db, render_as_batch=True, directory=os.path.join(ROOT, "migrations"))
 
     app.extensions["ascend_apps"] = tuple(apps)
-    core_web.init_app(app, nav=NAV, pwa=PWA)
+    core_web.init_app(app, nav=NAV)  # the shell, the installable app and /sw.js
     today.init_app(app)  # the suite home at /
     for name in apps:
         APPS[name].init_app(app, background=background)

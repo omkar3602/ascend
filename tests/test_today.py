@@ -64,11 +64,11 @@ def test_home_is_today_with_the_five_item_nav(client):
     for href in ('href="/"', 'href="/leads"', 'href="/dream/"', 'href="/resume/"', 'href="/swipe"'):
         assert href in html, href
     # Today, LeadPursuit, DreamList, TailorKit, AutoApply, in that order
-    sidebar = html[html.index('class="sidebar"'):html.index("</nav>")]
+    sidebar = html[html.index('class="as-sidebar"'):html.index("</nav>")]
     order = [sidebar.index(label) for label in ("Today", "LeadPursuit", "DreamList", "TailorKit", "AutoApply")]
     assert order == sorted(order)
     assert 'href="/" aria-current="page"' in html
-    assert 'href="/core/static/ascend.css"' in html and 'rel="manifest" href="/static/manifest.json"' in html
+    assert 'href="/core/static/ascend.css"' in html and 'rel="manifest" href="/core/static/manifest.json"' in html
 
 
 def test_every_autoapply_page_keeps_its_path(client):
@@ -173,8 +173,9 @@ def test_dreamlist_is_a_placeholder_until_phase_5(client):
 
 
 def test_shell_stylesheet_has_both_themes(client):
-    css = client.get("/core/static/ascend.css").get_data(as_text=True)
-    assert "--page: #F7F6F2" in css and "prefers-color-scheme: dark" in css and "--page: #0F1217" in css
+    css = client.get("/core/static/shell.css").get_data(as_text=True)
+    assert "--as-page: #F7F6F2" in css and "prefers-color-scheme: dark" in css and "--as-page: #0F1217" in css
+    assert ":root.as-theme-dark" in css and ":root.as-theme-light" in css  # an app can force its one look
 
 
 def test_today_shows_only_the_apps_that_are_mounted():
