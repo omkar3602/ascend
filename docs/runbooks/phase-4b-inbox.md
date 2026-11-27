@@ -8,6 +8,8 @@ Create a private repo named `leads-inbox` on your GitHub account, with an `inbox
 
 ## 2. Can Duet push to it? (once)
 
+Done Nov 27: Duet committed `test/2026-11-27.json` (5 leads, 4 with real LinkedIn profile links). Delete that file whenever you like; Ascend reads only `inbox/`.
+
 Open the Duet task that builds the daily leads file and check that it can write to GitHub: for example, ask it to save a test file `inbox/test.txt` to `leads-inbox`.
 
 - **It can:** go on to step 3. Delete `inbox/test.txt` (Ascend ignores anything that isn't `.json`, `.xlsx` or `.csv`, so it does no harm either way).
