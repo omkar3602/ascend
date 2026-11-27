@@ -27,4 +27,11 @@ Only the worker starts the hourly scheduler: the website's log no longer says `[
 - `./ascend restart web` after a change that's only pages or templates: nothing in flight is touched.
 - `./ascend restart` (both) after pulling code. Restarting the worker puts a half-done tailoring run back in the queue to start over, and flags an apply caught mid-submission as Apply failed for you to check in Tsenta, as before. So restart the worker between passes.
 
-**Rollback:** `./ascend stop`, check out the commit before the merge, `./ascend uninstall` is not needed: `./ascend restart` on the old code reloads only the website agent, which then runs the background work itself again. Remove the worker agent first so nothing runs twice: `launchctl bootout gui/$(id -u)/com.ascend.worker && rm ~/Library/LaunchAgents/com.ascend.worker.plist`.
+**Rollback:** remove the worker agent first, so the hourly scheduler never runs twice, then go back to the old code; its website agent runs the background work itself again:
+
+```bash
+launchctl bootout gui/$(id -u)/com.ascend.worker
+rm ~/Library/LaunchAgents/com.ascend.worker.plist
+git checkout <the master commit before the merge>
+./ascend restart                   # the old script knows only the website agent
+```
