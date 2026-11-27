@@ -1,6 +1,9 @@
+// The reminders bell, on any page: every button with class "as-notif-btn"
+// turns this device's notifications on or off. One subscription per device
+// covers every app (core/push.py).
 (function () {
-  const btn = document.getElementById("notif-btn");
-  if (!btn) return;
+  const buttons = Array.from(document.querySelectorAll(".as-notif-btn"));
+  if (!buttons.length) return;
 
   // Same gate base.html uses before registering the service worker at all -
   // there's nothing to subscribe to on localhost or without SW/Push support.
@@ -19,9 +22,12 @@
   }
 
   function setState(subscribed) {
-    btn.textContent = subscribed ? "🔔" : "🔕";
-    btn.title = subscribed ? "Daily apply reminders on - click to turn off" : "Enable daily apply reminders";
-    btn.dataset.subscribed = subscribed ? "1" : "0";
+    buttons.forEach((btn) => {
+      btn.textContent = subscribed ? "🔔" : "🔕";
+      btn.title = subscribed ? "Reminders are on for this device - tap to turn them off" : "Turn on reminders for this device";
+      btn.setAttribute("aria-label", btn.title);
+      btn.dataset.subscribed = subscribed ? "1" : "0";
+    });
   }
 
   function refreshState() {
@@ -29,7 +35,7 @@
       .then((reg) => reg.pushManager.getSubscription())
       .then((sub) => {
         setState(!!sub);
-        btn.hidden = false;
+        buttons.forEach((btn) => { btn.hidden = false; });
       })
       .catch(() => {});
   }
@@ -56,7 +62,7 @@
       .then(() => setState(true))
       .catch((err) => {
         console.error("push subscribe failed", err);
-        alert("Couldn't enable reminders: " + (err && err.message ? err.message : err));
+        alert("Couldn't turn on reminders: " + (err && err.message ? err.message : err));
       });
   }
 
@@ -80,7 +86,7 @@
       .catch((err) => console.error("push unsubscribe failed", err));
   }
 
-  btn.addEventListener("click", () => {
+  buttons.forEach((btn) => btn.addEventListener("click", () => {
     if (btn.dataset.subscribed === "1") {
       unsubscribe();
       return;
@@ -92,7 +98,7 @@
     Notification.requestPermission().then((perm) => {
       if (perm === "granted") subscribe();
     });
-  });
+  }));
 
   refreshState();
 })();

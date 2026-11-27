@@ -46,7 +46,7 @@
         </div>
       </div>
       {% endif %}
-      <button id="notif-btn" class="notif-btn" type="button" hidden></button>
+      <button id="notif-btn" class="notif-btn as-notif-btn" type="button" hidden></button>
     </div>
   </header>
   <main class="content">
@@ -57,7 +57,6 @@
   {{ shell.bottombar("autoapply") }}
   <script src="{{ url_for('autoapply.static', filename='js/app.js') }}"></script>
   {{ shell.scripts() }}
-  <script src="{{ url_for('autoapply.static', filename='js/push.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

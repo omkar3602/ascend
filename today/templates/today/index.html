@@ -5,7 +5,10 @@
 {% block content %}
 <header class="page-head">
   <p class="eyebrow"><span class="phone-only">{{ logo(16) }}</span><span class="phone-only">Ascend · {{ date_short }}</span><span class="laptop-only">{{ date_long }}</span></p>
-  <h1>Today</h1>
+  <div class="title-row">
+    <h1>Today</h1>
+    <button class="as-notif-btn bell" type="button" hidden></button>
+  </div>
 </header>
 
 <div class="cards">

@@ -30,6 +30,7 @@ from apps.leadpursuit import web as leadpursuit  # noqa: E402
 from apps.tailorkit import web as tailorkit  # noqa: E402
 import today  # noqa: E402
 from core import migrations  # noqa: E402
+from core import push  # noqa: E402
 from core import web as core_web  # noqa: E402
 from core.db import db  # noqa: E402
 
@@ -95,6 +96,9 @@ def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
 
     app.extensions["ascend_apps"] = tuple(apps)
     core_web.init_app(app, nav=NAV)  # the shell, the installable app and /sw.js
+    # Push for every app. The key stays AutoApply's existing one: every subscription is tied to it.
+    app.config.setdefault("VAPID_PRIVATE_KEY_FILE", os.path.join(autoapply_config.INSTANCE_DIR, "vapid_private.pem"))
+    push.init_app(app)
     today.init_app(app)  # the suite home at /
     for name in apps:
         APPS[name].init_app(app, background=background)

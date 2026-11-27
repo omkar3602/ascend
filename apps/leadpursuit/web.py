@@ -7,8 +7,11 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, redirect, url_for
 
+from apps.leadpursuit import config
 from apps.leadpursuit.db import BIND, db
+from apps.leadpursuit.services import follow_ups
 from apps.leadpursuit.routes import PREFIX, register_blueprints
+from core.daily import DailyJob
 from core.db import enforce_foreign_keys
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
@@ -32,6 +35,12 @@ def init_app(app, background):
 
     app.register_blueprint(bp)
     register_blueprints(app)
+
+    if background:
+        # The morning follow-up reminder, through the suite's push (core/push.py).
+        DailyJob("follow-up reminder", hour=follow_ups.REMINDER_HOUR, minute=follow_ups.REMINDER_MINUTE,
+                 tz=DISPLAY_TZ, state_file=os.path.join(config.INSTANCE_DIR, "daily_jobs.json"),
+                 job=follow_ups.send_reminder).start(app)
 
     # Named leads_local_dt because AutoApply's local_dt (a different format) is
     # registered on the same app.
