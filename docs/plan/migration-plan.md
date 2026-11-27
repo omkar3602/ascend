@@ -109,7 +109,7 @@ Phase 1b gave every page the same frame (sidebar, bottom bar, logo, installed ap
 
 Done when: every page of every app uses the tokens in both themes and matches its mockup where one exists, with no new features and every test passing.
 
-**Phase 1d: Names in the URLs, and small fixes (added Nov 26)**
+**Phase 1d: Names in the URLs, and small fixes (added Nov 26)** ✅ Done Nov 26
 
 Each app's address matches its name, and four small changes Omkar asked for after using the suite. No new features beyond these.
 
@@ -128,7 +128,9 @@ Each app's address matches its name, and four small changes Omkar asked for afte
 - [x] AutoApply: remove the bell from AutoApply's header; reminders are turned on and off from Today's bell. Keep the gear (keyboard mode and swipe sources), which stays on the swipe screen only
 - [x] Tests for the new paths and every redirect, the theme toggle and the PDF back button; check every page again at 360, 390 and 1440 px in both themes
 
-Done when: every app answers at its new prefix, every old path redirects to the same page, the theme toggle on Today switches every page and is remembered, the PDF viewer has a working back button on the iPhone, and AutoApply's header has the gear (on swipe) but no bell. (Built in PR `phase-1d`; the iPhone check is Omkar's after deploy. The PDF viewer shows the resume as page images, so it works in the installed app.)
+Done when: every app answers at its new prefix, every old path redirects to the same page, the theme toggle on Today switches every page and is remembered, the PDF viewer has a working back button on the iPhone, and AutoApply's header has the gear (on swipe) but no bell. 
+
+Met on Nov 26: deployed at 9:36 PM; Omkar checked on the iPhone that old bookmarks redirect, the light/dark toggle on Today switches every page and is remembered, and Open PDF shows the resume with a working Back to resume. The PDF viewer shows the resume as page images, so it works in the installed app.
 
 **Phase 2: Real migrations (1 day)**
 
