@@ -8,7 +8,6 @@ leads board. This module only reads and acts on what those created.
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from apps.leadpursuit.ats_boards import ats_name
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import (
     STAGES,
@@ -140,12 +139,11 @@ def add_opening(company_id):
         return redirect(url_for("companies.detail", company_id=company.id))
     opening = JobOpening(
         company_id=company.id,
-        search_run_id=None,
+        company_name=company.name,
         source="manual",
         title=title[:500],
         url=url or None,
-        description_snippet=description or None,
-        source_board=ats_name(url) if url else "Added by you",
+        description=description or None,
     )
     db.session.add(opening)
     db.session.commit()

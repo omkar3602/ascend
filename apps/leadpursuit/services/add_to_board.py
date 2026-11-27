@@ -6,7 +6,6 @@ Companies are matched on the normalised name, openings on their link (or, with
 no link, the company + title), and people on email, LinkedIn link or (with
 neither) name, so adding the same row twice never duplicates anything.
 """
-from apps.leadpursuit.ats_boards import ats_name
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import RUN_COMPLETED, Contact, JobOpening, SearchRun
 from apps.leadpursuit.routes.leads import _dedupe_key
@@ -59,9 +58,8 @@ def add_groups(groups, label):
                     db.func.lower(JobOpening.title) == group.title.lower()).first()
             if opening is None:
                 opening = JobOpening(
-                    search_run_id=run.id, company_id=company.id, source="import",
-                    title=(group.title or f"Opening at {company.name}")[:500],
-                    url=group.url or None, source_board=ats_name(group.url) if group.url else None,
+                    company_id=company.id, company_name=company.name, source="import",
+                    title=(group.title or f"Opening at {company.name}")[:500], url=group.url or None,
                 )
                 db.session.add(opening)
                 db.session.flush()

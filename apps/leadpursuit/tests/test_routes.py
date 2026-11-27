@@ -12,8 +12,8 @@ def _seed():
                     contacts_found=2, openings_found=1)
     db.session.add(run)
     db.session.commit()
-    opening = JobOpening(search_run_id=run.id, company_id=company.id, source="import", title="Backend Engineer",
-                         url="https://boards.greenhouse.io/stripe/1", source_board="Greenhouse")
+    opening = JobOpening(company_id=company.id, source="import", title="Backend Engineer",
+                         url="https://boards.greenhouse.io/stripe/1")
     contact = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:jane@stripe.com", first_name="Jane",
                       last_name="Doe", full_name="Jane Doe", title="Recruiter", email="jane@stripe.com", email_source="import",
                       linkedin_url="https://linkedin.com/in/jane")
@@ -61,7 +61,7 @@ def test_manual_role_is_added_to_the_company(client, app):
     resp = client.post(f"/leadpursuit/companies/{company.id}/openings", data={"title": "Platform Engineer", "url": "https://jobs.lever.co/stripe/9", "description": "Go services"})
     assert resp.status_code == 302
     manual = JobOpening.query.filter_by(source="manual").one()
-    assert manual.search_run_id is None and manual.source_board == "Lever"
+    assert manual.board_label == "Lever" and manual.description == "Go services" and manual.company_id == company.id
     page = client.get(f"/leadpursuit/companies/{company.id}").get_data(as_text=True)
     assert "Platform Engineer" in page and "added by you" in page
     # a bad URL is rejected, a missing title is rejected

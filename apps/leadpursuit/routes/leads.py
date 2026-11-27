@@ -27,6 +27,7 @@ from apps.leadpursuit.models import (
     VIA_LABELS,
     Company,
     Contact,
+    LEAD_SOURCES,
     JobOpening,
     LeadActivity,
     SearchRun,
@@ -327,8 +328,10 @@ def remove_company(company_id):
     company = db.session.get(Company, company_id) or abort(404)
     if company.contacts:
         return _done("That company has people on the board - remove them first.", ok=False, status=409)
-    for model in (JobOpening, SearchRun):
-        model.query.filter_by(company_id=company.id).delete(synchronize_session=False)
+    # LeadPursuit's own roles for it (never a posting another app is applying to) and its imports.
+    JobOpening.query.filter(JobOpening.company_id == company.id, JobOpening.source.in_(LEAD_SOURCES),
+                            ~JobOpening.applications.any()).delete(synchronize_session=False)
+    SearchRun.query.filter_by(company_id=company.id).delete(synchronize_session=False)
     if companies.references(company.id):
         company.on_leads_board = False   # another app still knows it (an application, a tailored resume)
     else:

@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 
 from apps.leadpursuit.db import db
-from core.models import Company  # noqa: F401 - shared since Phase 3; re-exported for LeadPursuit's code
+from core.models import Company, JobPosting  # noqa: F401 - shared since Phase 3; re-exported for LeadPursuit's code
 
 # SearchRun status values (a run records how a set of people arrived).
 # Kept for the existing rows; new runs are always created completed.
@@ -70,7 +70,6 @@ class SearchRun(db.Model):
 
     # Adds company.runs (newest first) to the shared Company.
     company = db.relationship(Company, backref=db.backref("runs", order_by="desc(SearchRun.started_at)"))
-    openings = db.relationship("JobOpening", back_populates="run")
 
     @property
     def is_active(self):
@@ -257,33 +256,12 @@ class LeadActivity(db.Model):
         return VIA_LABELS.get(self.channel, "")
 
 
-class JobOpening(db.Model):
-    __tablename__ = "job_openings"
-
-    id = db.Column(db.Integer, primary_key=True)
-    # Null for roles the user added by hand.
-    search_run_id = db.Column(db.Integer, db.ForeignKey("search_runs.id"), index=True)
-    company_id = db.Column(
-        db.Integer, db.ForeignKey("companies.id"), nullable=False, index=True
-    )
-    source = db.Column(db.String(20), nullable=False, default="import")  # import | manual
-    title = db.Column(db.String(500), nullable=False)
-    url = db.Column(db.Text)
-    location = db.Column(db.String(255))
-    description_snippet = db.Column(db.Text)
-    source_board = db.Column(db.String(100))
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-
-    run = db.relationship("SearchRun", back_populates="openings")
-    company = db.relationship(Company)
-
-    @property
-    def is_manual(self):
-        return self.source == "manual"
-
-    @property
-    def is_import(self):
-        return self.source == "import"
+# Roles are the suite's job postings since Phase 3 (core.JobPosting): the ones
+# LeadPursuit adds have source "import" (from a spreadsheet) or "manual" (added
+# on the company page). A company's roles include every posting the suite knows
+# for it, AutoApply's too.
+JobOpening = JobPosting
+LEAD_SOURCES = ("import", "manual")
 
 
 # Discover (build plan yellow 1): each day's spreadsheet waits here for review

@@ -1,7 +1,12 @@
 from datetime import datetime
 
+from sqlalchemy import and_
+from sqlalchemy.orm import column_property
+
 from apps.autoapply.db import db
 from apps.autoapply.job_boards import job_board_name
+from core import companies
+from core.models import CHANNEL_AUTO, Application, JobPosting
 
 ACTIVE_STATUSES = ("new", "queued", "applying", "apply_failed")
 DECIDED_STATUSES = ("passed", "applied")
@@ -17,48 +22,39 @@ STATUS_LABELS = {
 }
 
 
+# Phase 3: a Job is a shared posting (core.JobPosting, job_postings) plus
+# AutoApply's application row for it (core.Application with channel "auto").
+# The class maps both tables as one, so AutoApply's code reads and writes
+# job.title and job.status as before; creating a Job adds both rows, and a
+# query on Job only ever sees postings AutoApply pulled, never LeadPursuit's
+# or DreamList's. Ids are the posting ids, the same numbers as before.
+_postings = JobPosting.__table__
+_applications = Application.__table__
+
+
 class Job(db.Model):
-    __tablename__ = "jobs"
-    __table_args__ = (db.UniqueConstraint("source", "external_id", name="uq_source_external_id"),)
+    __table__ = _postings.join(_applications, and_(_applications.c.posting_id == _postings.c.id,
+                                                   _applications.c.channel == CHANNEL_AUTO))
+    __mapper_args__ = {"primary_key": [_postings.c.id]}
 
-    id = db.Column(db.Integer, primary_key=True)
-
-    source = db.Column(db.String(50), nullable=False, index=True)
-    external_id = db.Column(db.String(255), nullable=False)
-
-    title = db.Column(db.String(500), nullable=False)
-    company = db.Column(db.String(255))
-    location = db.Column(db.String(255))
-    work_mode = db.Column(db.String(50))
-    posted_label = db.Column(db.String(100))
-    tags = db.Column(db.Text)
-
-    job_url = db.Column(db.Text, nullable=False)
-    description = db.Column(db.Text)
-
-    status = db.Column(db.String(20), nullable=False, default="new", index=True)
-    status_message = db.Column(db.Text)
-
+    id = column_property(_postings.c.id, _applications.c.posting_id)
+    application_id = column_property(_applications.c.id)
+    created_at = column_property(_postings.c.created_at)
+    application_created_at = column_property(_applications.c.created_at)
+    company = column_property(_postings.c.company_name)   # the name as the source spelled it
+    job_url = column_property(_postings.c.url)
     # Set when a job is queued, "auto" (automation/auto_apply_schedule.py)
     # or "manual" (routes/jobs.py's apply_job - a swipe-right/Apply click).
     # None for a job that's never been queued at all. Exists so the
     # auto-apply history page (routes/history.py) can show only what the
     # scheduler actually submitted, not every manual apply too.
-    applied_via = db.Column(db.String(20), index=True)
+    applied_via = column_property(_applications.c.queued_by)
 
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    status_changed_at = db.Column(db.DateTime)
-
-    raw_json = db.Column(db.Text)
-
-    # Filled in by the scheduler (automation/auto_apply_run.py). Nullable and
-    # added after the first release, so old rows stay valid.
-    posted_at = db.Column(db.DateTime)               # exact post time (naive UTC) when the source gives one
-    years_min = db.Column(db.Integer)
-    sponsorship = db.Column(db.String(20))
-    match_score = db.Column(db.Integer)              # Tsenta's matchScore, feed jobs only
-    tsenta_job_id = db.Column(db.String(64), index=True)
-    tsenta_application_id = db.Column(db.String(64), index=True)
+    # Everything else maps by column name: source, external_id, title,
+    # location, work_mode, posted_label, tags, description, raw_json,
+    # posted_at, years_min, sponsorship and company_id from the posting;
+    # channel, status, status_message, status_changed_at, match_score,
+    # tsenta_job_id and tsenta_application_id from the application.
 
     def tag_list(self):
         return [t.strip() for t in (self.tags or "").split(",") if t.strip()]
@@ -88,7 +84,26 @@ class Job(db.Model):
         }
 
 
-# Push subscriptions moved to core/push.py (same table, still in jobs.db).
+@db.event.listens_for(Job, "init")
+def _auto_channel(target, args, kwargs):
+    kwargs.setdefault("channel", CHANNEL_AUTO)
+    kwargs.setdefault("status", "new")
+
+
+@db.event.listens_for(Job, "before_insert")
+def _link_company(mapper, connection, target):
+    """Point each new job at its company (added if it's new), by normalised name."""
+    if target.company_id is None and target.company:
+        target.company_id = companies.ensure_id(connection, target.company)
+
+
+@db.event.listens_for(Job, "before_update")
+def _relink_company(mapper, connection, target):
+    if db.inspect(target).attrs.company.history.has_changes():
+        target.company_id = companies.ensure_id(connection, target.company) if target.company else None
+
+
+# Push subscriptions moved to core/push.py (same table).
 
 
 class AutoApplyRun(db.Model):
