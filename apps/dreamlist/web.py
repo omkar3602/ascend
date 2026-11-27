@@ -4,7 +4,7 @@ you; AutoApply's applications are in AutoApply. Its cards are the suite's
 applications with channel "manual" (core/models.py); see board.py."""
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
-from apps.dreamlist import board
+from apps.dreamlist import board, imports
 from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS, STAGES
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application
@@ -37,7 +37,76 @@ def _context():
 def index():
     columns = board.columns()
     current = request.args.get("stage") if request.args.get("stage") in STAGE_LABELS else "saved"
-    return render_template("dreamlist/board.html", columns=columns, current=current, **_context())
+    return render_template("dreamlist/board.html", columns=columns, current=current,
+                           target_count=len(imports.targets()), **_context())
+
+
+# --- red 1: the target list and the daily openings file ----------------------
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+def _upload():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        raise imports.SheetError("Choose a file first.")
+    data = file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise imports.SheetError("That file is over 5 MB.")
+    return file.filename, data
+
+
+@bp.route("/targets")
+def targets():
+    return render_template("dreamlist/targets.html", targets=imports.targets(), report=None, **_context())
+
+
+@bp.route("/targets", methods=["POST"])
+def add_targets():
+    """Upload the list (company, careers_url, notes) or add one company by hand."""
+    report = None
+    try:
+        if request.files.get("file"):
+            report = imports.import_targets(*_upload())
+        else:
+            name = " ".join((request.form.get("company") or "").split())
+            if not name:
+                raise imports.SheetError("Give the company a name.")
+            careers = (request.form.get("careers_url") or "").strip()
+            if careers and not careers.lower().startswith(("http://", "https://")):
+                careers = f"https://{careers}"
+            imports.add_target(name, careers, (request.form.get("notes") or "").strip())
+            flash(f"{name} is on your target list. AutoApply will skip it from its next pass.", "info")
+        db.session.commit()
+    except imports.SheetError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+    return render_template("dreamlist/targets.html", targets=imports.targets(), report=report, **_context())
+
+
+@bp.route("/targets/<int:company_id>/remove", methods=["POST"])
+def remove_target(company_id):
+    from core.models import Company
+
+    company = db.session.get(Company, company_id) or abort(404)
+    company.is_target = False
+    db.session.commit()
+    flash(f"{company.name} is off your target list: AutoApply may apply there again.", "info")
+    return redirect(url_for("dreamlist.targets"))
+
+
+@bp.route("/import", methods=["GET", "POST"])
+def import_openings():
+    """A day's openings at your target companies (company, role, location, link, date posted)."""
+    report = None
+    if request.method == "POST":
+        try:
+            report = imports.import_openings(*_upload())
+            db.session.commit()
+        except imports.SheetError as exc:
+            db.session.rollback()
+            flash(str(exc), "error")
+    return render_template("dreamlist/import.html", report=report, target_count=len(imports.targets()), **_context())
 
 
 @bp.route("/openings", methods=["POST"])
@@ -139,6 +208,13 @@ def delete(card_id):
 
 def init_app(app, background):
     app.register_blueprint(bp)
+
+    @app.template_filter("ats_label")
+    def ats_label(url):
+        from core import ats
+
+        label = ats.board_name(url)
+        return "own careers site" if label == ats.UNKNOWN else label
 
     @app.template_filter("dl_date")
     def dl_date(value):

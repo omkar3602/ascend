@@ -7,7 +7,8 @@
     <h1>Applied by hand</h1>
   </div>
   <div class="dl-head-actions">
-    {% block head_actions %}{% endblock %}
+    <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
+    <a class="btn btn-secondary" href="{{ url_for('dreamlist.import_openings') }}">Import openings</a>
     <details class="dl-add">
       <summary class="btn btn-primary">Add an opening</summary>
       <form class="dl-add-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">
@@ -22,7 +23,7 @@
   </div>
 </header>
 
-{% block banner %}{% endblock %}
+{% if target_count %}<p class="dl-banner">AutoApply skips every company on your target list, so everything on this board was sent by you.</p>{% endif %}
 
 <nav class="dl-chips" aria-label="Stages">
   {%- for key, label, cards in columns %}

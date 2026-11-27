@@ -32,7 +32,7 @@ def columns():
     return [(key, label, by_stage[key]) for key, label in STAGES]
 
 
-def add_opening(company, title, url="", location="", description=""):
+def add_opening(company, title, url="", location="", description="", posted_at=None):
     """A role you'll apply to by hand: a posting and its card under Saved.
     Returns (card, created). The same link twice is the same card."""
     company_row = companies.get_or_create(company)
@@ -41,7 +41,8 @@ def add_opening(company, title, url="", location="", description=""):
         posting = JobPosting.query.filter_by(source=SOURCE, url=url).first()
     if posting is None:
         posting = JobPosting(source=SOURCE, company_id=company_row.id, company_name=company.strip(), title=title,
-                             url=url or None, location=location or None, description=description or None)
+                             url=url or None, location=location or None, description=description or None,
+                             posted_at=posted_at)
         db.session.add(posting)
         db.session.flush()
     card = Application.query.filter_by(posting_id=posting.id, channel=CHANNEL_MANUAL).first()
@@ -63,6 +64,8 @@ def move(card, stage, reason=""):
     card.status, card.status_changed_at = stage, now
     if stage == "applied" and card.applied_at is None:
         card.applied_at = now
+    # The opening is closed while its card is (filled, rejected, or not for you).
+    card.posting.closed_at = now if stage == "closed" else None
     card.activities.append(ApplicationActivity(
         kind=ACT_STAGE, happened_at=now, text=f"{old} → {STAGE_LABELS[stage]}" + (f" ({reason})" if reason else "")))
     return True

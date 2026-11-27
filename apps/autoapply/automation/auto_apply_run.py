@@ -494,7 +494,15 @@ def _run_locked(app, trigger, dry, client_factory, sync, now, notify):
     return run
 
 
+def load_target_companies():
+    """DreamList's target list, for the target-company rule (read fresh each pass)."""
+    from core.models import Company
+
+    filters.set_target_companies(name for (name,) in db.session.query(Company.normalized_name).filter(Company.is_target))
+
+
 def _execute(app, run, dry, client_factory, now, notes, skipped):
+    load_target_companies()
     client = client_factory(not dry)
     scrapers = _scraper_candidates()
     with client:

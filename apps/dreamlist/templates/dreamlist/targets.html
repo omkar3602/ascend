@@ -1,0 +1,51 @@
+{% extends "dreamlist/base.html" %}
+{% block title %}Target companies{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('dreamlist.index') }}">← DreamList</a>
+<header class="dl-head">
+  <div>
+    <p class="dl-eyebrow">DreamList</p>
+    <h1>Target companies</h1>
+    <p class="muted small">You apply to these yourself. AutoApply skips them, and says so in each pass's log.</p>
+  </div>
+</header>
+{% if report %}{% include "dreamlist/_report.html" %}{% endif %}
+<div class="dl-detail">
+  <section class="card dl-section">
+    <h2>{{ targets | length }} on the list</h2>
+    {% if targets %}
+    <ul class="suite-list">
+      {% for c in targets %}
+      <li>
+        <div>
+          {% set page = app_url('companies.detail', company_id=c.id) %}
+          <strong>{% if page %}<a href="{{ page }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>
+          <div class="muted small">{% if c.careers_url %}<a href="{{ c.careers_url }}" target="_blank" rel="noopener">Careers ↗</a> · {{ c.careers_url | ats_label }}{% else %}No careers page{% endif %}{% if c.target_notes %} · {{ c.target_notes }}{% endif %}</div>
+        </div>
+        <form method="post" action="{{ url_for('dreamlist.remove_target', company_id=c.id) }}" data-confirm="Take {{ c.name }} off the list? AutoApply may apply there again.">
+          <button class="btn btn-secondary" type="submit">Remove</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No target companies yet. Upload your list, or add one.</p>
+    {% endif %}
+  </section>
+  <section class="card dl-section">
+    <h2>Upload the list</h2>
+    <p class="muted small">An .xlsx (first sheet) with the columns <code>company</code>, <code>careers_url</code> and <code>notes</code>. Uploading it again updates the companies; nothing is duplicated.</p>
+    <form method="post" enctype="multipart/form-data" class="dl-inline">
+      <input type="file" name="file" accept=".xlsx,.csv" required>
+      <button class="btn btn-primary" type="submit">Upload</button>
+    </form>
+    <h2>Add one</h2>
+    <form method="post" class="dl-add-inline">
+      <input type="text" name="company" placeholder="Company" required autocomplete="off">
+      <input type="text" name="careers_url" placeholder="Careers page (optional)" autocomplete="off">
+      <input type="text" name="notes" placeholder="Notes (optional)" autocomplete="off">
+      <button class="btn btn-secondary" type="submit">Add</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
