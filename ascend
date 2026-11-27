@@ -258,9 +258,9 @@ cmd_status() {
   local pid; pid="$(service_pid || true)"
   printf 'service:  \033[32mrunning\033[0m%s\n' "${pid:+ (pid $pid)}"
   printf 'http:\n'
-  check_http AutoApply /jobs/jobright
-  check_http LeadPursuit /leads
-  check_http TailorKit /resume/
+  check_http AutoApply /autoapply/jobs/jobright
+  check_http LeadPursuit /leadpursuit
+  check_http TailorKit /tailorkit/resume/
 
   if command -v tailscale >/dev/null 2>&1; then
     local serve ts
