@@ -1,5 +1,5 @@
-"""LeadPursuit inside Ascend: its pages under /leads, its static files at
-/leads/static. Its tables are created and changed only by migrations/
+"""LeadPursuit inside Ascend: its pages under /leadpursuit, its static files at
+/leadpursuit/static. Its tables are created and changed only by migrations/
 (Flask-Migrate). The root app.py calls init_app()."""
 import os
 from datetime import datetime, timezone
@@ -23,8 +23,7 @@ bp = Blueprint("leadpursuit", __name__, template_folder="templates", static_fold
 
 @bp.route("/")
 def board_with_slash():
-    # The board is /leads; keep /leads/ (an old bookmark, or Tailscale's own
-    # redirect) working too.
+    # The board is /leadpursuit; keep /leadpursuit/ working too.
     return redirect(url_for("leads.board"))
 
 

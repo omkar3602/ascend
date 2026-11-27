@@ -1,6 +1,7 @@
 """TailorKit (Resume Tailor) inside Ascend: a job description + your
 instructions + your base resume in, a one-page tailored PDF out. Its pages are
-under /resume and its static files at /resume/static. See README.md; the root
+under /tailorkit/resume (the Resume tab; Reachout comes with red 3) and its
+static files at /tailorkit/static. See README.md; the root
 app.py calls init_app()."""
 import os
 from datetime import datetime
@@ -8,7 +9,7 @@ from datetime import datetime
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
 
 from apps.tailorkit import config
-from apps.tailorkit.services import document, jobs, library, llm
+from apps.tailorkit.services import document, jobs, library, llm, pdf_pages
 
 MAX_JD_CHARS = 30000
 MAX_INSTRUCTION_CHARS = 5000
@@ -16,7 +17,7 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 # Templates are under templates/tailorkit/.
 bp = Blueprint("tailorkit", __name__, template_folder="templates", static_folder="static",
-               url_prefix="/resume", static_url_path="/static")
+               url_prefix="/tailorkit", static_url_path="/static")
 
 
 def init_app(app, background):
@@ -59,11 +60,16 @@ def _index_page(prefill, status=200):
 
 
 @bp.route("/")
+def home():
+    return redirect(url_for("tailorkit.index"))
+
+
+@bp.route("/resume/")
 def index():
     return _index_page(jobs.load(request.args.get("from", "")) or {})
 
 
-@bp.route("/jobs", methods=["POST"])
+@bp.route("/resume/jobs", methods=["POST"])
 def create_job():
     jd = (request.form.get("job_description") or "").strip()
     instructions = (request.form.get("instructions") or "").strip()
@@ -93,20 +99,20 @@ def create_job():
     return redirect(url_for("tailorkit.show_job", job_id=jobs.create(jd, instructions, email=email, projects=projects)))
 
 
-@bp.route("/jobs/<job_id>")
+@bp.route("/resume/jobs/<job_id>")
 def show_job(job_id):
     job = _job_or_404(job_id)
     has_docx = os.path.exists(jobs.path(job_id, "resume.docx"))  # older resumes were LaTeX-only
     return render_template("tailorkit/job.html", job=job, history=jobs.all_jobs()[:30], has_docx=has_docx)
 
 
-@bp.route("/jobs/<job_id>/status")
+@bp.route("/resume/jobs/<job_id>/status")
 def job_status(job_id):
     job = _job_or_404(job_id)
     return jsonify({k: job.get(k) for k in ("status", "step", "error")})
 
 
-@bp.route("/jobs/<job_id>/resume.pdf")
+@bp.route("/resume/jobs/<job_id>/resume.pdf")
 def job_pdf(job_id):
     job = _job_or_404(job_id)
     pdf = jobs.path(job_id, "resume.pdf")
@@ -116,7 +122,28 @@ def job_pdf(job_id):
                      download_name=jobs.download_name(job))
 
 
-@bp.route("/jobs/<job_id>/resume.docx")
+@bp.route("/resume/jobs/<job_id>/view")
+def view_pdf(job_id):
+    """The resume as page images, with a way back - what Open PDF opens (a bare
+    PDF in a new tab has no back button, least of all in the installed app)."""
+    job = _job_or_404(job_id)
+    pdf = jobs.path(job_id, "resume.pdf")
+    if job["status"] != jobs.DONE or not os.path.exists(pdf):
+        abort(404)
+    has_docx = os.path.exists(jobs.path(job_id, "resume.docx"))
+    return render_template("tailorkit/viewer.html", job=job, pages=pdf_pages.count(pdf), has_docx=has_docx)
+
+
+@bp.route("/resume/jobs/<job_id>/page-<int:number>.png")
+def pdf_page(job_id, number):
+    _job_or_404(job_id)
+    pdf = jobs.path(job_id, "resume.pdf")
+    if not os.path.exists(pdf) or not 1 <= number <= pdf_pages.count(pdf):
+        abort(404)
+    return send_file(pdf_pages.image(pdf, number), mimetype="image/png", max_age=0)
+
+
+@bp.route("/resume/jobs/<job_id>/resume.docx")
 def job_docx(job_id):
     job = _job_or_404(job_id)
     docx = jobs.path(job_id, "resume.docx")
@@ -126,7 +153,7 @@ def job_docx(job_id):
                      as_attachment=True, download_name=jobs.download_name(job).replace(".pdf", ".docx"))
 
 
-@bp.route("/jobs/<job_id>/revise", methods=["POST"])
+@bp.route("/resume/jobs/<job_id>/revise", methods=["POST"])
 def revise_job(job_id):
     job = _job_or_404(job_id)
     instructions = (request.form.get("instructions") or "").strip()
@@ -142,7 +169,7 @@ def revise_job(job_id):
     return redirect(url_for("tailorkit.show_job", job_id=job_id))
 
 
-@bp.route("/jobs/<job_id>/delete", methods=["POST"])
+@bp.route("/resume/jobs/<job_id>/delete", methods=["POST"])
 def delete_job(job_id):
     _job_or_404(job_id)
     jobs.delete(job_id)
@@ -153,12 +180,12 @@ def delete_job(job_id):
 # --- the base resume ---------------------------------------------------
 
 
-@bp.route("/library")
+@bp.route("/resume/library")
 def library_page():
     return render_template("tailorkit/library.html", base=library.current())
 
 
-@bp.route("/library", methods=["POST"])
+@bp.route("/resume/library", methods=["POST"])
 def library_upload():
     upload = request.files.get("file")
     if not upload or not (upload.filename or "").lower().endswith(".pdf"):
@@ -173,12 +200,12 @@ def _base_or_404():
     return library.current() or abort(404)
 
 
-@bp.route("/library/original.pdf")
+@bp.route("/resume/library/original.pdf")
 def library_pdf():
     return send_file(_base_or_404().path, mimetype="application/pdf")
 
 
-@bp.route("/library/check.pdf")
+@bp.route("/resume/library/check.pdf")
 def library_check():
     """The base resume as this app reads it, typeset with no tailoring -
     compare it with the original to catch anything misread."""

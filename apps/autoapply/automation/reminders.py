@@ -68,7 +68,7 @@ def start_daily_reminder(app):
                         sent, failed, pruned = push.send_to_all(
                             "Time to apply",
                             "New listings are waiting in AutoApply - go swipe through today's batch.",
-                            url="/swipe",
+                            url="/autoapply/swipe",
                         )
                         app.logger.info(
                             "[daily reminder] sent=%s failed=%s pruned=%s", sent, failed, pruned

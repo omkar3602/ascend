@@ -25,25 +25,25 @@ def client(tailorkit_app):
 
 
 def test_pages_render(client, library_pdf):
-    for url in ("/resume/", "/resume/library"):
+    for url in ("/tailorkit/resume/", "/tailorkit/resume/library"):
         resp = client.get(url)
         assert resp.status_code == 200, url
-    page = client.get("/resume/").get_data(as_text=True)
+    page = client.get("/tailorkit/resume/").get_data(as_text=True)
     assert "Software Engineer" in page and 'name="base"' not in page
 
 
 def test_create_job_validates_inputs(client, library_pdf):
-    resp = client.post("/resume/jobs", data={"job_description": "too short"})
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "too short"})
     assert resp.status_code == 400 and "Paste the job description" in resp.get_data(as_text=True)
-    resp = client.post("/resume/jobs", data={"job_description": "x" * 100, "email": "someone@else.com"})
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "x" * 100, "email": "someone@else.com"})
     assert resp.status_code == 400 and "Pick one of your emails" in resp.get_data(as_text=True)
 
 
 def test_email_dropdown_lists_configured_addresses(client, library_pdf, monkeypatch):
     monkeypatch.setattr("apps.tailorkit.config.RESUME_EMAILS", [])
-    assert "Email on resume" not in client.get("/resume/").get_data(as_text=True)
+    assert "Email on resume" not in client.get("/tailorkit/resume/").get_data(as_text=True)
     monkeypatch.setattr("apps.tailorkit.config.RESUME_EMAILS", ["jane@work.dev", "jane@school.edu"])
-    page = client.get("/resume/").get_data(as_text=True)
+    page = client.get("/tailorkit/resume/").get_data(as_text=True)
     assert '<option value="jane@work.dev" selected>' in page and "jane@school.edu" in page
 
 
@@ -76,7 +76,7 @@ def test_full_run_and_revision(client, library_pdf, monkeypatch):
 
     monkeypatch.setattr(tailor, "tailor", fake_tailor)
     monkeypatch.setattr("apps.tailorkit.config.RESUME_EMAILS", ["jane@work.dev", "jane@school.edu"])
-    resp = client.post("/resume/jobs", data={"job_description": "We need a Go engineer. " * 5,
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "We need a Go engineer. " * 5,
                                       "instructions": "Lead with Go", "email": "jane@school.edu"})
     job_id = resp.headers["Location"].rsplit("/", 1)[-1]
     job = _wait(job_id)
@@ -84,19 +84,19 @@ def test_full_run_and_revision(client, library_pdf, monkeypatch):
     assert job["company"] == "Globex" and job["pages"] == 1 and job["candidate"] == "Jane Doe"
     docx = _docx_text(jobs.path(job_id, "resume.docx"))
     assert "jane@school.edu" in docx and "jane@example.com" not in docx
-    pdf = client.get(f"/resume/jobs/{job_id}/resume.pdf?download=1")
+    pdf = client.get(f"/tailorkit/resume/jobs/{job_id}/resume.pdf?download=1")
     assert pdf.status_code == 200 and "Jane_Doe_Globex.pdf" in pdf.headers["Content-Disposition"]
-    raw = client.get(f"/resume/jobs/{job_id}/resume.docx")
+    raw = client.get(f"/tailorkit/resume/jobs/{job_id}/resume.docx")
     assert raw.status_code == 200 and "Jane_Doe_Globex.docx" in raw.headers["Content-Disposition"]
     assert library.current().is_read  # cached for next time
 
-    resp = client.post(f"/resume/jobs/{job_id}/revise", data={"instructions": "Projects first"})
+    resp = client.post(f"/tailorkit/resume/jobs/{job_id}/revise", data={"instructions": "Projects first"})
     child = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert child["status"] == "done" and child["parent_id"] == job_id
     assert child["email"] == "jane@school.edu" and "jane@school.edu" in _docx_text(jobs.path(child["id"], "resume.docx"))
     assert seen == [("Lead with Go", False), ("Projects first", True)]
 
-    client.post(f"/resume/jobs/{job_id}/delete")
+    client.post(f"/tailorkit/resume/jobs/{job_id}/delete")
     assert jobs.load(job_id) is None
 
 
@@ -105,19 +105,19 @@ def test_failed_job_shows_the_error(client, library_pdf, monkeypatch):
         raise RuntimeError("model unavailable")
 
     monkeypatch.setattr(tailor, "extract_resume", boom)
-    resp = client.post("/resume/jobs", data={"job_description": "A job description long enough to pass. " * 3})
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "A job description long enough to pass. " * 3})
     job = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert job["status"] == "failed" and "model unavailable" in job["error"]
-    assert "model unavailable" in client.get(f"/resume/jobs/{job['id']}").get_data(as_text=True)
+    assert "model unavailable" in client.get(f"/tailorkit/resume/jobs/{job['id']}").get_data(as_text=True)
 
 
 def test_tailor_needs_a_base_resume(client):
-    resp = client.post("/resume/jobs", data={"job_description": "x" * 100})
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "x" * 100})
     assert resp.status_code == 400 and "Add your base resume first" in resp.get_data(as_text=True)
 
 
 def test_job_ids_cannot_escape_the_outputs_folder(client):
-    assert client.get("/resume/jobs/..%2F..%2Fetc").status_code == 404
+    assert client.get("/tailorkit/resume/jobs/..%2F..%2Fetc").status_code == 404
     assert jobs.load("../x") is None
 
 
@@ -127,24 +127,24 @@ def _read_base(monkeypatch, resume):
 
 
 def test_project_picker_ticks_the_defaults(client, library_pdf, monkeypatch):
-    assert 'name="projects"' not in client.get("/resume/").get_data(as_text=True)  # not read yet
+    assert 'name="projects"' not in client.get("/tailorkit/resume/").get_data(as_text=True)  # not read yet
     resume = sample_resume(projects=3)
     resume["projects"][2]["bullets"] = ["Built it for **Bridgestone** on Django."]
     _read_base(monkeypatch, resume)
     monkeypatch.setattr("apps.tailorkit.config.DEFAULT_PROJECTS", ["project 0", "bridgestone"])
-    page = client.get("/resume/").get_data(as_text=True)
+    page = client.get("/tailorkit/resume/").get_data(as_text=True)
     assert 'value="Project 0" checked' in page and 'value="Project 2" checked' in page
     assert 'value="Project 1" >' in page
     # Ticked ones first, in DEFAULT_PROJECTS order; then the rest.
     assert page.index('value="Project 0"') < page.index('value="Project 2"') < page.index('value="Project 1"')
     monkeypatch.setattr("apps.tailorkit.config.DEFAULT_PROJECTS", ["bridgestone", "project 0"])
-    page = client.get("/resume/").get_data(as_text=True)
+    page = client.get("/tailorkit/resume/").get_data(as_text=True)
     assert page.index('value="Project 2"') < page.index('value="Project 0"') < page.index('value="Project 1"')
 
 
 def test_project_picker_rejects_unknown_names(client, library_pdf, monkeypatch):
     _read_base(monkeypatch, sample_resume())
-    resp = client.post("/resume/jobs", data={"job_description": "x" * 100, "projects_shown": "1", "projects": ["Made up"]})
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "x" * 100, "projects_shown": "1", "projects": ["Made up"]})
     assert resp.status_code == 400 and "pick the projects again" in resp.get_data(as_text=True)
 
 
@@ -158,7 +158,7 @@ def test_only_chosen_projects_reach_the_model(client, library_pdf, monkeypatch):
         return TailorResult(resume=Resume.model_validate(base))
 
     monkeypatch.setattr(tailor, "tailor", fake_tailor)
-    resp = client.post("/resume/jobs", data={"job_description": "We need a Go engineer. " * 5, "instructions": "Lead with Go",
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "We need a Go engineer. " * 5, "instructions": "Lead with Go",
                                       "projects_shown": "1", "projects": ["Project 2", "Project 0"]})
     job = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert job["status"] == "done", job["error"]
@@ -168,11 +168,11 @@ def test_only_chosen_projects_reach_the_model(client, library_pdf, monkeypatch):
     docx = _docx_text(jobs.path(job["id"], "resume.docx"))
     assert docx.index("Project 2") < docx.index("Project 0") and "Project 1" not in docx
 
-    resp = client.post(f"/resume/jobs/{job['id']}/revise", data={"instructions": "Shorter"})
+    resp = client.post(f"/tailorkit/resume/jobs/{job['id']}/revise", data={"instructions": "Shorter"})
     child = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert child["projects"] == ["Project 2", "Project 0"] and seen[1][0] == ["Project 2", "Project 0"]
 
-    resp = client.post("/resume/jobs", data={"job_description": "We need a Go engineer. " * 5, "projects_shown": "1"})
+    resp = client.post("/tailorkit/resume/jobs", data={"job_description": "We need a Go engineer. " * 5, "projects_shown": "1"})
     none = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert none["projects"] == [] and "Leave out the projects section" in seen[2][1]
 
@@ -197,13 +197,32 @@ def finished_job():
 
 def test_a_finished_resume_opens_in_the_phone_viewer(client, finished_job):
     """Phase 1b: on a phone the inline PDF frame gives way to an Open PDF button; laptops keep the frame."""
-    html = client.get(f"/resume/jobs/{finished_job}").get_data(as_text=True)
+    html = client.get(f"/tailorkit/resume/jobs/{finished_job}").get_data(as_text=True)
     assert 'class="pdf-phone"' in html
-    assert f'<a class="btn btn-primary" href="/resume/jobs/{finished_job}/resume.pdf" target="_blank" rel="noopener">Open PDF</a>' in html
-    assert f'href="/resume/jobs/{finished_job}/resume.pdf?download=1"' in html  # Download PDF stays at the top
+    assert f'<a class="btn btn-primary" href="/tailorkit/resume/jobs/{finished_job}/view">Open PDF</a>' in html  # the viewer, with a way back
+    assert f'href="/tailorkit/resume/jobs/{finished_job}/resume.pdf?download=1"' in html  # Download PDF stays at the top
     assert "<iframe" in html
 
 
 def test_the_base_resume_table_scrolls_sideways_on_a_phone(client, library_pdf):
-    html = client.get("/resume/library").get_data(as_text=True)
+    html = client.get("/tailorkit/resume/library").get_data(as_text=True)
     assert '<div class="table-scroll">' in html and "apps/tailorkit/instance/base_resume/" in html
+
+
+def test_the_pdf_viewer_has_a_way_back_and_shows_the_pages(client, finished_job):
+    """Phase 1d: Open PDF shows the resume as page images with "Back to resume", not a bare PDF."""
+    import pypdfium2 as pdfium
+    from apps.tailorkit import config
+
+    folder = os.path.join(config.OUTPUTS_DIR, finished_job)
+    pdf = pdfium.PdfDocument.new()
+    pdf.new_page(612, 792)
+    pdf.save(os.path.join(folder, "resume.pdf"))
+    pdf.close()
+    html = client.get(f"/tailorkit/resume/jobs/{finished_job}/view").get_data(as_text=True)
+    assert f'href="/tailorkit/resume/jobs/{finished_job}">← Back to resume</a>' in html
+    assert f'src="/tailorkit/resume/jobs/{finished_job}/page-1.png"' in html and "page-2.png" not in html
+    png = client.get(f"/tailorkit/resume/jobs/{finished_job}/page-1.png")
+    assert png.status_code == 200 and png.data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert client.get(f"/tailorkit/resume/jobs/{finished_job}/page-2.png").status_code == 404
+    assert client.get("/tailorkit/resume/jobs/20261126-000000-none/view").status_code == 404

@@ -96,7 +96,7 @@
     card.style.opacity = "0";
     setStampStrength(card, direction === "right" ? DISTANCE_THRESHOLD * 2 : -DISTANCE_THRESHOLD * 2);
 
-    send(direction === "right" ? `/jobs/${jobId}/apply` : `/jobs/${jobId}/pass`);
+    send(direction === "right" ? `/autoapply/jobs/${jobId}/apply` : `/autoapply/jobs/${jobId}/pass`);
 
     card.addEventListener(
       "transitionend",
@@ -120,7 +120,7 @@
     const { card, jobId } = lastPass;
     undoBtn.disabled = true; // block re-clicks while the request is in flight
 
-    fetch(`/jobs/${jobId}/undo-pass`, { method: "POST" })
+    fetch(`/autoapply/jobs/${jobId}/undo-pass`, { method: "POST" })
       .then((r) => r.json())
       .then((data) => {
         if (!data.ok) throw new Error(data.error || "undo failed");

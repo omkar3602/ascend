@@ -11,7 +11,7 @@ to move around):
 Core knows nothing about the apps: the root app.py passes in the nav, and an
 item whose endpoint isn't mounted is left out.
 """
-from flask import Blueprint, current_app, send_from_directory, url_for
+from flask import Blueprint, current_app, redirect, request, send_from_directory, url_for
 
 bp = Blueprint("core", __name__, template_folder="templates", static_folder="static",
                static_url_path="/core/static")
@@ -24,6 +24,22 @@ def service_worker():
     response = send_from_directory(bp.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
     response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+def add_redirects(app, moved):
+    """Permanent redirects from old URL prefixes to new ones: moved = {"/leads":
+    "/leadpursuit", ...}. The rest of the path and the query string are kept.
+    GET/HEAD get a 301; anything else a 308, so a POST stays a POST."""
+    for old, new in moved.items():
+        def go(rest="", _old=old, _new=new):
+            target = _new + request.path[len(_old):]  # keeps the rest of the path, trailing slash included
+            if request.query_string:
+                target += "?" + request.query_string.decode()
+            return redirect(target, 301 if request.method in ("GET", "HEAD") else 308)
+        endpoint = "moved" + old.replace("/", "_")
+        methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]
+        app.add_url_rule(old, endpoint, go, methods=methods, strict_slashes=False)
+        app.add_url_rule(old + "/<path:rest>", endpoint, go, methods=methods)
 
 
 def init_app(app, *, nav):

@@ -1,10 +1,10 @@
 """Ascend: one Flask app for the whole suite, on one port.
 
     Today        /          today/             the suite home; reads every app, writes nothing
-    AutoApply    /swipe ... apps/autoapply     jobs.db         (bind "autoapply")
-    LeadPursuit  /leads     apps/leadpursuit   emailsender.db  (bind "leadpursuit")
-    TailorKit    /resume    apps/tailorkit     files in apps/tailorkit/instance/
-    DreamList    /dream     apps/dreamlist     a placeholder page until Phase 5
+    AutoApply    /autoapply    apps/autoapply    jobs.db         (bind "autoapply")
+    LeadPursuit  /leadpursuit  apps/leadpursuit  emailsender.db  (bind "leadpursuit")
+    TailorKit    /tailorkit    apps/tailorkit    files in apps/tailorkit/instance/
+    DreamList    /dreamlist    apps/dreamlist    a placeholder page until Phase 5
 
 `python app.py` runs it (the launchd service started by ./ascend does this).
 Tests and tools call create_app(apps=[...], background=False) to build only
@@ -49,6 +49,19 @@ NAV = [
     ("tailorkit", "TailorKit", "tailorkit.index"),
     ("autoapply", "AutoApply", "swipe.swipe"),
 ]
+# Phase 1d: each app's URL matches its name. The old paths answer with a
+# permanent redirect, so bookmarks, the installed app and links in past
+# notifications keep working.
+MOVED = {
+    "/swipe": "/autoapply/swipe",
+    "/jobs": "/autoapply/jobs",
+    "/history": "/autoapply/history",
+    "/settings": "/autoapply/settings",
+    "/static": "/autoapply/static",
+    "/leads": "/leadpursuit",
+    "/dream": "/dreamlist",
+    "/resume": "/tailorkit/resume",
+}
 DATABASES = {
     "autoapply": autoapply_config.DATABASE_URI,
     "leadpursuit": leadpursuit_config.DATABASE_URI,
@@ -96,6 +109,7 @@ def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
 
     app.extensions["ascend_apps"] = tuple(apps)
     core_web.init_app(app, nav=NAV)  # the shell, the installable app and /sw.js
+    core_web.add_redirects(app, MOVED)
     # Push for every app. The key stays AutoApply's existing one: every subscription is tied to it.
     app.config.setdefault("VAPID_PRIVATE_KEY_FILE", os.path.join(autoapply_config.INSTANCE_DIR, "vapid_private.pem"))
     push.init_app(app)

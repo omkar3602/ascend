@@ -14,19 +14,19 @@
   <header class="topbar">
     <div class="brand">AutoApply</div>
     <nav class="tabs">
-      <a class="tab-link {% if request.path.startswith('/swipe') %}active{% endif %}"
+      <a class="tab-link {% if request.blueprint == 'swipe' %}active{% endif %}"
          href="{{ url_for('swipe.swipe') }}">Swipe mode</a>
       {% for key, meta in nav_sources.items() %}
-        <a class="tab-link {% if request.path.startswith('/jobs/' ~ key) %}active{% endif %}"
+        <a class="tab-link {% if request.blueprint == 'jobs' and request.view_args and request.view_args.get('source') == key %}active{% endif %}"
            href="{{ url_for('jobs.tab_view', source=key) }}">{{ meta.label }}</a>
       {% endfor %}
-      <a class="tab-link {% if request.path == '/history' %}active{% endif %}"
+      <a class="tab-link {% if request.endpoint == 'history.history' %}active{% endif %}"
          href="{{ url_for('history.history') }}">History</a>
-      <a class="tab-link {% if request.path.startswith('/history/auto') %}active{% endif %}"
+      <a class="tab-link {% if request.endpoint and request.endpoint.startswith('history.auto') %}active{% endif %}"
          href="{{ url_for('history.auto_history') }}">Auto History</a>
     </nav>
     <div class="topbar-actions">
-      {% if request.path.startswith('/swipe') %}
+      {% if request.blueprint == 'swipe' %}
       <div class="settings-wrap">
         <button id="settings-btn" class="settings-btn" type="button"
                 aria-label="Settings" aria-expanded="false" title="Keyboard mode &amp; swipe sources">⚙</button>
@@ -47,7 +47,6 @@
         </div>
       </div>
       {% endif %}
-      <button id="notif-btn" class="notif-btn as-notif-btn" type="button" hidden></button>
     </div>
   </header>
   <main class="content">

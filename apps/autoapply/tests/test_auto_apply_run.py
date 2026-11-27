@@ -240,9 +240,9 @@ def test_a_run_applies_to_at_most_10_best_scores_first(app, monkeypatch):
     assert (run.passed, run.applied) == (30, 10)
     assert AutoApplyDecision.query.filter_by(action="capped").count() == 20
     assert run.capped == 20 and "passed but not applied (cap) 20" in app.pushes[-1][1]   # the push says how many were shorted out
-    page = app.test_client().get(f"/history/auto/runs/{run.id}").get_data(as_text=True)
+    page = app.test_client().get(f"/autoapply/history/auto/runs/{run.id}").get_data(as_text=True)
     assert "20 not applied because a cap was full" in page
-    assert "Not applied (cap)" in app.test_client().get("/history/auto/runs").get_data(as_text=True)
+    assert "Not applied (cap)" in app.test_client().get("/autoapply/history/auto/runs").get_data(as_text=True)
 
 
 def test_a_run_that_fits_under_the_cap_reports_nothing_left_out(app, monkeypatch):
@@ -357,7 +357,7 @@ def test_age_is_recorded_per_candidate_and_as_a_median_for_the_run(app):
     assert 28 <= ages["t1"] <= 32 and 58 <= ages["t2"] <= 62 and 148 <= ages["t3"] <= 152
     assert 58 <= run.median_age_min <= 62
     assert "median age" in app.pushes[0][1]
-    page = app.test_client().get(f"/history/auto/runs/{run.id}").data.decode()
+    page = app.test_client().get(f"/autoapply/history/auto/runs/{run.id}").data.decode()
     assert "30m" in page or "29m" in page or "31m" in page
 
 
@@ -502,7 +502,7 @@ def test_one_push_per_run_with_the_counts_and_skip_reasons(app, monkeypatch):
     title, body, url = app.pushes[0]
     assert "DRY RUN" not in title
     assert "found 3" in body and "passed 1" in body and "applied 1" in body and "failed 0" in body
-    assert "title 1" in body and "location 1" in body and url.startswith("/history/auto/runs/")
+    assert "title 1" in body and "location 1" in body and url.startswith("/autoapply/history/auto/runs/")
 
 
 def test_a_dry_run_push_says_so(app):
@@ -584,7 +584,7 @@ def test_a_manual_apply_tsenta_says_failed_shows_up_as_failed(app):
     assert run_mod.reconcile(client) == 1
     job = db.session.get(Job, job.id)
     assert job.status == "apply_failed" and "Employer form rejected it" in job.status_message and job.tsenta_application_id == "app-m"
-    page = app.test_client().get("/history?status=apply_failed").data.decode()
+    page = app.test_client().get("/autoapply/history?status=apply_failed").data.decode()
     assert "Failed" in page and "m.example" in page
 
 
@@ -673,20 +673,20 @@ def test_the_daylight_saving_switch_is_handled(app, clock):
 def test_runs_pages_show_pass_and_skip_with_reasons(app):
     run = go(app, FakeClient(True, rows=[feed_row(1), feed_row(2, title="Chef")]))
     client = app.test_client()
-    assert b"DRY RUN" in client.get("/history/auto/runs").data
-    page = client.get(f"/history/auto/runs/{run.id}").data.decode()
+    assert b"DRY RUN" in client.get("/autoapply/history/auto/runs").data
+    page = client.get(f"/autoapply/history/auto/runs/{run.id}").data.decode()
     assert "Pass" in page and "Skip" in page and "title" in page and "Chef" in page
-    assert "Chef" not in client.get(f"/history/auto/runs/{run.id}?verdict=pass").data.decode()
-    assert client.get("/history/auto/runs/9999").status_code == 404
+    assert "Chef" not in client.get(f"/autoapply/history/auto/runs/{run.id}?verdict=pass").data.decode()
+    assert client.get("/autoapply/history/auto/runs/9999").status_code == 404
 
 
 def test_auto_history_lists_feed_jobs_and_needs_you(app):
     db.session.add(Job(source="tsenta", external_id="a", title="SWE", company="Acme", job_url="https://acme.example/a", status="needs_review",
                        status_message="needs a document", applied_via="auto", status_changed_at=datetime.utcnow()))
     db.session.commit()
-    page = app.test_client().get("/history/auto").data.decode()
+    page = app.test_client().get("/autoapply/history/auto").data.decode()
     assert "Needs you" in page and "https://acme.example/a" in page
-    assert app.test_client().get("/history/auto?status=needs_review").status_code == 200
+    assert app.test_client().get("/autoapply/history/auto?status=needs_review").status_code == 200
 
 
 def test_the_plist_carries_dry_run_and_hides_the_token(tmp_path):

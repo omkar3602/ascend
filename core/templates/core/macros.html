@@ -24,6 +24,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
+<script>
+  // Today's light/dark choice (core/static/theme.js), applied before anything
+  // draws so a page never flashes the other theme. No choice: follow the system.
+  try {
+    var asTheme = localStorage.getItem("ascend-theme");
+    if (asTheme === "light" || asTheme === "dark") {
+      document.documentElement.classList.add("as-theme-" + asTheme);
+      document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+        m.setAttribute("content", asTheme === "dark" ? "#0F1217" : "#F7F6F2");
+      });
+    }
+  } catch (e) {}
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ascend">
@@ -78,4 +91,6 @@
 </script>
 {#- The reminders bell: drives any button with class="as-notif-btn" on the page. #}
 <script src="{{ url_for('core.static', filename='push.js') }}"></script>
+{#- The light/dark toggle: drives any button with class="as-theme-toggle" (only Today has one). #}
+<script src="{{ url_for('core.static', filename='theme.js') }}"></script>
 {%- endmacro %}

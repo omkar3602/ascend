@@ -83,7 +83,7 @@ def test_send_to_all_prunes_devices_that_are_gone(app, monkeypatch):
         if subscription_info["endpoint"].endswith("/1"):
             raise WebPushException("gone", response=Gone())
     monkeypatch.setattr(push, "webpush", fake_webpush)
-    assert push.send_to_all("Title", "Body", url="/leads") == (2, 0, 1)
+    assert push.send_to_all("Title", "Body", url="/leadpursuit") == (2, 0, 1)
     assert push.PushSubscription.query.count() == 2
 
 
@@ -96,7 +96,7 @@ def test_follow_up_reminder_names_who_is_due(app, monkeypatch):
     _lead("Fay Follow", "follow")
     _lead("Nat NotYet", "contacted", follow_up_on=today + timedelta(days=3))
     assert follow_ups.send_reminder(today) == 2
-    assert sent == [("2 follow-ups due today", "Dee Due (Globex), Fay Follow (Acme)", "/leads")]
+    assert sent == [("2 follow-ups due today", "Dee Due (Globex), Fay Follow (Acme)", "/leadpursuit")]
 
 
 def test_the_reminder_shortens_a_long_list(app, monkeypatch):
@@ -144,7 +144,7 @@ def test_the_reminder_starts_only_in_the_service(tmp_path, monkeypatch):
 def test_the_bell_is_on_today_and_every_page_loads_it(client):
     html = client.get("/").get_data(as_text=True)
     assert 'class="as-notif-btn bell"' in html
-    for path in ("/", "/swipe", "/leads", "/resume/", "/dream/"):
+    for path in ("/", "/autoapply/swipe", "/leadpursuit", "/tailorkit/resume/", "/dreamlist/"):
         assert '<script src="/core/static/push.js"></script>' in client.get(path).get_data(as_text=True), path
     assert client.get("/core/static/push.js").status_code == 200
-    assert 'class="notif-btn as-notif-btn"' in client.get("/swipe").get_data(as_text=True)  # AutoApply keeps its bell
+    assert "as-notif-btn" not in client.get("/autoapply/swipe").get_data(as_text=True)  # Phase 1d: the bell lives on Today only

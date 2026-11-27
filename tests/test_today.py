@@ -61,7 +61,7 @@ def test_home_is_today_with_the_five_item_nav(client):
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
     assert "<h1>Today</h1>" in html
-    for href in ('href="/"', 'href="/leads"', 'href="/dream/"', 'href="/resume/"', 'href="/swipe"'):
+    for href in ('href="/"', 'href="/leadpursuit"', 'href="/dreamlist/"', 'href="/tailorkit/resume/"', 'href="/autoapply/swipe"'):
         assert href in html, href
     # Today, LeadPursuit, DreamList, TailorKit, AutoApply, in that order
     sidebar = html[html.index('class="as-sidebar"'):html.index("</nav>")]
@@ -72,7 +72,7 @@ def test_home_is_today_with_the_five_item_nav(client):
 
 
 def test_every_autoapply_page_keeps_its_path(client):
-    for path in ("/swipe", "/history", "/history/auto", "/history/auto/runs", "/jobs/jobright", "/settings", "/sw.js"):
+    for path in ("/autoapply/swipe", "/autoapply/history", "/autoapply/history/auto", "/autoapply/history/auto/runs", "/autoapply/jobs/jobright", "/autoapply/settings", "/sw.js"):
         assert client.get(path).status_code == 200, path
 
 
@@ -165,21 +165,21 @@ def test_times_read_as_new_york_wall_time():
 
 
 def test_dreamlist_is_a_placeholder_until_phase_5(client):
-    assert client.get("/dream").status_code == 308
-    resp = client.get("/dream/")
+    assert client.get("/dreamlist").status_code == 308
+    resp = client.get("/dreamlist/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Coming soon" in html and 'href="/dream/" aria-current="page"' in html
+    assert "Coming soon" in html and 'href="/dreamlist/" aria-current="page"' in html
 
 
 def test_shell_stylesheet_has_both_themes(client):
     css = client.get("/core/static/shell.css").get_data(as_text=True)
     assert "--as-page: #F7F6F2" in css and "prefers-color-scheme: dark" in css and "--as-page: #0F1217" in css
-    assert "as-theme" not in css  # Phase 1c: no page forces a theme any more
+    assert ":root.as-theme-dark" in css and ":root.as-theme-light" in css  # Today's toggle (Phase 1d) can override the system
 
 
 def test_today_shows_only_the_apps_that_are_mounted():
     app = create_app({"TESTING": True}, background=False, apps=["tailorkit"])
     html = app.test_client().get("/").get_data(as_text=True)
     assert "Tailor a resume" in html and "to review" not in html and "applied today" not in html
-    assert 'href="/resume/"' in html and 'href="/leads"' not in html
+    assert 'href="/tailorkit/resume/"' in html and 'href="/leadpursuit"' not in html

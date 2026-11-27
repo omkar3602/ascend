@@ -19,11 +19,11 @@ def confirm(client, rows, day=None, filename="leads.xlsx"):
     data = {"filename": filename, "payload": json.dumps(rows)}
     if day:
         data["day"] = day
-    return client.post("/leads/import/confirm", data=data)
+    return client.post("/leadpursuit/import/confirm", data=data)
 
 
 def decide(client, action, ids=(), day="2026-11-26"):
-    return client.post("/leads/discover/decide", data={"day": day, "action": action, "ids": [str(i) for i in ids]})
+    return client.post("/leadpursuit/discover/decide", data={"day": day, "action": action, "ids": [str(i) for i in ids]})
 
 
 VERSANA = row("Versana", "David Kamp", "dkamp@versana.io", "https://www.linkedin.com/in/davidkamp",
@@ -33,9 +33,9 @@ COVA = row("Cova", "Jordan Ibe", linkedin="https://www.linkedin.com/in/jordanibe
 
 def test_importing_files_rows_in_discover_not_on_the_board(client, app):
     resp = confirm(client, [VERSANA, COVA], day="2026-11-26")
-    assert resp.status_code == 302 and resp.headers["Location"].endswith("/leads/discover?day=2026-11-26")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/leadpursuit/discover?day=2026-11-26")
     assert Candidate.query.count() == 2 and Company.query.count() == 0 and Contact.query.count() == 0
-    assert "2 new rows in Discover for Thu, Nov 26" in client.get("/leads/discover?day=2026-11-26").get_data(as_text=True)
+    assert "2 new rows in Discover for Thu, Nov 26" in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
 
 
 def test_two_uploads_on_different_days_stay_separate(client, app):
@@ -43,9 +43,9 @@ def test_two_uploads_on_different_days_stay_separate(client, app):
     confirm(client, [COVA], day="2026-11-26")
     assert [(c.company, c.day) for c in Candidate.query.order_by(Candidate.id)] == [
         ("Versana", date(2026, 11, 25)), ("Cova", date(2026, 11, 26))]
-    page = client.get("/leads/discover?day=2026-11-25").get_data(as_text=True)
+    page = client.get("/leadpursuit/discover?day=2026-11-25").get_data(as_text=True)
     assert "Versana" in page and "Cova" not in page
-    page = client.get("/leads/discover").get_data(as_text=True)  # the newest day by default
+    page = client.get("/leadpursuit/discover").get_data(as_text=True)  # the newest day by default
     assert "Cova" in page and "Versana" not in page
     assert page.index("Thu, Nov 26") < page.index("Wed, Nov 25")  # day tabs, newest first
 
@@ -76,7 +76,7 @@ def test_an_xlsx_upload_reads_the_first_sheet_only(client, app):
     older.append(("Bedrock Robotics", "Data Scientist", "", "Scott Purcell", "Head of TA", "", ""))
     buf = io.BytesIO()
     wb.save(buf)
-    preview = client.post("/leads/import/preview", data={"sheet": (io.BytesIO(buf.getvalue()), "startup_leads.xlsx")},
+    preview = client.post("/leadpursuit/import/preview", data={"sheet": (io.BytesIO(buf.getvalue()), "startup_leads.xlsx")},
                           content_type="multipart/form-data").get_data(as_text=True)
     assert "Versana" in preview and "Bedrock" not in preview and f'value="{date.today().isoformat()}"' in preview
 
@@ -85,7 +85,7 @@ def test_keep_puts_the_lead_on_the_board_and_survives_a_reload(client, app):
     confirm(client, [VERSANA, COVA], day="2026-11-26")
     versana = Candidate.query.filter_by(company="Versana").one()
     resp = decide(client, f"keep:{versana.id}")
-    assert resp.status_code == 302 and resp.headers["Location"].endswith("/leads/discover?day=2026-11-26")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/leadpursuit/discover?day=2026-11-26")
 
     contact = Contact.query.one()
     assert (contact.full_name, contact.title, contact.email, contact.stage) == ("David Kamp", "CTO", "dkamp@versana.io", "reach")
@@ -94,10 +94,10 @@ def test_keep_puts_the_lead_on_the_board_and_survives_a_reload(client, app):
     versana = Candidate.query.filter_by(company="Versana").one()
     assert (versana.status, versana.contact_id, versana.company_id) == ("kept", contact.id, contact.company_id)
 
-    page = client.get("/leads/discover?day=2026-11-26").get_data(as_text=True)  # the reload
-    assert "Kept" in page and f"/leads/{contact.id}" in page
+    page = client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)  # the reload
+    assert "Kept" in page and f"/leadpursuit/{contact.id}" in page
     assert page.count('name="ids"') == 1  # only Cova still has a checkbox
-    assert "David Kamp" in client.get("/leads").get_data(as_text=True)
+    assert "David Kamp" in client.get("/leadpursuit").get_data(as_text=True)
 
 
 def test_dismiss_keeps_it_off_the_board_and_restore_brings_it_back(client, app):
@@ -105,7 +105,7 @@ def test_dismiss_keeps_it_off_the_board_and_restore_brings_it_back(client, app):
     cova = Candidate.query.one()
     decide(client, f"dismiss:{cova.id}")
     assert Candidate.query.one().status == "dismissed" and Contact.query.count() == 0
-    page = client.get("/leads/discover?day=2026-11-26").get_data(as_text=True)
+    page = client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
     assert "Dismissed" in page and "Restore" in page
     decide(client, f"restore:{cova.id}")
     assert Candidate.query.one().status == "pending"
@@ -138,7 +138,7 @@ def test_a_company_only_row_keeps_the_company(client, app):
     decide(client, f"keep:{june.id}")
     june = Candidate.query.one()
     assert june.status == "kept" and june.contact_id is None and june.company_id == Company.query.one().id
-    assert "Open company" in client.get("/leads/discover?day=2026-11-26").get_data(as_text=True)
+    assert "Open company" in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
 
 
 def test_selected_actions_need_a_tick(client, app):
@@ -150,6 +150,6 @@ def test_selected_actions_need_a_tick(client, app):
 
 
 def test_empty_discover_and_the_nav(client, app):
-    page = client.get("/leads/discover").get_data(as_text=True)
-    assert "No leads yet" in page and 'href="/leads/import"' in page
-    assert 'href="/leads/discover"' in client.get("/leads").get_data(as_text=True)
+    page = client.get("/leadpursuit/discover").get_data(as_text=True)
+    assert "No leads yet" in page and 'href="/leadpursuit/import"' in page
+    assert 'href="/leadpursuit/discover"' in client.get("/leadpursuit").get_data(as_text=True)
