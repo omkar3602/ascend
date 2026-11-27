@@ -1,9 +1,10 @@
 {%- import "core/macros.html" as shell with context -%}
 <!doctype html>
-<html lang="en" class="as-theme-dark">
+<html lang="en">
 <head>
-{{ shell.head("dark") }}
+{{ shell.head() }}
 <title>{% block title %}TailorKit{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
 <link rel="stylesheet" href="{{ url_for('tailorkit.static', filename='style.css') }}">
 </head>
 <body>

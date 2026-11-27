@@ -24,6 +24,11 @@
   --as-accent-fill: #EAF1FE;
   --as-warm: #B4480E;
   --as-warm-fill: #FCEFE2;
+  /* Not in tokens.md: errors and success, picked to match the palette. */
+  --as-error: #C53030;
+  --as-error-fill: #FDECEC;
+  --as-success: #2F855A;
+  --as-success-fill: #E6F4EC;
   --as-app-autoapply: #14213D;
   --as-app-leadpursuit: #2F6FED;
   --as-app-dreamlist: #B4480E;
@@ -61,6 +66,10 @@
     --as-accent-fill: #1D2A44;
     --as-warm: #F08A4B;
     --as-warm-fill: #3A2516;
+    --as-error: #F87171;
+    --as-error-fill: #3A1C1F;
+    --as-success: #68D391;
+    --as-success-fill: #173126;
     --as-app-autoapply: #F2F4F7;
     --as-app-leadpursuit: #7AA2FF;
     --as-app-dreamlist: #F08A4B;
@@ -95,6 +104,10 @@
   --as-accent-fill: #1D2A44;
   --as-warm: #F08A4B;
   --as-warm-fill: #3A2516;
+  --as-error: #F87171;
+  --as-error-fill: #3A1C1F;
+  --as-success: #68D391;
+  --as-success-fill: #173126;
   --as-app-autoapply: #F2F4F7;
   --as-app-leadpursuit: #7AA2FF;
   --as-app-dreamlist: #F08A4B;
