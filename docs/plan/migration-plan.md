@@ -100,10 +100,10 @@ Met on Nov 26: deployed at 7:41 PM; Ascend installed on Omkar's iPhone from the 
 
 Phase 1b gave every page the same frame (sidebar, bottom bar, logo, installed app), but inside it each app still has its own look: AutoApply is light, LeadPursuit and TailorKit are dark, and only Today and the DreamList placeholder use the design tokens. Discover was built in LeadPursuit's style, not its mockup. This phase puts every page on `docs/design/tokens.md` and the mockups, with no new features, before red 2, so DreamList (which copies LeadPursuit's board) is built once in the final look.
 
-- [ ] One stylesheet base on the tokens (`--as-*` in `core/static/shell.css`): fonts, colours, cards, buttons, tables, forms and flashes that every app's pages use, in light ("Original") and dark ("Midnight") following the system; each app's own CSS keeps only what is specific to it
+- [x] One stylesheet base on the tokens (`--as-*` in `core/static/shell.css`; the base is `core/static/base.css`, plus error and success colours added to the tokens): fonts, colours, cards, buttons, tables, forms and flashes that every app's pages use, in light ("Original") and dark ("Midnight") following the system; each app's own CSS keeps only what is specific to it
 - [ ] AutoApply on the tokens: swipe, the source tabs, History, Auto History and runs (mockups `phone-autoapply-*`, `laptop-autoapply-*`)
 - [ ] LeadPursuit on the tokens: the board, lead and company pages, Find startups, Import, and Discover matched to its mockups (`phone-discover-*`, `laptop-discover-*`)
-- [ ] TailorKit on the tokens: Tailor, a tailored resume, and Base resume
+- [x] TailorKit on the tokens: Tailor, a tailored resume, and Base resume (on `core/static/base.css`, following the system's light or dark)
 - [ ] Drop the per-app theme forcing (`as-theme-light` / `as-theme-dark`): every page follows the system's light or dark setting
 - [ ] Check every page at 360, 390 and 1440 px in both themes, with no sideways page scroll, as in Phase 1b
 
