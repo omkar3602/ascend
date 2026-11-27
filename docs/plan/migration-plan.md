@@ -139,7 +139,7 @@ Met on Nov 26: deployed at 9:36 PM; Omkar checked on the iPhone that old bookmar
 
 Done when: `flask db upgrade` builds both schemas on a fresh machine.
 
-**Phase 3: Shared core and Postgres (1 to 2 weeks)** (built Nov 27 on branch `phase-3-core`; live after `docs/runbooks/phase-3-postgres.md`)
+**Phase 3: Shared core and Postgres (1 to 2 weeks)** (done Nov 27: PR #22 merged, live on Postgres 17 since Nov 27 per `docs/runbooks/phase-3-postgres.md`)
 
 - [x] Run Postgres locally and copy both SQLite databases into it with a one-off script (`tools/copy_to_one_database.py`: one transaction, every count checked, runs once; tested on copies of the live files into Postgres 16 and SQLite on Nov 27, every count matched. The live copy is step 3 of the runbook, after Omkar installs Postgres 17)
 - [x] `core.Company` from leads-tracker's `companies` and its normalised-name dedupe; backfill auto-apply jobs to it by company name (on the live copies: 2 of AutoApply's names matched a LeadPursuit company, 1,738 became new companies kept off the leads board by a new `on_leads_board` flag; the copy's report lists likely duplicates to merge by hand)
@@ -149,7 +149,7 @@ Done when: `flask db upgrade` builds both schemas on a fresh machine.
 
 How it's built: one database for the whole suite (`DATABASE_URL`, no default, so the service never starts on an empty one), one migration chain from `0003_one_database`, text columns fed by outside data unbounded (Postgres enforces lengths SQLite didn't), `./ascend migrate` backs up with `pg_dump`. CI runs every test on SQLite and on Postgres.
 
-Done when: one company page shows its leads, openings, tailored resumes and applications. (Met in `tests/test_company_page.py`: LeadPursuit's company page lists the people, every posting, the applications sent from either lane and the tailored resumes, with links to and from AutoApply's job page and TailorKit's run page. In the live data no company has all four yet; Amazon and Bedrock Robotics have a lead and AutoApply applications but no tailored resume.)
+Done when: one company page shows its leads, openings, tailored resumes and applications. (Met in `tests/test_company_page.py`: LeadPursuit's company page lists the people, every posting, the applications sent from either lane and the tailored resumes, with links to and from AutoApply's job page and TailorKit's run page. In the live data no company has all four yet; Amazon and Bedrock Robotics have a lead and AutoApply applications but no tailored resume. Confirmed live by Omkar on Nov 27 after the deploy.)
 
 **Phase 4: Background work out of the web process (2 to 3 days)** (built Nov 27 on branch `phase-4-worker`, from `phase-3-core`; live after `docs/runbooks/phase-4-worker.md`)
 
