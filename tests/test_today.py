@@ -162,12 +162,13 @@ def test_times_read_as_new_york_wall_time():
     assert today.when_local(datetime(2026, 11, 2, 9), today=date(2026, 11, 26)) == "Nov 2"
 
 
-def test_dreamlist_is_a_placeholder_until_phase_5(client):
+def test_dreamlist_is_the_board_since_red_2(client):
     assert client.get("/dreamlist").status_code == 308
     resp = client.get("/dreamlist/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Coming soon" in html and 'href="/dreamlist/" aria-current="page"' in html
+    assert "Applied by hand" in html and "Coming soon" not in html and 'href="/dreamlist/" aria-current="page"' in html
+    assert "0 roles to apply to" in client.get("/").get_data(as_text=True)
 
 
 def test_shell_stylesheet_has_both_themes(client):

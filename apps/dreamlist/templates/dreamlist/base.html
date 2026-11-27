@@ -1,0 +1,26 @@
+{%- import "core/macros.html" as shell with context -%}
+<!doctype html>
+<html lang="en">
+<head>
+  {{ shell.head() }}
+  <title>{% block title %}DreamList{% endblock %} · Ascend</title>
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('dreamlist.static', filename='dreamlist.css') }}">
+</head>
+<body>
+<div class="as-frame">
+  {{ shell.sidebar("dreamlist") }}
+  <div class="as-page">
+  <main class="content dl-content">
+    {% with flashes = get_flashed_messages(with_categories=true) %}{% if flashes %}
+    <div class="flashes">{% for category, text in flashes %}<div class="flash flash-{{ category }}">{{ text }}</div>{% endfor %}</div>
+    {% endif %}{% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  </div>
+</div>
+{{ shell.bottombar("dreamlist") }}
+{{ shell.scripts() }}
+<script src="{{ url_for('dreamlist.static', filename='dreamlist.js') }}" defer></script>
+</body>
+</html>

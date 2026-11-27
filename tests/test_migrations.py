@@ -19,8 +19,9 @@ from tests.dbutil import fresh_url
 
 AUTOAPPLY_TABLES = {"push_subscriptions", "auto_apply_runs", "auto_apply_decisions"}
 LEADPURSUIT_TABLES = {"search_runs", "contacts", "lead_activities", "discovery_runs", "candidates"}
+DREAMLIST_TABLES = {"application_activities"}
 CORE_TABLES = {"companies", "job_postings", "applications", "resume_versions"}
-ALL_TABLES = AUTOAPPLY_TABLES | LEADPURSUIT_TABLES | CORE_TABLES
+ALL_TABLES = AUTOAPPLY_TABLES | LEADPURSUIT_TABLES | DREAMLIST_TABLES | CORE_TABLES
 
 
 @pytest.fixture
@@ -75,7 +76,7 @@ def test_downgrade_to_nothing_and_back(app, url):
 def test_status_says_when_the_database_is_behind(app, caplog):
     caplog.set_level(logging.WARNING)
     current, head = migrations.status(app)
-    assert current is None and head == "0003_one_database"
+    assert current is None and head == "0004_dreamlist"
     assert migrations.warn_if_behind(app) is True
     assert "run ./ascend migrate" in caplog.text
     caplog.clear()

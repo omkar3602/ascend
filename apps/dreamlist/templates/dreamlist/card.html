@@ -1,0 +1,75 @@
+{% extends "dreamlist/base.html" %}
+{% block title %}{{ card.posting.title }}{% endblock %}
+{% block content %}
+{%- set p = card.posting %}
+{%- set company_page = app_url('companies.detail', company_id=p.company_id) if p.company_id else None %}
+{%- set leads = leads_at(card) %}
+<a class="back-link" href="{{ url_for('dreamlist.index', stage=card.status) }}">← DreamList</a>
+<header class="dl-head">
+  <div>
+    <p class="dl-eyebrow">{% if company_page %}<a href="{{ company_page }}">{{ p.company_name }}</a>{% else %}{{ p.company_name }}{% endif %}</p>
+    <h1>{{ p.title }}</h1>
+    <p class="muted small">{{ stage_labels.get(card.status, card.status) }}{% if p.location %} · {{ p.location }}{% endif %}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}{% if nudge_due(card) %} · <span class="dl-warn">no reply in {{ nudge_days }} days: worth a nudge</span>{% endif %}</p>
+  </div>
+  <div class="dl-head-actions">
+    {% if card.status == 'saved' %}<form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-primary" type="submit">Tailor resume</button></form>{% endif %}
+    {% if card.status in ('saved', 'tailoring') %}<form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><input type="hidden" name="next" value="{{ url_for('dreamlist.card', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>{% endif %}
+  </div>
+</header>
+
+<div class="dl-detail">
+  <section class="card dl-section">
+    <h2>Stage</h2>
+    <form method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}" class="dl-inline">
+      <input type="hidden" name="next" value="{{ url_for('dreamlist.card', card_id=card.id) }}">
+      <select name="stage" aria-label="Stage" data-autosubmit>
+        {% for key, label in stages %}<option value="{{ key }}" {% if key == card.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-secondary" type="submit">Move</button>
+    </form>
+
+    <h2>Links</h2>
+    <ul class="dl-links">
+      {% if p.url %}<li><a href="{{ p.url }}" target="_blank" rel="noopener">The posting ↗</a>{% if p.board_label %} <span class="muted small">· {{ p.board_label }}</span>{% endif %}</li>{% endif %}
+      {% if company_page %}<li><a href="{{ company_page }}">{{ p.company_name }} in LeadPursuit</a> <span class="muted small">· people, roles, applications, resumes</span></li>{% endif %}
+      {% for r in resumes %}
+      {%- set run_page = app_url('tailorkit.show_job', job_id=r.run_id) %}
+      <li>{% if run_page %}<a href="{{ run_page }}">Tailored resume, {{ r.created_at | dl_date }}</a>{% else %}Tailored resume, {{ r.created_at | dl_date }}{% endif %}
+        <span class="muted small">· {{ 'sent with the application' if r.id == card.resume_version_id else r.status }}</span></li>
+      {% endfor %}
+      {% if not resumes %}<li class="muted small">No tailored resume yet.</li>{% endif %}
+    </ul>
+
+    <h2>Referral</h2>
+    {% if leads is none %}
+    <p class="muted small">LeadPursuit isn't running.</p>
+    {% elif leads %}
+    <form method="post" action="{{ url_for('dreamlist.referral', card_id=card.id) }}" class="dl-inline">
+      <select name="contact_id" aria-label="Referral" data-autosubmit>
+        <option value="">Nobody</option>
+        {% for lead in leads %}<option value="{{ lead.id }}" {% if lead.id == card.referral_contact_id %}selected{% endif %}>{{ lead.name }}{% if lead.title %}, {{ lead.title }}{% endif %} ({{ lead.stage }})</option>{% endfor %}
+      </select>
+      <button class="btn btn-secondary" type="submit">Save</button>
+    </form>
+    <ul class="dl-links">{% for lead in leads %}<li><a href="{{ lead.url }}">{{ lead.name }}</a>{% if lead.title %} <span class="muted small">· {{ lead.title }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}
+    <p class="muted small">No contacts at {{ p.company_name }} yet.{% if company_page %} <a href="{{ company_page }}">Add one in LeadPursuit</a>.{% endif %}</p>
+    {% endif %}
+  </section>
+
+  <section class="card dl-section">
+    <h2>History</h2>
+    <form method="post" action="{{ url_for('dreamlist.note', card_id=card.id) }}" class="dl-note">
+      <textarea name="text" rows="2" placeholder="A note: who you spoke to, what's next"></textarea>
+      <button class="btn btn-secondary" type="submit">Add note</button>
+    </form>
+    <ul class="dl-history">
+      {% for a in card.activities %}<li><span class="muted small">{{ a.happened_at | dl_date }}</span> {{ a.text }}</li>{% endfor %}
+    </ul>
+    {% if p.description %}<details><summary class="small">Job description</summary><pre>{{ p.description }}</pre></details>{% endif %}
+    <form method="post" action="{{ url_for('dreamlist.delete', card_id=card.id) }}" data-confirm="Remove this card and its history?">
+      <button class="btn btn-danger" type="submit">Remove card</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

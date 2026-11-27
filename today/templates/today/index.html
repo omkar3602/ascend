@@ -30,11 +30,15 @@
 
   {%- set dl = cards.get("dreamlist") %}
   {%- if dl %}
+  {%- if dl.error %}
+  <div class="card"><span class="label app-dreamlist">DreamList</span><span class="detail">Couldn't load DreamList just now.</span></div>
+  {%- else %}
   <a class="card" href="{{ dl.url }}">
     <span class="label app-dreamlist">DreamList</span>
-    <span class="headline">Coming soon</span>
-    <span class="detail">Openings at your target companies will show up here</span>
+    <span class="headline">{{ n_of(dl.to_apply, "role") }} to apply to</span>
+    <span class="detail">{{ n_of(dl.applied, "application") }} sent by you{% if dl.nudges %} · {{ n_of(dl.nudges, "nudge") }} due{% endif %}</span>
   </a>
+  {%- endif %}
   {%- endif %}
 
   {%- set tk = cards.get("tailorkit") %}

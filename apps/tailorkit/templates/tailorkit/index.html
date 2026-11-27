@@ -7,6 +7,8 @@
     <p class="muted">Add your base resume first on <a href="{{ url_for('tailorkit.library_page') }}">Base resume</a>.</p>
     {% else %}
     <form method="post" action="{{ url_for('tailorkit.create_job') }}" class="stack" id="tailor-form">
+      {% if prefill.posting_id %}<input type="hidden" name="posting_id" value="{{ prefill.posting_id }}">
+      {% if prefill.posting_label %}<p class="muted small">For {{ prefill.posting_label }}, from DreamList.</p>{% endif %}{% endif %}
       {% if emails %}
       {% set chosen = prefill.email if prefill.email is defined and prefill.email is not none else emails[0] %}
       <label class="field">

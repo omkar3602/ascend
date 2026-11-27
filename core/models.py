@@ -129,8 +129,18 @@ class Application(db.Model):
     tsenta_job_id = db.Column(db.String(64), index=True)
     tsenta_application_id = db.Column(db.String(64), index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Manual channel (DreamList, red 2): when you submitted it, the tailored
+    # resume you sent, and who referred you (a LeadPursuit lead; LeadPursuit's
+    # id and the name as it was, since an app's table is never a core foreign key).
+    applied_at = db.Column(db.DateTime)
+    resume_version_id = db.Column(db.Integer, db.ForeignKey("resume_versions.id", ondelete="SET NULL",
+                                                                name="fk_applications_resume_version"))
+    referral_contact_id = db.Column(db.Integer)
+    referral_name = db.Column(db.Text)
+    notes = db.Column(db.Text)
 
     posting = db.relationship(JobPosting, backref=db.backref("applications", lazy="dynamic"))
+    resume_version = db.relationship("ResumeVersion")
 
     @property
     def sent(self):

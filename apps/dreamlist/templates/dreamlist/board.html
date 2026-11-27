@@ -1,0 +1,42 @@
+{% extends "dreamlist/base.html" %}
+{% block title %}Applied by hand{% endblock %}
+{% block content %}
+<header class="dl-head">
+  <div>
+    <p class="dl-eyebrow">DreamList</p>
+    <h1>Applied by hand</h1>
+  </div>
+  <div class="dl-head-actions">
+    {% block head_actions %}{% endblock %}
+    <details class="dl-add">
+      <summary class="btn btn-primary">Add an opening</summary>
+      <form class="dl-add-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">
+        <label>Company<input type="text" name="company" required autocomplete="off"></label>
+        <label>Role<input type="text" name="title" required autocomplete="off"></label>
+        <label>Link to the posting<input type="url" name="url" placeholder="https://…"></label>
+        <label>Location<input type="text" name="location" autocomplete="off"></label>
+        <label>Job description <span class="muted">(for Tailor resume)</span><textarea name="description" rows="5" placeholder="Paste the posting"></textarea></label>
+        <button class="btn btn-primary" type="submit">Save it</button>
+      </form>
+    </details>
+  </div>
+</header>
+
+{% block banner %}{% endblock %}
+
+<nav class="dl-chips" aria-label="Stages">
+  {%- for key, label, cards in columns %}
+  <a class="dl-chip {% if key == current %}current{% endif %}" href="{{ url_for('dreamlist.index', stage=key) }}">{{ label }} · {{ cards | length }}</a>
+  {%- endfor %}
+</nav>
+
+<div class="dl-board">
+  {%- for key, label, cards in columns %}
+  <section class="dl-col {% if key == current %}current{% endif %}" data-stage="{{ key }}">
+    <h2 class="dl-col-head">{{ label }} · {{ cards | length }}</h2>
+    {%- for card in cards %}{% include "dreamlist/_card.html" %}{% endfor %}
+    {%- if not cards %}<div class="dl-empty">{% if key == 'saved' %}Add an opening to start{% else %}Drag a card here{% endif %}</div>{% endif %}
+  </section>
+  {%- endfor %}
+</div>
+{% endblock %}
