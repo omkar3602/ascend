@@ -60,10 +60,6 @@ ZAPPLYJOBS_README_URL = "https://raw.githubusercontent.com/zapplyjobs/New-Grad-J
 SPEEDYAPPLY_USA_URL = "https://raw.githubusercontent.com/speedyapply/2027-AI-College-Jobs/main/NEW_GRAD_USA.md"
 
 
-# The "autoapply" bind (see core/db.py). The busy timeout and SECRET_KEY are
-# set once for the whole suite in the root app.py.
-DATABASE_URI = f"sqlite:///{os.path.join(INSTANCE_DIR, 'jobs.db')}"
-
 # --- auto-apply through Tsenta's MCP server (see automation/tsenta_mcp.py) ---
 TSENTA_MCP_URL = os.environ.get("TSENTA_MCP_URL", "https://api.autojobs.me/api/v1/mcp")
 # The one-time browser login (tools/tsenta_login.py) stores the OAuth tokens here.

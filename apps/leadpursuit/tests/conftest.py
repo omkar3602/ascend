@@ -10,7 +10,7 @@ os.environ["SECRET_KEY"] = "test-secret"
 import pytest  # noqa: E402
 
 from app import create_app  # noqa: E402
-from apps.leadpursuit.db import BIND, db  # noqa: E402
+from apps.leadpursuit.db import db  # noqa: E402
 
 flask_app = create_app(background=False, apps=["leadpursuit"])
 
@@ -18,8 +18,8 @@ flask_app = create_app(background=False, apps=["leadpursuit"])
 @pytest.fixture
 def app():
     with flask_app.app_context():
-        db.drop_all(bind_key=BIND)
-        db.create_all(bind_key=BIND)
+        db.drop_all()
+        db.create_all()
         yield flask_app
         db.session.remove()
 

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from apps.autoapply.db import BIND, db
+from apps.autoapply.db import db
 from apps.autoapply.job_boards import job_board_name
 
 ACTIVE_STATUSES = ("new", "queued", "applying", "apply_failed")
@@ -19,7 +19,6 @@ STATUS_LABELS = {
 
 class Job(db.Model):
     __tablename__ = "jobs"
-    __bind_key__ = BIND
     __table_args__ = (db.UniqueConstraint("source", "external_id", name="uq_source_external_id"),)
 
     id = db.Column(db.Integer, primary_key=True)
@@ -96,7 +95,6 @@ class AutoApplyRun(db.Model):
     """One pass of the scheduler (or a manual pass): what it found and did."""
 
     __tablename__ = "auto_apply_runs"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     started_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
@@ -137,7 +135,6 @@ class AutoApplyDecision(db.Model):
     """One candidate in one run: Pass or Skip, why, and what happened to it."""
 
     __tablename__ = "auto_apply_decisions"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     run_id = db.Column(db.Integer, db.ForeignKey("auto_apply_runs.id"), nullable=False, index=True)

@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta
 
-from apps.leadpursuit.db import BIND, db
+from apps.leadpursuit.db import db
 
 # SearchRun status values (a run records how a set of people arrived).
 # Kept for the existing rows; new runs are always created completed.
@@ -44,7 +44,6 @@ ACTIVITY_KINDS = [(ACT_OUTREACH, "You messaged them"), (ACT_REPLY, "They message
 
 class Company(db.Model):
     __tablename__ = "companies"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     # Freshened to the most recently typed spelling on each search so the UI
@@ -71,7 +70,6 @@ class Company(db.Model):
 
 class SearchRun(db.Model):
     __tablename__ = "search_runs"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     company_id = db.Column(
@@ -115,7 +113,6 @@ class SearchRun(db.Model):
 
 class Contact(db.Model):
     __tablename__ = "contacts"
-    __bind_key__ = BIND
     # The same recruiter imported twice is the same row both times.
     # dedupe_key is "email:<address>".
     __table_args__ = (
@@ -267,7 +264,6 @@ class LeadActivity(db.Model):
     sent, a note, or a stage change."""
 
     __tablename__ = "lead_activities"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"), nullable=False, index=True)
@@ -286,7 +282,6 @@ class LeadActivity(db.Model):
 
 class JobOpening(db.Model):
     __tablename__ = "job_openings"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     # Null for roles the user added by hand.
@@ -324,7 +319,6 @@ CANDIDATE_DISMISSED = "dismissed"
 class DiscoveryRun(db.Model):
     """One spreadsheet upload and the day its rows belong to (today by default)."""
     __tablename__ = "discovery_runs"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     day = db.Column(db.Date, nullable=False, index=True)
@@ -338,7 +332,6 @@ class DiscoveryRun(db.Model):
 class Candidate(db.Model):
     """One spreadsheet row waiting in Discover: Keep puts it on the board, Dismiss doesn't."""
     __tablename__ = "candidates"
-    __bind_key__ = BIND
     __table_args__ = (db.UniqueConstraint("day", "dedupe_key", name="uq_candidate_day_dedupe_key"),)
 
     id = db.Column(db.Integer, primary_key=True)

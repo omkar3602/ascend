@@ -7,6 +7,7 @@ import pytest
 
 from apps.autoapply import config as cfg
 from app import create_app
+from tests.dbutil import fresh_url
 from apps.autoapply.automation import auto_apply_run as run_mod
 from apps.autoapply.automation import auto_apply_schedule as sched
 from apps.autoapply.automation import tsenta_mcp as tm
@@ -95,10 +96,10 @@ class FakeClient:
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr(run_mod, "LOCK_FILE", str(tmp_path / "lock"))
     monkeypatch.setattr(cfg, "DRY_RUN", True)
-    app = create_app({"SQLALCHEMY_BINDS": {"autoapply": f"sqlite:///{tmp_path / 'test.db'}"}, "TESTING": True},
+    app = create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path), "TESTING": True},
                      background=False, apps=["autoapply"])
     with app.app_context():
-        db.create_all(bind_key="autoapply")  # tests build the schema directly; tests/test_migrations.py checks migrations match it
+        db.create_all()  # tests build the schema directly; tests/test_migrations.py checks migrations match it
     pushes = []
     monkeypatch.setattr(run_mod.push, "send_to_all", lambda title, body, url="/": pushes.append((title, body, url)) or (1, 0, 0))
     app.pushes = pushes

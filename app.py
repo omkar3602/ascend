@@ -1,10 +1,15 @@
 """Ascend: one Flask app for the whole suite, on one port.
 
-    Today        /          today/             the suite home; reads every app, writes nothing
-    AutoApply    /autoapply    apps/autoapply    jobs.db         (bind "autoapply")
-    LeadPursuit  /leadpursuit  apps/leadpursuit  emailsender.db  (bind "leadpursuit")
-    TailorKit    /tailorkit    apps/tailorkit    files in apps/tailorkit/instance/
+    Today        /             today/            the suite home; reads every app, writes nothing
+    AutoApply    /autoapply    apps/autoapply
+    LeadPursuit  /leadpursuit  apps/leadpursuit
+    TailorKit    /tailorkit    apps/tailorkit    plus its PDFs and .docx files in apps/tailorkit/instance/
     DreamList    /dreamlist    apps/dreamlist    a placeholder page until Phase 5
+
+Since Phase 3 every app shares one database, named by DATABASE_URL in .env
+(Postgres for the service, for example postgresql+psycopg://localhost/ascend).
+The shared tables (companies, job postings, applications, resume versions) are
+in core/models.py.
 
 `python app.py` runs it (the launchd service started by ./ascend does this).
 Tests and tools call create_app(apps=[...], background=False) to build only
@@ -25,7 +30,6 @@ from werkzeug.middleware.proxy_fix import ProxyFix  # noqa: E402
 from apps.autoapply import config as autoapply_config  # noqa: E402
 from apps.autoapply import web as autoapply  # noqa: E402
 from apps.dreamlist import web as dreamlist  # noqa: E402
-from apps.leadpursuit import config as leadpursuit_config  # noqa: E402
 from apps.leadpursuit import web as leadpursuit  # noqa: E402
 from apps.tailorkit import web as tailorkit  # noqa: E402
 import today  # noqa: E402
@@ -62,10 +66,27 @@ MOVED = {
     "/dream": "/dreamlist",
     "/resume": "/tailorkit/resume",
 }
-DATABASES = {
-    "autoapply": autoapply_config.DATABASE_URI,
-    "leadpursuit": leadpursuit_config.DATABASE_URI,
-}
+
+
+def database_url():
+    """The suite's one database, from DATABASE_URL. There is no default: an
+    unset URL fails loudly instead of starting the hourly scheduler against a
+    new, empty database (it would no longer know what it already applied to)."""
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if url.startswith("postgresql://") or url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url.split("://", 1)[1]  # the psycopg 3 driver
+    return url
+
+
+def engine_options(url):
+    if url.startswith("sqlite"):
+        # SQLite allows a single writer at a time, and AutoApply's sync workers
+        # hold a write transaction around slow browser work. Wait that out
+        # instead of giving up after sqlite3's 5s default. Pairs with the WAL
+        # pragma in core/db.py.
+        return {"connect_args": {"timeout": 30}}
+    # Postgres: drop pooled connections that died while the Mac slept.
+    return {"pool_pre_ping": True}
 
 
 def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
@@ -75,37 +96,36 @@ def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
     reminder, hourly scheduler). Only the service entry point at the bottom
     of this file does that, so tools, tests and `flask db ...` commands never
     start a second scheduler next to the running service.
-    config_overrides is applied last; tests use it to point SQLALCHEMY_BINDS
-    at temporary files.
+    config_overrides is applied last; tests use it to point
+    SQLALCHEMY_DATABASE_URI at a temporary database.
     """
     unknown = set(apps) - set(APPS)
     if unknown:
         raise ValueError(f"unknown apps: {sorted(unknown)}")
 
-    # No app-level static folder: each app serves its own (/static,
-    # /leads/static, /resume/static).
+    # No app-level static folder: each app serves its own (/autoapply/static,
+    # /leadpursuit/static, /tailorkit/static).
     app = Flask(__name__, static_folder=None)
     app.config.update(
         SECRET_KEY=os.environ.get("SECRET_KEY", "dev-only-secret"),
-        SQLALCHEMY_BINDS={name: uri for name, uri in DATABASES.items() if name in apps},
+        SQLALCHEMY_DATABASE_URI=database_url(),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
-        # SQLite allows a single writer at a time, and AutoApply's sync workers
-        # hold a write transaction around slow browser work. Wait that out
-        # instead of giving up after sqlite3's 5s default. Pairs with the WAL
-        # pragma in core/db.py.
-        SQLALCHEMY_ENGINE_OPTIONS={"connect_args": {"timeout": 30}},
     )
     app.config.update(config_overrides or {})
+    url = app.config["SQLALCHEMY_DATABASE_URI"]
+    if not url:
+        raise RuntimeError("DATABASE_URL isn't set. Add it to .env, for example "
+                           "DATABASE_URL=postgresql+psycopg://localhost/ascend (docs/runbooks/phase-3-postgres.md)")
+    app.config.setdefault("SQLALCHEMY_ENGINE_OPTIONS", engine_options(url))
 
     # Without this, app.logger.info(...) is silently dropped: Flask's logger
     # inherits the root logger's WARNING default.
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    if app.config["SQLALCHEMY_BINDS"]:  # TailorKit alone has no database
-        db.init_app(app)
-        # SQLite needs batch mode to alter columns. Tables are created and changed
-        # only by migrations/ (./ascend migrate), never at startup.
-        Migrate(app, db, render_as_batch=True, directory=os.path.join(ROOT, "migrations"))
+    db.init_app(app)
+    # SQLite needs batch mode to alter columns. Tables are created and changed
+    # only by migrations/ (./ascend migrate), never at startup.
+    Migrate(app, db, render_as_batch=True, directory=os.path.join(ROOT, "migrations"))
 
     app.extensions["ascend_apps"] = tuple(apps)
     core_web.init_app(app, nav=NAV)  # the shell, the installable app and /sw.js

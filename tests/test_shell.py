@@ -6,6 +6,7 @@ import re
 
 import pytest
 
+from tests.dbutil import fresh_url
 from app import create_app
 from core.db import db
 
@@ -31,12 +32,9 @@ PAGES = [
 def client(tmp_path, monkeypatch):
     from apps.leadpursuit.services import startup_search
     monkeypatch.setattr(startup_search, "_load", lambda: [])  # no network: an empty YC list
-    app = create_app({"TESTING": True, "SQLALCHEMY_BINDS": {
-        "autoapply": f"sqlite:///{tmp_path / 'jobs.db'}",
-        "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}",
-    }}, background=False)
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=False)
     with app.app_context():
-        db.create_all(bind_key=["autoapply", "leadpursuit"])
+        db.create_all()
     return app.test_client()
 
 

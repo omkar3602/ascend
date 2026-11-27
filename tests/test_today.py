@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 import today
+from tests.dbutil import fresh_url
 from app import create_app
 from apps.autoapply import config as autoapply_cfg
 from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
@@ -18,12 +19,9 @@ NY = ZoneInfo("America/New_York")
 
 @pytest.fixture
 def app(tmp_path):
-    app = create_app({"TESTING": True, "SQLALCHEMY_BINDS": {
-        "autoapply": f"sqlite:///{tmp_path / 'jobs.db'}",
-        "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}",
-    }}, background=False)
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=False)
     with app.app_context():
-        db.create_all(bind_key=["autoapply", "leadpursuit"])  # startup never builds tables; tests/test_migrations.py checks migrations match these
+        db.create_all()  # startup never builds tables; tests/test_migrations.py checks migrations match these
         yield app
         db.session.remove()
 
