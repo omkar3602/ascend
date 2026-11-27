@@ -32,8 +32,9 @@ from apps.leadpursuit.models import (
     SearchRun,
     local_date,
 )
-from apps.leadpursuit.services import dedupe, follow_ups, startup_search
+from apps.leadpursuit.services import follow_ups, startup_search
 from apps.leadpursuit.services import linkedin as linkedin_links
+from core import companies
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -166,11 +167,8 @@ def _set_name(contact, name):
 
 
 def _company_named(name, website=""):
-    company = dedupe.find_exact_company(name)
-    if company is None:
-        company = Company(name=name, normalized_name=dedupe.normalize_company_name(name))
-        db.session.add(company)
-        db.session.flush()
+    company = companies.get_or_create(name)
+    company.on_leads_board = True
     if website and not company.domain:
         company.domain = startup_search.domain_of(website if "://" in website else f"https://{website}")
     return company
@@ -188,8 +186,9 @@ def _board():
         rows.sort(key=lambda r: (not r["contact"].follow_up_due,
                                  -(r["contact"].last_contact_at or r["contact"].created_at).timestamp()))
     with_people = {cid for (cid,) in db.session.query(Contact.company_id).distinct()}
-    companies = [{"company": c} for c in Company.query.order_by(Company.created_at.desc()) if c.id not in with_people]
-    columns[STAGE_REACH] = columns[STAGE_REACH] + companies
+    cards = [{"company": c} for c in Company.query.filter(Company.on_leads_board).order_by(Company.created_at.desc())
+             if c.id not in with_people]
+    columns[STAGE_REACH] = columns[STAGE_REACH] + cards
     return columns
 
 
@@ -212,7 +211,8 @@ def _signature():
                                 Contact.title, Contact.email, Contact.linkedin_url, Contact.via, Contact.reached_out_by,
                                 Contact.company_id).order_by(Contact.id):
         parts.append(repr(tuple(row)))
-    parts.append(repr(db.session.query(db.func.count(Company.id), db.func.max(Company.id)).one()))
+    parts.append(repr(db.session.query(db.func.count(Company.id), db.func.max(Company.id))
+                      .filter(Company.on_leads_board).one()))
     parts.append(repr(db.session.query(db.func.count(LeadActivity.id), db.func.max(LeadActivity.id)).one()))
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
@@ -329,7 +329,10 @@ def remove_company(company_id):
         return _done("That company has people on the board - remove them first.", ok=False, status=409)
     for model in (JobOpening, SearchRun):
         model.query.filter_by(company_id=company.id).delete(synchronize_session=False)
-    db.session.delete(company)
+    if companies.references(company.id):
+        company.on_leads_board = False   # another app still knows it (an application, a tailored resume)
+    else:
+        db.session.delete(company)
     db.session.commit()
     return _done(f"Removed {company.name}.")
 

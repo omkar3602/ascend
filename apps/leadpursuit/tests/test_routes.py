@@ -5,7 +5,7 @@ from apps.leadpursuit.models import ACT_OUTREACH, Company, Contact, JobOpening, 
 
 
 def _seed():
-    company = Company(name="Stripe", normalized_name="stripe", domain="stripe.com")
+    company = Company(name="Stripe", normalized_name="stripe", domain="stripe.com", on_leads_board=True)
     db.session.add(company)
     db.session.commit()
     run = SearchRun(company_id=company.id, kind="import", query_text="recruiters.csv", status="completed",
@@ -92,7 +92,7 @@ def test_company_page_lists_people_by_stage_with_activity(client, app):
 
 def test_company_details_can_be_edited_but_not_into_a_duplicate(client, app):
     company, _, _ = _seed()
-    db.session.add(Company(name="Globex", normalized_name="globex")); db.session.commit()
+    db.session.add(Company(name="Globex", normalized_name="globex", on_leads_board=True)); db.session.commit()
     client.post(f"/leadpursuit/companies/{company.id}/edit", data={"name": "Stripe Inc", "website": "https://www.stripe.com/jobs", "careers_url": "stripe.com/jobs"})
     company = db.session.get(Company, company.id)
     assert (company.name, company.domain, company.careers_url) == ("Stripe Inc", "stripe.com", "https://stripe.com/jobs")
@@ -101,6 +101,6 @@ def test_company_details_can_be_edited_but_not_into_a_duplicate(client, app):
 
 
 def test_empty_company_page_offers_to_remove_it(client, app):
-    co = Company(name="Lone", normalized_name="lone"); db.session.add(co); db.session.commit()
+    co = Company(name="Lone", normalized_name="lone", on_leads_board=True); db.session.add(co); db.session.commit()
     page = client.get(f"/leadpursuit/companies/{co.id}").get_data(as_text=True)
     assert "No one here yet" in page and "Not interested" in page

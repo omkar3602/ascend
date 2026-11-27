@@ -8,9 +8,10 @@ neither) name, so adding the same row twice never duplicates anything.
 """
 from apps.leadpursuit.ats_boards import ats_name
 from apps.leadpursuit.db import db
-from apps.leadpursuit.models import RUN_COMPLETED, Company, Contact, JobOpening, SearchRun
+from apps.leadpursuit.models import RUN_COMPLETED, Contact, JobOpening, SearchRun
 from apps.leadpursuit.routes.leads import _dedupe_key
-from apps.leadpursuit.services import dedupe, import_sheet
+from apps.leadpursuit.services import import_sheet
+from core import companies
 
 
 def _find_contact(company, person):
@@ -36,11 +37,8 @@ def add_groups(groups, label):
     caller commits."""
     created = []
     for group in groups:
-        company = dedupe.find_exact_company(group.company)
-        if company is None:
-            company = Company(name=group.company, normalized_name=dedupe.normalize_company_name(group.company))
-            db.session.add(company)
-            db.session.flush()
+        company = companies.get_or_create(group.company)
+        company.on_leads_board = True
 
         has_opening = bool(group.url or group.title)
         run = SearchRun(

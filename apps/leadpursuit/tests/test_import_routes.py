@@ -48,7 +48,7 @@ def test_preview_from_uploaded_csv_file(client, app):
 
 
 def test_confirm_adds_companies_roles_and_people_as_leads(client, app):
-    existing = Company(name="Datadog", normalized_name="datadog", domain="datadoghq.com")
+    existing = Company(name="Datadog", normalized_name="datadog", domain="datadoghq.com", on_leads_board=True)
     db.session.add(existing); db.session.commit()
     payload = json.dumps([
         {"line": 2, "company": "Stripe", "url": "https://stripe.com/jobs/1", "name": "Jane Doe", "email": "jane@stripe.com", "title": ""},

@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta
 
 from apps.leadpursuit.db import db
+from core.models import Company  # noqa: F401 - shared since Phase 3; re-exported for LeadPursuit's code
 
 # SearchRun status values (a run records how a set of people arrived).
 # Kept for the existing rows; new runs are always created completed.
@@ -42,32 +43,6 @@ ACT_STAGE = "stage"  # moved to another stage
 ACTIVITY_KINDS = [(ACT_OUTREACH, "You messaged them"), (ACT_REPLY, "They messaged you"), (ACT_NOTE, "Note")]
 
 
-class Company(db.Model):
-    __tablename__ = "companies"
-
-    id = db.Column(db.Integer, primary_key=True)
-    # Freshened to the most recently typed spelling on each search so the UI
-    # shows what the user actually calls the company.
-    name = db.Column(db.String(255), nullable=False)
-    # The dedup key: lowercase, punctuation stripped, legal suffixes dropped.
-    normalized_name = db.Column(db.String(255), nullable=False, unique=True, index=True)
-    domain = db.Column(db.String(255), index=True)
-    careers_url = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
-    )
-
-    runs = db.relationship(
-        "SearchRun", back_populates="company", order_by="desc(SearchRun.started_at)"
-    )
-    contacts = db.relationship("Contact", back_populates="company")
-
-    @property
-    def latest_run(self):
-        return self.runs[0] if self.runs else None
-
-
 class SearchRun(db.Model):
     __tablename__ = "search_runs"
 
@@ -93,7 +68,8 @@ class SearchRun(db.Model):
     # as completed_with_errors so it's visibly imperfect on the company page.
     step_log = db.Column(db.Text)
 
-    company = db.relationship("Company", back_populates="runs")
+    # Adds company.runs (newest first) to the shared Company.
+    company = db.relationship(Company, backref=db.backref("runs", order_by="desc(SearchRun.started_at)"))
     openings = db.relationship("JobOpening", back_populates="run")
 
     @property
@@ -145,7 +121,8 @@ class Contact(db.Model):
     last_contact_at = db.Column(db.DateTime)
     stage_changed_at = db.Column(db.DateTime)
 
-    company = db.relationship("Company", back_populates="contacts")
+    # Adds company.contacts to the shared Company.
+    company = db.relationship(Company, backref="contacts")
     activities = db.relationship(
         "LeadActivity", back_populates="contact", cascade="all, delete-orphan",
         order_by="desc(LeadActivity.happened_at), desc(LeadActivity.id)",
@@ -298,7 +275,7 @@ class JobOpening(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     run = db.relationship("SearchRun", back_populates="openings")
-    company = db.relationship("Company")
+    company = db.relationship(Company)
 
     @property
     def is_manual(self):

@@ -37,7 +37,7 @@ def no_tailored_resumes(monkeypatch):
 
 
 def _lead(name, stage, follow_up_on=None, company="Acme"):
-    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower())
+    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower(), on_leads_board=True)
     db.session.add(co)
     db.session.flush()
     run = SearchRun(company_id=co.id, kind="import", query_text="t", status="completed")

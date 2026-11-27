@@ -16,7 +16,7 @@ def test_normalize_never_strips_the_only_token():
 
 
 def test_exact_match_ignores_spelling_noise(app):
-    db.session.add(Company(name="Stripe", normalized_name="stripe"))
+    db.session.add(Company(name="Stripe", normalized_name="stripe", on_leads_board=True))
     db.session.commit()
     assert find_exact_company("stripe, inc.").name == "Stripe"
     assert find_exact_company("Shopify") is None

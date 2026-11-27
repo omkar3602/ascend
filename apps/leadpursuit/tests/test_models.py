@@ -7,7 +7,7 @@ from apps.leadpursuit.services.dedupe import merge_companies
 
 
 def _company(name):
-    c = Company(name=name, normalized_name=name.lower())
+    c = Company(name=name, normalized_name=name.lower(), on_leads_board=True)
     db.session.add(c)
     db.session.commit()
     return c
