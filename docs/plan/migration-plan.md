@@ -176,9 +176,9 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 
 **Phase 5: Build plan features**
 
-Built Nov 27 on branches, each from the one before: `red-2-dreamlist`, `red-1-openings`, `red-3-reachout` (red 3's prompt waits for Omkar). The box below is ticked when all three are merged and red 3's prompt is in.
+Red 2 and red 1 done Nov 27 (PRs #26, #27). Red 3 is built on `red-3-reachout` and waits for Omkar's prompt; the box below is ticked when it's merged and its prompt is in.
 
-- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look, done), then Phase 1d (names in the URLs and small fixes), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
+- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). (Yellow 1, red 2 and red 1 done; red 3 left.) All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look, done), then Phase 1d (names in the URLs and small fixes), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
 - Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview. Re-uploading a day's file adds only new rows
 
 **Phase 6: Login and BYOK**
