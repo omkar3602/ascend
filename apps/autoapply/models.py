@@ -155,9 +155,10 @@ class AutoApplyDecision(db.Model):
     run_id = db.Column(db.Integer, db.ForeignKey("auto_apply_runs.id"), nullable=False, index=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     source = db.Column(db.String(30))
-    title = db.Column(db.String(500))
-    company = db.Column(db.String(255))
-    location = db.Column(db.String(255))
+    # Free text from the sources: unbounded, as SQLite always allowed (Postgres enforces lengths).
+    title = db.Column(db.Text)
+    company = db.Column(db.Text)
+    location = db.Column(db.Text)
     url = db.Column(db.Text)
     match_score = db.Column(db.Integer)
     posted_at = db.Column(db.DateTime)               # naive UTC, when the source gave an exact time

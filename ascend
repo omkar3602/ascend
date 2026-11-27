@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
-# Control script for Ascend: AutoApply (/), LeadPursuit (/leads) and TailorKit
-# (/resume) as one launchd service on one port.
+# Control script for Ascend: Today (/), AutoApply (/autoapply), LeadPursuit
+# (/leadpursuit), DreamList (/dreamlist) and TailorKit (/tailorkit) as one
+# launchd service on one port, on one database (DATABASE_URL in .env).
 #
 #   ./ascend start      install + start (survives screen lock / logout)
 #   ./ascend stop       stop it
@@ -10,9 +11,9 @@
 #   ./ascend logs       tail the output and error logs
 #   ./ascend uninstall  stop and remove the launchd agent
 #   ./ascend plist      print the launchd plist it would write (token hidden)
-#   ./ascend migrate    back up both databases, then apply new migrations
+#   ./ascend migrate    back up the database, then apply new migrations
 #                       (./ascend migrate stamp <rev> marks a revision without running it;
-#                       keeps the newest $BACKUPS_KEPT backups of each database, default 10)
+#                       keeps the newest $BACKUPS_KEPT backups, default 10)
 #
 # Settings read from the environment you run start/restart in:
 #   DRY_RUN=false|true     switch AutoApply to live or to dry run (report only).
@@ -21,7 +22,7 @@
 #   TSENTA_MCP_TOKEN=...   optional static Tsenta token (normally the one-time
 #                          browser sign-in in apps/autoapply/instance/tsenta_oauth.json)
 #   PORT=8000              the one port (default 8000)
-# Secrets (Azure key, SECRET_KEY, RESUME_EMAILS...) live in .env at the repo
+# Secrets (Azure key, SECRET_KEY, RESUME_EMAILS, DATABASE_URL...) live in .env at the repo
 # root, never in the plist.
 #
 # The launchd plist is generated from this script's own location, so moving
@@ -281,29 +282,15 @@ cmd_logs() {
   tail -f "$OUT_LOG" "$ERR_LOG"
 }
 
-# Live schema changes only ever go through here: back up both SQLite files
-# (online backup, safe while the app runs) into apps/<app>/instance/backups/,
-# keep only the newest $BACKUPS_KEPT of each, then run `flask db <command>`
-# (upgrade by default). Background threads stay off in this process, so it
+# Live schema changes only ever go through here: back up the database
+# (core/backup.py: pg_dump for Postgres, an online copy for SQLite) into
+# instance/backups/, keeping the newest $BACKUPS_KEPT, then run
+# `flask db <command>` (upgrade by default). A failed backup stops it before
+# anything is migrated. Background threads stay off in this process, so it
 # never starts a second scheduler.
-BACKUPS_KEPT="${BACKUPS_KEPT:-10}"
-
 cmd_migrate() {
   require_repo
-  local stamp pair app file src dir old
-  stamp="$(date +%Y%m%d-%H%M%S)"
-  for pair in autoapply:jobs.db leadpursuit:emailsender.db; do
-    app="${pair%%:*}"; file="${pair##*:}"; src="$REPO/apps/$app/instance/$file"
-    [ -f "$src" ] || { info "no $file yet - nothing to back up"; continue; }
-    dir="$REPO/apps/$app/instance/backups"
-    mkdir -p "$dir"
-    sqlite3 "$src" ".backup '$dir/$file.$stamp'" || die "backing up $src failed - nothing was migrated"
-    info "backed up $file to $dir/$file.$stamp"
-    # Names end in a sortable timestamp, so the oldest sort last.
-    ls -1 "$dir/$file".* 2>/dev/null | sort -r | tail -n +$((BACKUPS_KEPT + 1)) | while IFS= read -r old; do
-      rm -f -- "$old" && info "removed old backup $(basename "$old")"
-    done
-  done
+  (cd "$REPO" && "$PYTHON" -m core.backup) || die "backing up the database failed - nothing was migrated"
   [ $# -gt 0 ] || set -- upgrade
   (cd "$REPO" && AUTOAPPLY_NO_BACKGROUND=1 "$REPO/.venv/bin/flask" --app app db "$@")
   info "done - restart to load the new code: ./ascend restart (it keeps AutoApply's mode)"
@@ -325,6 +312,6 @@ case "${1:-}" in
   plist)     cmd_plist ;;
   migrate)   shift; cmd_migrate "$@" ;;
   *)
-    sed -n '3,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '3,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1 ;;
 esac

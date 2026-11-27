@@ -53,7 +53,7 @@ class SearchRun(db.Model):
     # How a set of contacts arrived: "import" = rows from a spreadsheet
     # (query_text holds the file name) or "added by hand" from the board.
     kind = db.Column(db.String(16), nullable=False, default="search")
-    query_text = db.Column(db.String(255), nullable=False)
+    query_text = db.Column(db.Text, nullable=False)   # the file name, for imports
     status = db.Column(db.String(24), nullable=False, default=RUN_QUEUED, index=True)
     started_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     finished_at = db.Column(db.DateTime)
@@ -101,11 +101,13 @@ class Contact(db.Model):
     first_surfaced_run_id = db.Column(
         db.Integer, db.ForeignKey("search_runs.id"), nullable=False
     )
-    dedupe_key = db.Column(db.String(320), nullable=False)
-    first_name = db.Column(db.String(120))
-    last_name = db.Column(db.String(120))
-    full_name = db.Column(db.String(255))
-    title = db.Column(db.String(255))
+    # Names, titles and keys come from spreadsheets, so they're unbounded text
+    # (Postgres enforces lengths; SQLite never did).
+    dedupe_key = db.Column(db.Text, nullable=False)
+    first_name = db.Column(db.Text)
+    last_name = db.Column(db.Text)
+    full_name = db.Column(db.Text)
+    title = db.Column(db.Text)
     # Display-only convenience link. Never automated.
     linkedin_url = db.Column(db.Text)
     email = db.Column(db.String(320), index=True)
@@ -277,7 +279,7 @@ class DiscoveryRun(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     day = db.Column(db.Date, nullable=False, index=True)
-    filename = db.Column(db.String(255), nullable=False, default="import")
+    filename = db.Column(db.Text, nullable=False, default="import")
     rows_added = db.Column(db.Integer, nullable=False, default=0)       # new candidates (re-uploads add only new rows)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
@@ -292,15 +294,16 @@ class Candidate(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     run_id = db.Column(db.Integer, db.ForeignKey("discovery_runs.id"), nullable=False, index=True)
     day = db.Column(db.Date, nullable=False, index=True)
-    company = db.Column(db.String(255), nullable=False)
-    opening_title = db.Column(db.String(500))
+    # Spreadsheet text: unbounded (see Contact).
+    company = db.Column(db.Text, nullable=False)
+    opening_title = db.Column(db.Text)
     opening_url = db.Column(db.Text)
-    name = db.Column(db.String(255))
-    person_title = db.Column(db.String(255))
+    name = db.Column(db.Text)
+    person_title = db.Column(db.Text)
     email = db.Column(db.String(320))
     linkedin_url = db.Column(db.Text)
     # Same row on the same day = same candidate, so re-uploading a file adds only new rows.
-    dedupe_key = db.Column(db.String(1000), nullable=False)
+    dedupe_key = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(10), nullable=False, default=CANDIDATE_PENDING, index=True)
     decided_at = db.Column(db.DateTime)
     # Set by Keep: where the row landed on the board.
