@@ -52,6 +52,8 @@ def no_threads(monkeypatch):
         monkeypatch.setattr(autoapply_web, name, lambda app, name=name: started.append(name))
     monkeypatch.setattr(leadpursuit_web.DailyJob, "start", lambda self, app: started.append("follow-up reminder"))
     monkeypatch.setattr(jobs, "start_runners", lambda app: started.append("tailoring runners"))
+    monkeypatch.setattr(leadpursuit_web.IntervalJob, "start", lambda self, app: started.append(self.name))
+    monkeypatch.setattr(leadpursuit_web.config, "LEADS_INBOX_TOKEN", "")   # off unless a test turns it on
     return started
 
 
@@ -71,6 +73,16 @@ def test_the_website_starts_no_background_work_and_the_worker_starts_all_of_it(u
     create_app({"SQLALCHEMY_DATABASE_URI": url}, background=True)
     assert sorted(no_threads) == ["follow-up reminder", "start_apply_worker", "start_auto_apply_schedule",
                                   "start_daily_reminder", "tailoring runners"]
+
+
+def test_the_worker_checks_the_leads_inbox_once_its_set_up(url, no_threads, monkeypatch):
+    """Phase 4b: the hourly inbox check runs in the worker, never the website, and only with a repo and token."""
+    monkeypatch.setattr(leadpursuit_web.config, "LEADS_INBOX_REPO", "omkar/leads-inbox")
+    monkeypatch.setattr(leadpursuit_web.config, "LEADS_INBOX_TOKEN", "token")
+    create_app({"SQLALCHEMY_DATABASE_URI": url})
+    assert no_threads == []
+    create_app({"SQLALCHEMY_DATABASE_URI": url}, background=True)
+    assert "leads inbox" in no_threads
 
 
 def test_the_website_only_queues_a_tailoring_run(app, monkeypatch):

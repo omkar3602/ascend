@@ -1,0 +1,198 @@
+"""The leads inbox (Phase 4b). Done when: a day's Duet file appears in the
+Discover queue within an hour of Duet finishing, with no download or upload by
+you. Here GitHub is a fake: the worker's hourly check lists inbox/, imports
+each new file into Discover (never onto the board), and records it so nothing
+imports twice."""
+import json
+from datetime import date, datetime, timedelta
+
+import pytest
+
+from apps.leadpursuit import config
+from apps.leadpursuit.models import Candidate, Company, Contact, InboxFile
+from apps.leadpursuit.services import inbox
+from core.daily import IntervalJob
+
+DAY_ROWS = [
+    {"Company": "Versana", "Opening title": "DevOps Engineer", "Opening link": "https://jobs.lever.co/versana/1",
+     "Recruiter name": "David Kamp", "Recruiter title": "CTO", "Recruiter email": "dkamp@versana.io",
+     "Recruiter LinkedIn": "https://www.linkedin.com/in/davidkamp"},
+    {"Company": "Cova", "Opening title": "Founding Growth Engineer", "Opening link": "",
+     "Recruiter name": "Jordan Ibe", "Recruiter title": "Founder", "Recruiter email": "",
+     "Recruiter LinkedIn": "https://www.linkedin.com/in/jordanibe"},
+]
+
+
+class FakeGitHub:
+    """api.github.com for one repo: a folder listing and blobs by sha."""
+
+    def __init__(self):
+        self.files = {}          # name -> (sha, bytes)
+        self.status = 200
+        self.calls = []
+
+    def put(self, name, content, sha=None):
+        data = content if isinstance(content, bytes) else json.dumps(content).encode()
+        self.files[name] = (sha or f"sha-{name}-{len(self.files)}", data)
+
+    def get(self, url, headers=None, timeout=None):
+        self.calls.append((url, headers))
+        assert headers["Authorization"] == "Bearer test-token" and timeout
+        if self.status != 200:
+            return Response(self.status, b"{}")
+        if url.endswith("/contents/inbox"):
+            if not self.files:
+                return Response(404, b"{}")
+            listing = [{"type": "file", "name": n, "path": f"inbox/{n}", "sha": sha} for n, (sha, _) in self.files.items()]
+            return Response(200, json.dumps(listing + [{"type": "dir", "name": "old", "path": "inbox/old", "sha": "d"}]).encode())
+        sha = url.rsplit("/", 1)[-1]
+        assert headers["Accept"] == "application/vnd.github.raw"
+        for blob_sha, data in self.files.values():
+            if blob_sha == sha:
+                return Response(200, data)
+        return Response(404, b"{}")
+
+
+class Response:
+    def __init__(self, status_code, content):
+        self.status_code, self.content = status_code, content
+
+    def json(self):
+        return json.loads(self.content)
+
+
+@pytest.fixture
+def github(monkeypatch):
+    fake = FakeGitHub()
+    monkeypatch.setattr(config, "LEADS_INBOX_REPO", "omkar/leads-inbox")
+    monkeypatch.setattr(config, "LEADS_INBOX_TOKEN", "test-token")
+    monkeypatch.setattr(config, "LEADS_INBOX_DIR", "inbox")
+    monkeypatch.setattr(inbox.requests, "get", fake.get)
+    return fake
+
+
+@pytest.fixture
+def pushes(monkeypatch):
+    from core import push
+    sent = []
+    monkeypatch.setattr(push, "send_to_all", lambda title, body, url="/": sent.append((title, body, url)))
+    return sent
+
+
+def downloads(github):
+    return [url for url, _ in github.calls if "/git/blobs/" in url]
+
+
+def test_a_days_file_lands_in_discover_not_on_the_board(app, client, github, pushes):
+    github.put("2026-11-27.json", DAY_ROWS)
+    (record,) = inbox.check()
+    assert record.day == date(2026, 11, 27) and record.rows_added == 2 and record.error is None
+    rows = Candidate.query.order_by(Candidate.id).all()
+    assert [(c.company, c.day) for c in rows] == [("Versana", date(2026, 11, 27)), ("Cova", date(2026, 11, 27))]
+    versana = rows[0]   # all 7 columns, LinkedIn links included
+    assert (versana.opening_title, versana.opening_url, versana.name, versana.person_title, versana.email,
+            versana.linkedin_url) == ("DevOps Engineer", "https://jobs.lever.co/versana/1", "David Kamp", "CTO",
+                                      "dkamp@versana.io", "https://www.linkedin.com/in/davidkamp")
+    assert Company.query.count() == 0 and Contact.query.count() == 0   # nothing on the board until you Keep
+    assert pushes == [("LeadPursuit", "2 new leads from Duet are waiting in Discover.", "/leadpursuit/discover")]
+    page = client.get("/leadpursuit/discover?day=2026-11-27").get_data(as_text=True)
+    assert "Versana" in page and "Cova" in page and "omkar/leads-inbox" in page and "2 new rows from 1 file(s)" in page
+
+
+def test_nothing_imports_twice(app, github, pushes):
+    github.put("2026-11-27.json", DAY_ROWS)
+    inbox.check()
+    assert inbox.check() == [] and inbox.check() == []
+    assert len(downloads(github)) == 1 and Candidate.query.count() == 2 and InboxFile.query.count() == 1
+    assert len(pushes) == 1 and inbox.status()["message"] == "No new files"
+
+
+def test_a_file_duet_rewrites_adds_only_its_new_rows(app, github, pushes):
+    github.put("2026-11-27.json", DAY_ROWS[:1], sha="first")
+    inbox.check()
+    github.put("2026-11-27.json", DAY_ROWS, sha="second")   # Duet saved the day again, with one more lead
+    (record,) = inbox.check()
+    assert record.rows_added == 1 and Candidate.query.count() == 2 and InboxFile.query.count() == 2
+
+
+def test_several_days_import_oldest_first_each_under_its_own_day(app, github, pushes):
+    github.put("2026-11-27.json", DAY_ROWS[1:])
+    github.put("2026-11-26.json", {"rows": DAY_ROWS[:1]})   # the {"rows": [...]} shape works too
+    records = inbox.check()
+    assert [r.day for r in records] == [date(2026, 11, 26), date(2026, 11, 27)]
+    assert {(c.company, c.day) for c in Candidate.query} == {("Versana", date(2026, 11, 26)), ("Cova", date(2026, 11, 27))}
+
+
+def test_a_file_it_cant_read_is_recorded_once_and_you_hear_about_it(app, client, github, pushes):
+    github.put("2026-11-27.json", b"{not json")
+    github.put("leads.json", DAY_ROWS)      # no day in the name
+    github.put("README.md", b"# ignored")   # not a leads file
+    records = inbox.check()
+    assert sorted((r.path, bool(r.error)) for r in records) == [("inbox/2026-11-27.json", True), ("inbox/leads.json", True)]
+    assert "Not valid JSON" in next(r.error for r in records if r.path.endswith("27.json"))
+    assert "YYYY-MM-DD" in next(r.error for r in records if r.path.endswith("leads.json"))
+    assert Candidate.query.count() == 0 and inbox.check() == []          # not retried every hour
+    assert len(pushes) == 1 and "Couldn't read" in pushes[0][1]          # one push, not one an hour
+    assert inbox.status()["ok"] is False and "inbox/2026-11-27.json" in inbox.status()["message"]   # still said
+    assert "dv-inbox-bad" in client.get("/leadpursuit/discover").get_data(as_text=True)
+    github.put("2026-11-27.json", DAY_ROWS, sha="fixed")                 # fixed in the repo: a new sha
+    github.files.pop("leads.json")
+    (record,) = inbox.check()
+    assert record.rows_added == 2 and inbox.status()["ok"] is True
+
+
+def test_rows_the_import_cant_use_are_counted_not_added(app, github, pushes):
+    github.put("2026-11-27.json", DAY_ROWS + [{"Company": "", "Recruiter name": "Nobody"},
+                                              {"Company": "Initech", "Recruiter email": "not-an-email"}])
+    (record,) = inbox.check()
+    assert record.rows_added == 2 and record.rows_skipped == 2
+
+
+def test_an_xlsx_in_the_inbox_works_like_import(app, github, pushes):
+    import io
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.active.append(list(DAY_ROWS[0]))
+    wb.active.append(list(DAY_ROWS[0].values()))
+    buf = io.BytesIO()
+    wb.save(buf)
+    github.put("2026-11-27.xlsx", buf.getvalue())
+    (record,) = inbox.check()
+    assert record.rows_added == 1 and Candidate.query.one().company == "Versana"
+
+
+def test_a_refused_token_records_nothing_and_says_why(app, client, github, pushes):
+    github.put("2026-11-27.json", DAY_ROWS)
+    github.status = 401
+    assert inbox.check() == []
+    assert InboxFile.query.count() == 0 and Candidate.query.count() == 0 and pushes == []
+    assert "refused the token" in inbox.status()["message"]
+    github.status = 200   # fixed: the next hour picks the file up
+    assert len(inbox.check()) == 1
+
+
+def test_no_inbox_folder_yet_is_not_an_error(app, github, pushes):
+    assert inbox.check() == [] and inbox.status()["ok"] is True
+
+
+def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
+    monkeypatch.setattr(config, "LEADS_INBOX_TOKEN", "")
+    assert not inbox.configured() and inbox.check() == [] and github.calls == []
+    assert "dv-inbox" not in client.get("/leadpursuit/discover").get_data(as_text=True)
+
+
+def test_the_hourly_clock():
+    ran = []
+    job = IntervalJob("t", minutes=60, job=lambda: ran.append(1))
+    start = datetime(2026, 11, 27, 9, 0)
+
+    class App:
+        class logger:
+            exception = staticmethod(lambda *a: None)
+
+    assert job.tick(App, start)                                    # once at start
+    assert not job.tick(App, start + timedelta(minutes=59))
+    assert job.tick(App, start + timedelta(minutes=60))
+    assert job.tick(App, start + timedelta(hours=9))               # after the Mac slept: runs on waking
+    assert len(ran) == 3

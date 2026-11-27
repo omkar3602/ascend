@@ -3,19 +3,25 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import Candidate
-from apps.leadpursuit.services import discover
+from apps.leadpursuit.services import discover, inbox
 
 discover_bp = Blueprint("discover", __name__, url_prefix="/discover")
+
+
+def _inbox():
+    """The leads inbox's last check (Phase 4b), or None while it's off."""
+    return {"repo": inbox.config.LEADS_INBOX_REPO, "last": inbox.status()} if inbox.configured() else None
 
 
 @discover_bp.route("")
 def index():
     days = discover.days()
     if not days:
-        return render_template("leadpursuit/discover/index.html", days=[], day=None, candidates=[])
+        return render_template("leadpursuit/discover/index.html", days=[], day=None, candidates=[], inbox=_inbox())
     day = discover.parse_day(request.args.get("day"), default=days[0][0])
     candidates = Candidate.query.filter(Candidate.day == day).order_by(Candidate.id).all()
-    return render_template("leadpursuit/discover/index.html", days=days, day=day, candidates=candidates)
+    return render_template("leadpursuit/discover/index.html", days=days, day=day, candidates=candidates,
+                           inbox=_inbox())
 
 
 @discover_bp.route("/decide", methods=["POST"])
