@@ -29,8 +29,9 @@ cp .env.example .env    # then fill it in
 ## Run
 
 ```bash
-./ascend start                  # DRY_RUN=true: AutoApply reports, applies nothing
-DRY_RUN=false ./ascend start    # AutoApply really applies
+./ascend start                  # a first install starts in dry run: AutoApply reports, applies nothing
+DRY_RUN=false ./ascend restart  # switch AutoApply to live (DRY_RUN=true switches back)
+./ascend restart                # pick up new code; keeps whichever mode it's in
 ./ascend status                 # all three apps responding?
 ./ascend logs
 ```
