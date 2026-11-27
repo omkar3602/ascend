@@ -151,13 +151,13 @@ How it's built: one database for the whole suite (`DATABASE_URL`, no default, so
 
 Done when: one company page shows its leads, openings, tailored resumes and applications. (Met in `tests/test_company_page.py`: LeadPursuit's company page lists the people, every posting, the applications sent from either lane and the tailored resumes, with links to and from AutoApply's job page and TailorKit's run page. In the live data no company has all four yet; Amazon and Bedrock Robotics have a lead and AutoApply applications but no tailored resume. Confirmed live by Omkar on Nov 27 after the deploy.)
 
-**Phase 4: Background work out of the web process (2 to 3 days)** (built Nov 27 on branch `phase-4-worker`, from `phase-3-core`; live after `docs/runbooks/phase-4-worker.md`)
+**Phase 4: Background work out of the web process (2 to 3 days)** (done Nov 27: PR #24 merged, live as two agents, `com.ascend.server` and `com.ascend.worker`)
 
 - [x] A `worker` entry point and second launchd agent run the apply worker, reminder, hourly scheduler, Tsenta loop and resume-tailoring jobs (`worker.py`, agent `com.ascend.worker`; LeadPursuit's 9 AM reminder too. The website starts no background work. `./ascend` starts, stops and restarts both, `./ascend restart web` only the website, and both always get the same DRY_RUN)
 - [x] Keep the queue as database rows (auto-apply's `queued` status, resume-tailor's job records); no Redis yet (TailorKit's records are the Phase 3 `resume_versions` rows: the website queues a run, two runners in the worker claim them oldest first)
 - [x] Keep the poll-loop clock, which already survives the Mac sleeping
 
-Done when: restarting the website doesn't interrupt an apply pass or a tailoring run. (Met in `tests/test_worker.py`: a run in progress finishes while a new website app starts, and a website start leaves running runs and in-flight applies alone. A worker restart puts a half-done run back in the queue and still flags an in-flight apply for a look, never resending it. On the Mac: the runbook's check, after deploy.)
+Done when: restarting the website doesn't interrupt an apply pass or a tailoring run. (Met in `tests/test_worker.py`: a run in progress finishes while a new website app starts, and a website start leaves running runs and in-flight applies alone. A worker restart puts a half-done run back in the queue and still flags an in-flight apply for a look, never resending it. On the Mac, Nov 27, Omkar checked all three: status shows web and worker, a tailoring run and an hourly pass each finished through `./ascend restart web`.)
 
 **Phase 4b: Automatic lead intake from Claude Duet (after the merge; 1 to 2 days)**
 
