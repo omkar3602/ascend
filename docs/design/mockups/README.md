@@ -9,10 +9,10 @@ Sample data (Versana, Hugging Face, David Kamp…) comes from the NYC Startup Le
 |---|---|---|
 | Shell: sidebar (laptop), bottom bar (phone), logo | every file; `logo.html` | Phase 1b |
 | Today (suite home) | `phone-today-*`, `laptop-today-*` | Phase 1b |
-| LeadPursuit · Discover | `phone-discover-*`, `laptop-discover-*` | Phase 5, yellow 1 |
+| LeadPursuit · Discover | `phone-discover-*`, `laptop-discover-*` | Phase 5, yellow 1 (built); matched to the mockup in Phase 1c |
 | DreamList · board | `phone-dreamlist-*`, `laptop-dreamlist-*` | Phase 5, red 1 and red 2 |
 | TailorKit · Reachout tab | `phone-reachout-*`, `laptop-reachout-*` | Phase 5, red 3 |
-| AutoApply · runs | `phone-autoapply-*`, `laptop-autoapply-*` | Phase 1b restyle (no new features) |
+| AutoApply · runs | `phone-autoapply-*`, `laptop-autoapply-*` | Phase 1c restyle (no new features) |
 
 `-light` = Original theme, `-dark` = Midnight. Phone files are 390 px wide, laptop files 1440 px.
 
