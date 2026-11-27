@@ -65,3 +65,12 @@ class TailorResult(BaseModel):
 class ShortenResult(BaseModel):
     changes: list[str] = Field(default=[], description="What you cut or tightened")
     resume: Resume
+
+
+class ReachoutDraft(BaseModel):
+    """One LinkedIn note or email for one person about one role (red 3)."""
+    subject: str = Field("", description="Email subject line; empty for a LinkedIn note")
+    body: str = Field(description="The message itself, ready to paste")
+    word_count: int = Field(0, description="Words in body")
+    facts_used: list[str] = Field(default=[], description="Each fact from the candidate's BASE RESUME the message mentions, "
+                                                          "as a short phrase, e.g. 'AWS pipelines, SculptSoft'")

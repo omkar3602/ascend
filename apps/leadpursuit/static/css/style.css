@@ -681,3 +681,4 @@ a.dv-chip:hover { color: var(--as-accent-text); }
   .dv-table .dv-kept .dv-decision, .dv-table .dv-dismissed .dv-decision { display: flex; align-items: center; justify-content: space-between; }
   .dv-bulk .btn { flex: 1; }
 }
+.pane-reachout { margin-top: 8px; min-height: 36px; padding: 0 12px; font-size: 13px; }

@@ -3,16 +3,17 @@ instructions + your base resume in, a one-page tailored PDF out. Its pages are
 under /tailorkit/resume (the Resume tab; Reachout comes with red 3) and its
 static files at /tailorkit/static. See README.md; the root
 app.py calls init_app()."""
+import json
 import os
 from datetime import datetime
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
 
 from apps.tailorkit import config
-from apps.tailorkit.services import document, jobs, library, llm, pdf_pages
+from apps.tailorkit.services import document, jobs, library, llm, pdf_pages, reachout
 from core.db import db
 from core.models import JobPosting, ResumeVersion
-from core.web import app_url
+from core.web import app_url, ask
 
 MAX_JD_CHARS = 30000
 MAX_INSTRUCTION_CHARS = 5000
@@ -21,6 +22,92 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 # Templates are under templates/tailorkit/.
 bp = Blueprint("tailorkit", __name__, template_folder="templates", static_folder="static",
                url_prefix="/tailorkit", static_url_path="/static")
+
+
+# --- Reachout (build plan red 3) ------------------------------------------
+
+
+def _reachout_page(form, draft=None, status=200):
+    lead = ask("lead", form.get("lead"), default=None) if form.get("lead") else None
+    runs = [j for j in jobs.all_jobs() if j["status"] == jobs.DONE][:30]
+    return render_template("tailorkit/reachout.html", form=form, draft=draft, lead=lead, runs=runs,
+                           channels=reachout.CHANNELS, tones=reachout.TONES, has_prompt=reachout.has_prompt(),
+                           note_limit=reachout.LINKEDIN_NOTE_LIMIT, can_log=bool(lead) and app_url("leads.board") is not None), status
+
+
+@bp.route("/reachout/")
+def reachout_page():
+    """?lead=<LeadPursuit lead id> fills in who it's to; ?run=<resume run> picks the job."""
+    form = {"lead": request.args.get("lead", type=int), "run": request.args.get("run", ""),
+            "channel": "linkedin", "tone": "direct"}
+    return _reachout_page(form)
+
+
+@bp.route("/reachout/", methods=["POST"])
+def reachout_generate():
+    form = {key: (request.form.get(key) or "").strip() for key in
+            ("run", "job_description", "name", "title", "company", "channel", "tone")}
+    form["lead"] = request.form.get("lead", type=int)
+    lead = ask("lead", form["lead"], default=None) if form["lead"] else None
+    run = jobs.load(form["run"]) if form["run"] else None
+    jd = run["job_description"] if run else form["job_description"]
+    recipient = {"name": lead["name"], "title": lead["title"], "company": lead["company"]} if lead else \
+        {"name": form["name"], "title": form["title"], "company": form["company"] or (run or {}).get("company", "")}
+    problem = None
+    if not reachout.has_prompt():
+        problem = "Add the Reachout prompt first (prompts/reachout.md)."
+    elif not llm.is_configured():
+        problem = "Add your Azure endpoint and key to the .env file first."
+    elif form["channel"] not in dict(reachout.CHANNELS) or form["tone"] not in dict(reachout.TONES):
+        problem = "Pick a channel and a tone."
+    elif len(jd or "") < 50:
+        problem = "Pick a tailoring run or paste the job description."
+    elif not recipient["name"]:
+        problem = "Who is it to? Pick a lead in LeadPursuit or type their name."
+    elif not run and library.current() is None:
+        problem = "Add your base resume first."
+    if problem:
+        flash(problem, "error")
+        return _reachout_page(form, status=400)
+    base = None
+    if run:   # the base resume as that run had it, never the tailored one
+        try:
+            with open(jobs.path(run["id"], "base.json")) as fh:
+                base = json.load(fh)
+        except (OSError, ValueError):
+            base = None
+    try:
+        draft = reachout.generate(jd, recipient, form["channel"], form["tone"], base=base)
+    except Exception as exc:  # noqa: BLE001 - shown on the page
+        flash(f"Couldn't write it: {exc}", "error")
+        return _reachout_page(form, status=502)
+    draft.update(recipient=recipient, lead=form["lead"], channel=form["channel"], tone=form["tone"],
+                 job=(run or {}).get("role") or "", job_description=jd)
+    draft_id = reachout.save(draft, run_id=run["id"] if run else None)
+    return redirect(url_for("tailorkit.reachout_draft", draft_id=draft_id))
+
+
+@bp.route("/reachout/drafts/<draft_id>")
+def reachout_draft(draft_id):
+    draft = reachout.load(draft_id) or abort(404)
+    form = {"lead": draft.get("lead"), "run": draft.get("run_id") or "", "channel": draft["channel"], "tone": draft["tone"],
+            "job_description": "" if draft.get("run_id") else draft.get("job_description", ""),
+            **{k: (draft.get("recipient") or {}).get(k, "") for k in ("name", "title", "company")}}
+    return _reachout_page(form, draft=draft)
+
+
+@bp.route("/reachout/drafts/<draft_id>/log", methods=["POST"])
+def reachout_log(draft_id):
+    """Sent it: log it in LeadPursuit as "You messaged them", with the prompt version."""
+    draft = reachout.load(draft_id) or abort(404)
+    text = f"{draft['body']}\n\n(Reachout {draft['channel']}, prompt reachout.md @ {draft['prompt_version']})"
+    name = ask("log_outreach", draft.get("lead"), draft["channel"], text, default=None) if draft.get("lead") else None
+    if name:
+        reachout.update(draft_id, logged_at=datetime.now().isoformat(timespec="seconds"))
+        flash(f"Logged in LeadPursuit: {name} moves to Contacted, with a follow-up in a week.", "info")
+    else:
+        flash("Couldn't log it: this draft isn't for a LeadPursuit lead.", "error")
+    return redirect(url_for("tailorkit.reachout_draft", draft_id=draft_id))
 
 
 def init_app(app, background):
