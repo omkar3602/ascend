@@ -3,7 +3,7 @@
     companies        one row per company, whichever app met it first
     job_postings     one row per job posting, from any source
     applications     one row per posting a lane is applying to (channel auto or manual)
-    resume_versions  one row per TailorKit run                      (next)
+    resume_versions  one row per TailorKit run (the PDF and .docx stay files)
 
 Apps import these; core never imports an app. An app that needs more about a
 company (LeadPursuit's people, for example) keeps that in its own table with a
@@ -103,6 +103,8 @@ CHANNEL_MANUAL = "manual"   # DreamList: you submit it on the company's site
 # Auto statuses that mean something was (or is being) sent, as opposed to a
 # posting AutoApply is still triaging ("new") or passed on ("passed").
 SENT_STATUSES = ("queued", "applying", "applied", "apply_failed", "needs_review")
+STATUS_LABELS = {"queued": "Queued", "applying": "Applying", "applied": "Applied", "apply_failed": "Apply failed",
+                 "needs_review": "Needs you", "new": "New", "passed": "Passed"}
 
 
 class Application(db.Model):
@@ -133,6 +135,37 @@ class Application(db.Model):
     @property
     def sent(self):
         return self.channel == CHANNEL_MANUAL or self.status in SENT_STATUSES
+
+    @property
+    def status_label(self):
+        return STATUS_LABELS.get(self.status) or self.status.replace("_", " ").capitalize()
+
+    @property
+    def lane(self):
+        return "AutoApply" if self.channel == CHANNEL_AUTO else "DreamList"
+
+
+class ResumeVersion(db.Model):
+    """One TailorKit run: a resume tailored to one job. The files (resume.pdf,
+    resume.docx, the JSON) stay in TailorKit's instance/outputs/<run_id>/;
+    this row lets other apps find them, by company or by posting."""
+
+    __tablename__ = "resume_versions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    run_id = db.Column(db.String(40), nullable=False, unique=True)     # TailorKit's folder name
+    parent_run_id = db.Column(db.String(40))                           # the version this one revised
+    company_id = db.Column(db.Integer, db.ForeignKey("companies.id"), index=True)
+    posting_id = db.Column(db.Integer, db.ForeignKey("job_postings.id"), index=True)   # when tailored for a known posting
+    company_name = db.Column(db.Text)      # as the model read it from the job description
+    role = db.Column(db.Text)
+    base_label = db.Column(db.Text)        # which base resume it started from
+    status = db.Column(db.String(10), nullable=False, default="queued", index=True)   # queued | running | done | failed
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    finished_at = db.Column(db.DateTime)
+
+    company = db.relationship(Company, backref=db.backref("resume_versions", lazy="dynamic"))
+    posting = db.relationship(JobPosting)
 
 
 @db.event.listens_for(JobPosting, "before_insert")

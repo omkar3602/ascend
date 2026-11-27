@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 
 from apps.leadpursuit.db import db
@@ -39,6 +40,10 @@ def test_ai_drafting_settings_and_resumes_are_gone(client, app):
         assert client.post(url).status_code == 404, url
     for url in ("/leadpursuit", f"/leadpursuit/companies/{company.id}", f"/leadpursuit/{contact.id}"):
         page = client.get(url).get_data(as_text=True)
+        # Since Phase 3 the company page lists TailorKit's tailored resumes for the
+        # company (read from the shared resume_versions table); LeadPursuit itself
+        # still keeps no resume of its own.
+        page = re.sub(r'<section class="company-section" id="resumes">.*?</section>', "", page, flags=re.S)
         for gone in ("AI-draft", "Settings", "Draft ready", "resume", "OpenRouter"):
             assert gone not in page, (url, gone)
 

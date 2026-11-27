@@ -1,12 +1,15 @@
 """The company page: the people you know there (by stage, live like the
 board), what's happened with them, its roles, its import history, and
-merging.
+merging. Since Phase 3 it also shows what the rest of the suite knows about
+the company: every posting, the applications sent (AutoApply's and, from red 2,
+DreamList's) and the resumes TailorKit tailored for it.
 
 Companies, contacts, and openings arrive from /import, Find startups, or the
 leads board. This module only reads and acts on what those created.
 """
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from sqlalchemy import func, or_
 
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import (
@@ -17,6 +20,7 @@ from apps.leadpursuit.models import (
     LeadActivity,
 )
 from apps.leadpursuit.services import dedupe
+from core.models import CHANNEL_MANUAL, SENT_STATUSES, Application, JobPosting, ResumeVersion
 
 companies_bp = Blueprint("companies", __name__, url_prefix="/companies")
 
@@ -38,6 +42,31 @@ def _role_choices(company):
     # Manual roles first (the user added them on purpose), then newest.
     choices.sort(key=lambda o: (not o.is_manual, -o.created_at.timestamp()))
     return choices
+
+
+def _applications(company):
+    """Applications sent to the company from either lane, newest first."""
+    when = func.coalesce(Application.status_changed_at, Application.created_at)
+    return (Application.query.join(JobPosting).filter(JobPosting.company_id == company.id)
+            .filter(or_(Application.channel == CHANNEL_MANUAL, Application.status.in_(SENT_STATUSES)))
+            .order_by(when.desc()).limit(50).all())
+
+
+def _resumes(company):
+    return (ResumeVersion.query.filter_by(company_id=company.id)
+            .order_by(ResumeVersion.created_at.desc()).limit(30).all())
+
+
+def _merge_choices(company):
+    """Companies to merge into: the ones on the board, and any whose name
+    starts with the same word (AutoApply's "Meta Platforms" for your "Meta").
+    Not all of AutoApply's hundreds."""
+    first = (company.normalized_name.split() or [""])[0]
+    likely = Company.on_leads_board
+    if first:
+        likely = or_(likely, Company.normalized_name == first,
+                     Company.normalized_name.startswith(first + " ", autoescape=True))
+    return Company.query.filter(Company.id != company.id, likely).order_by(Company.name.asc()).all()
 
 
 STAGE_ORDER = {key: i for i, (key, _, _) in enumerate(STAGES)}
@@ -81,7 +110,9 @@ def detail(company_id):
         signature=_signature(),
         runs=company.runs,
         roles=_role_choices(company),
-        other_companies=Company.query.filter(Company.id != company.id).order_by(Company.name.asc()).all(),
+        applications=_applications(company),
+        resumes=_resumes(company),
+        other_companies=_merge_choices(company),
         highlight_run=request.args.get("run", type=int),
     )
 

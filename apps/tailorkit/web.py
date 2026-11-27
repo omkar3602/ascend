@@ -10,6 +10,8 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 
 from apps.tailorkit import config
 from apps.tailorkit.services import document, jobs, library, llm, pdf_pages
+from core.models import ResumeVersion
+from core.web import app_url
 
 MAX_JD_CHARS = 30000
 MAX_INSTRUCTION_CHARS = 5000
@@ -21,7 +23,8 @@ bp = Blueprint("tailorkit", __name__, template_folder="templates", static_folder
 
 
 def init_app(app, background):
-    jobs.flag_orphans()
+    with app.app_context():
+        jobs.flag_orphans()
     app.register_blueprint(bp)
 
 
@@ -103,7 +106,10 @@ def create_job():
 def show_job(job_id):
     job = _job_or_404(job_id)
     has_docx = os.path.exists(jobs.path(job_id, "resume.docx"))  # older resumes were LaTeX-only
-    return render_template("tailorkit/job.html", job=job, history=jobs.all_jobs()[:30], has_docx=has_docx)
+    version = ResumeVersion.query.filter_by(run_id=job_id).first()
+    company_page = app_url("companies.detail", company_id=version.company_id) if version and version.company_id else None
+    return render_template("tailorkit/job.html", job=job, history=jobs.all_jobs()[:30], has_docx=has_docx,
+                           company_page=company_page)
 
 
 @bp.route("/resume/jobs/<job_id>/status")

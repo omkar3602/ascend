@@ -567,6 +567,14 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 .mini-run .step-log { margin: 4px 0 0; font-size: 12px; }
 
+/* The company page's suite sections (Phase 3): applications and tailored resumes. */
+.suite-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.suite-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); }
+.suite-list li:first-child { border-top: 0; padding-top: 0; }
+.suite-list-main { min-width: 0; font-size: 14px; }
+.suite-list-main a { overflow-wrap: anywhere; }
+.suite-list .tag { flex: none; }
+
 @media (max-width: 900px) {
   .company-grid { grid-template-columns: 1fr; }
   .company-side { position: static; }

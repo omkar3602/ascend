@@ -7,7 +7,8 @@
 
   <h1>{{ job.title }}</h1>
   <div class="detail-meta">
-    {% if job.company %}<span>{{ job.company }}</span>{% endif %}
+    {% set company_page = app_url('companies.detail', company_id=job.company_id) if job.company_id else None %}
+    {% if job.company %}<span>{% if company_page %}<a href="{{ company_page }}" title="Everything the suite knows about {{ job.company }}">{{ job.company }}</a>{% else %}{{ job.company }}{% endif %}</span>{% endif %}
     {% if job.location %}<span>{{ job.location }}</span>{% endif %}
     <span class="badge badge-board{{ ' badge-board-unknown' if job.job_board == 'Unknown' else '' }}">{{ job.job_board }}</span>
     {% if job.work_mode %}<span class="badge">{{ job.work_mode }}</span>{% endif %}

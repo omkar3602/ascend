@@ -5,7 +5,7 @@
   <section class="card">
     <div class="job-head">
       <div>
-        <h1>{{ job.company or 'Tailored resume' }}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
+        <h1>{% if company_page %}<a href="{{ company_page }}" title="Everything the suite knows about {{ job.company }}">{{ job.company }}</a>{% else %}{{ job.company or 'Tailored resume' }}{% endif %}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
         <p class="muted small">From <strong>{{ job.base_label }}</strong>{% if job.email %} · {{ job.email }}{% endif %} · {{ job.created_at | when }}{% if job.parent_id %} · revision of <a href="{{ url_for('tailorkit.show_job', job_id=job.parent_id) }}">an earlier version</a>{% endif %}</p>
       </div>
       {% if job.status == 'done' %}
