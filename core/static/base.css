@@ -8,6 +8,8 @@
    form fields, .flash .flash-error .flash-info, .tag .tag-good, .muted .small. */
 
 * { box-sizing: border-box; }
+/* Native controls (checkboxes, scrollbars, date pickers) follow the light or dark theme too. */
+:root { color-scheme: light dark; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
