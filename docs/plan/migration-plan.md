@@ -73,7 +73,7 @@ Done when: all three repos are green in CI on Python 3.12.
 
 Done when: 669 tests pass in one repo and all three apps answer on one port.
 
-**Phase 1b: One mobile app (2 to 3 days)**
+**Phase 1b: One mobile app (2 to 3 days)** ✅ Done Nov 26
 
 Today AutoApply and LeadPursuit work well on a phone, TailorKit only partly, and only AutoApply can be installed. The merged app should be one installable app with one way to move around.
 
@@ -93,6 +93,8 @@ Today AutoApply and LeadPursuit work well on a phone, TailorKit only partly, and
 - [x] Check every page at 360 and 390 px wide, as AutoApply's were, with no sideways page scroll (19 pages at 360 and 390 px in both themes and at 1440 px, on copies of the live data: none scroll sideways. Fixed on the way: AutoApply's history tables now scroll inside their box at every width, and the phone swipe deck leaves room for the bottom bar)
 
 Done when: Ascend installs once from the Tailscale HTTPS address, Today opens at `/`, Today and all four apps (DreamList as its placeholder page until Phase 5) are reachable from the bottom bar (phone) and sidebar (laptop), and a tailored resume can be previewed and downloaded on an iPhone.
+
+Met on Nov 26: deployed at 7:41 PM; Ascend installed on Omkar's iPhone from the Tailscale address with notifications on (a test push arrived), Today opens at `/`, every app is reachable from the bottom bar and sidebar, and a tailored resume was downloaded on the iPhone.
 
 **Phase 2: Real migrations (1 day)**
 
