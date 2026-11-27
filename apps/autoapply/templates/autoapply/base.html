@@ -1,18 +1,17 @@
+{%- import "core/macros.html" as shell with context -%}
 <!doctype html>
-<html lang="en">
+<html lang="en" class="as-theme-light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Auto Apply{% endblock %}</title>
+  {{ shell.head("light") }}
+  <title>{% block title %}AutoApply{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('autoapply.static', filename='css/style.css') }}">
-  <link rel="manifest" href="{{ url_for('autoapply.static', filename='manifest.json') }}">
-  <link rel="icon" href="{{ url_for('autoapply.static', filename='icons/icon-192.png') }}">
-  <link rel="apple-touch-icon" href="{{ url_for('autoapply.static', filename='icons/icon-192.png') }}">
-  <meta name="theme-color" content="#111111">
 </head>
 <body>
+<div class="as-frame">
+  {{ shell.sidebar("autoapply") }}
+  <div class="as-page">
   <header class="topbar">
-    <div class="brand">Auto Apply</div>
+    <div class="brand">AutoApply</div>
     <nav class="tabs">
       <a class="tab-link {% if request.path.startswith('/swipe') %}active{% endif %}"
          href="{{ url_for('swipe.swipe') }}">Swipe mode</a>
@@ -53,24 +52,11 @@
   <main class="content">
     {% block content %}{% endblock %}
   </main>
+  </div>
+</div>
+  {{ shell.bottombar("autoapply") }}
   <script src="{{ url_for('autoapply.static', filename='js/app.js') }}"></script>
-  <script>
-    // Only register on a real hosted domain - never on localhost, so local
-    // `python app.py` dev never picks up a service worker or its caching.
-    if ("serviceWorker" in navigator && !["localhost", "127.0.0.1"].includes(location.hostname)) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      // One-time cleanup: an earlier version registered the worker from
-      // /static/sw.js, which defaults to scope "/static/" - it never
-      // controlled real pages, so serviceWorker.ready (which push
-      // subscribe/unsubscribe wait on) never resolved on them. Drop that
-      // stale registration wherever it's still hanging around.
-      navigator.serviceWorker.getRegistrations().then((regs) => {
-        regs.forEach((reg) => {
-          if (reg.scope.endsWith("/static/")) reg.unregister();
-        });
-      });
-    }
-  </script>
+  {{ shell.scripts() }}
   <script src="{{ url_for('autoapply.static', filename='js/push.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>

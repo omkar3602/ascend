@@ -364,23 +364,16 @@ h3 { font-size: 15px; margin: 0; }
 .lead-actions form { margin: 0; }
 .tab-icon { display: none; }
 
-/* --- phone: bottom tab bar, big tap targets ---------------------------- */
+/* The suite's bottom bar (core/static/shell.css) is the phone nav, so the
+   toast sits above it. LeadPursuit's own tabs stay at the top. */
+@media (max-width: 899px) {
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+
+/* --- phone: big tap targets ---------------------------------------------- */
 @media (max-width: 640px) {
   html { -webkit-text-size-adjust: 100%; }
-  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .topbar { padding: 12px 16px; justify-content: space-between; overflow: visible; }
-  .tabs {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-    justify-content: space-around; gap: 0;
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-    background: var(--surface); border-top: 1px solid var(--border);
-  }
-  .tab-link { flex: 1; flex-direction: column; display: flex; align-items: center; gap: 2px; padding: 6px 4px; font-size: 12px; background: none !important; color: var(--muted); position: relative; }
-  .tab-link.active { color: var(--ink); font-weight: 700; }
-  .tab-link.active .tab-icon { background: var(--ink); color: var(--on-ink); }
-  .tab-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 26px; border-radius: 999px; font-size: 16px; }
-  
-  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
 
   /* 16px inputs stop iOS Safari zooming in on focus. */
   input, select, textarea, .form-field input, .form-field textarea, .form-field select { font-size: 16px; }
@@ -510,13 +503,6 @@ input[type="file"]::file-selector-button, .file-field::file-selector-button { fo
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
 .tag-good { background: var(--c0-bg); border-color: var(--c0-border); color: var(--success); }
 
-@media (max-width: 640px) {
-  .tabs { background: var(--surface); border-top-color: var(--border); }
-  .tab-link { background: none !important; }
-  .tab-link.active { color: var(--text); }
-  .tab-link.active .tab-icon { background: var(--ink); color: var(--on-ink); }
-  
-}
 
 /* --- leads board: add menu, bulk draft, review drawer ------------------- */
 .board-header { flex-flow: row wrap; align-items: center; justify-content: flex-start; }
@@ -667,7 +653,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .person-side { justify-content: space-between; }
   .person-side .kcard-stage { flex: 1; }
   .person-side .kcard-stage select { width: 100%; }
-  .inline-add-form { position: fixed; left: 16px; right: 16px; top: auto; bottom: 90px; width: auto; }
+  .inline-add-form { position: fixed; left: 16px; right: 16px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); width: auto; z-index: 55; }  /* above the suite bar */
   
 }
 .section-actions { display: flex; align-items: center; gap: 8px; }

@@ -1,3 +1,6 @@
+import json
+import os
+import shutil
 import time
 
 import pytest
@@ -172,3 +175,35 @@ def test_only_chosen_projects_reach_the_model(client, library_pdf, monkeypatch):
     resp = client.post("/resume/jobs", data={"job_description": "We need a Go engineer. " * 5, "projects_shown": "1"})
     none = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert none["projects"] == [] and "Leave out the projects section" in seen[2][1]
+
+
+@pytest.fixture
+def finished_job():
+    """A done run, written straight into the (temporary) outputs folder - no model call."""
+    from apps.tailorkit import config
+
+    job_id = "20261126-120000-ab12"
+    folder = os.path.join(config.OUTPUTS_DIR, job_id)
+    os.makedirs(folder, exist_ok=True)
+    job = {"id": job_id, "created_at": "2026-11-26T12:00:00", "status": jobs.DONE, "step": "Done",
+           "base_label": library.LABEL, "job_description": "We need a Go engineer.", "instructions": "",
+           "parent_id": None, "email": "", "projects": None, "company": "Globex", "role": "SWE",
+           "candidate": "Jane Doe", "changes": [], "notes": [], "pages": 1, "error": None}
+    with open(os.path.join(folder, "job.json"), "w") as fh:
+        json.dump(job, fh)
+    yield job_id
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_a_finished_resume_opens_in_the_phone_viewer(client, finished_job):
+    """Phase 1b: on a phone the inline PDF frame gives way to an Open PDF button; laptops keep the frame."""
+    html = client.get(f"/resume/jobs/{finished_job}").get_data(as_text=True)
+    assert 'class="pdf-phone"' in html
+    assert f'<a class="btn btn-primary" href="/resume/jobs/{finished_job}/resume.pdf" target="_blank" rel="noopener">Open PDF</a>' in html
+    assert f'href="/resume/jobs/{finished_job}/resume.pdf?download=1"' in html  # Download PDF stays at the top
+    assert "<iframe" in html
+
+
+def test_the_base_resume_table_scrolls_sideways_on_a_phone(client, library_pdf):
+    html = client.get("/resume/library").get_data(as_text=True)
+    assert '<div class="table-scroll">' in html and "apps/tailorkit/instance/base_resume/" in html

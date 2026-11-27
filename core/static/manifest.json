@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Ascend",
+  "short_name": "Ascend",
+  "description": "Omkar's job-search suite: Today, LeadPursuit, DreamList, TailorKit and AutoApply.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F6F2",
+  "theme_color": "#14213D",
+  "icons": [
+    { "src": "/core/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/core/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/core/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

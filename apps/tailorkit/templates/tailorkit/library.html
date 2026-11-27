@@ -1,11 +1,12 @@
 {% extends "tailorkit/base.html" %}
-{% block title %}Base resume · Resume Tailor{% endblock %}
+{% block title %}Base resume · TailorKit{% endblock %}
 {% block content %}
 <div class="narrow">
   <section class="card">
     <h1>Base resume</h1>
     <p class="muted">Every tailored resume starts from this one and never adds facts that aren't in it.</p>
     {% if base %}
+    <div class="table-scroll">
     <table class="table">
       <thead><tr><th>Name</th><th>Read</th><th></th></tr></thead>
       <tbody>
@@ -19,6 +20,7 @@
       </tr>
       </tbody>
     </table>
+    </div>
     {% else %}
     <p class="muted">None yet.</p>
     {% endif %}
@@ -29,7 +31,7 @@
     <form method="post" action="{{ url_for('tailorkit.library_upload') }}" enctype="multipart/form-data" class="stack">
       <label class="field"><span>PDF</span><input type="file" name="file" accept="application/pdf" required></label>
       <button class="btn btn-primary" type="submit">Save</button>
-      <p class="muted small">The file lives in <code>resume-tailor/instance/base_resume/</code>.</p>
+      <p class="muted small">The file lives in <code>apps/tailorkit/instance/base_resume/</code>.</p>
     </form>
   </section>
 </div>

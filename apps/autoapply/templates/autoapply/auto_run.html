@@ -1,5 +1,5 @@
 {% extends "autoapply/base.html" %}
-{% block title %}Auto-Apply Run {{ run.id }} · Auto Apply{% endblock %}
+{% block title %}Auto-Apply Run {{ run.id }} · AutoApply{% endblock %}
 
 {% block content %}
 <div class="tab-header">
@@ -23,6 +23,7 @@
   </select>
 </form>
 
+<div class="table-scroll">
 <table class="history-table">
   <thead>
     <tr><th>Verdict</th><th>Source</th><th>Score</th><th>Age</th><th>Title</th><th>Company</th><th>Location</th><th>Rule</th><th>Reason</th><th>Action</th></tr>
@@ -46,4 +47,5 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}

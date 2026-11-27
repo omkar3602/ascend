@@ -1,35 +1,37 @@
-"""The suite shell every page can share: design tokens (core/static/ascend.css,
-from docs/design/tokens.md), the Ascend logo, and one layout
-(core/templates/core/shell.html) with a left sidebar on laptops and a bottom
-tab bar on phones.
+"""The suite shell every page shares (Phase 1b: one installable app, one way
+to move around):
 
-Core knows nothing about the apps: the root app.py passes in the nav items
-and the PWA files as endpoint names, and items whose endpoint isn't mounted
-are left out.
+- core/static/shell.css: the design tokens (docs/design/tokens.md) and the
+  frame, namespaced (--as-*, .as-*) so it never clashes with an app's own CSS
+- core/templates/core/macros.html: head(), sidebar(), bottombar(), scripts()
+  for each app's base.html; core/shell.html for pages built on the tokens alone
+- the installable app: core/static/manifest.json ("Ascend"), its icons
+  (python -m core.make_icons) and the one service worker at /sw.js
+
+Core knows nothing about the apps: the root app.py passes in the nav, and an
+item whose endpoint isn't mounted is left out.
 """
-from flask import Blueprint, current_app, url_for
+from flask import Blueprint, current_app, send_from_directory, url_for
 
 bp = Blueprint("core", __name__, template_folder="templates", static_folder="static",
                static_url_path="/core/static")
 
 
-def _url(endpoint, **values):
-    return url_for(endpoint, **values) if endpoint in current_app.view_functions else None
+@bp.route("/sw.js")
+def service_worker():
+    # Served from the root, not /core/static/, so its scope is the whole site:
+    # a worker only controls pages under its own path.
+    response = send_from_directory(bp.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
-def init_app(app, *, nav, pwa=None):
-    """nav: [(key, label, endpoint)] in display order.
-    pwa: {"manifest": (endpoint, filename), "icon": (endpoint, filename), "service_worker": endpoint}."""
+def init_app(app, *, nav):
+    """nav: [(key, label, endpoint)] in display order."""
     app.register_blueprint(bp)
-    pwa = pwa or {}
 
     @app.context_processor
     def suite_shell():
-        items = [{"key": key, "label": label, "url": _url(endpoint)} for key, label, endpoint in nav]
-        manifest, icon = pwa.get("manifest"), pwa.get("icon")
-        return {
-            "suite_nav": [item for item in items if item["url"]],
-            "suite_manifest_url": _url(manifest[0], filename=manifest[1]) if manifest else None,
-            "suite_icon_url": _url(icon[0], filename=icon[1]) if icon else None,
-            "suite_sw_url": _url(pwa["service_worker"]) if pwa.get("service_worker") else None,
-        }
+        views = current_app.view_functions
+        return {"suite_nav": [{"key": key, "label": label, "url": url_for(endpoint)}
+                              for key, label, endpoint in nav if endpoint in views]}

@@ -1,21 +1,21 @@
-// Minimal service worker - just enough for PWA installability. Only caches
-// the static app shell (CSS/JS/icons); pages and API calls always go to the
-// network since job data is live and must never be served stale. Registered
-// only on a real hosted domain (see base.html) - never on localhost, so
-// local dev is unaffected by any of this.
-const CACHE_NAME = "auto-apply-shell-v12";
-const SHELL_ASSETS = [
-  "/static/css/style.css",
-  "/static/js/app.js",
-  "/static/icons/icon-192.png",
-  "/static/icons/icon-512.png",
+// Ascend's one service worker, served from /sw.js so its scope is the whole
+// suite. Just enough for an installable app and push notifications: it caches
+// only the icons. Pages, CSS, JS and data always come from the network, so a
+// change on the Mac is never hidden behind a stale cache. Registered only on
+// a real hosted domain (see core/templates/core/macros.html), never localhost.
+const CACHE_NAME = "ascend-icons-v1";
+const CACHED = [
+  "/core/static/icons/icon-192.png",
+  "/core/static/icons/icon-512.png",
+  "/core/static/icons/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED)));
   self.skipWaiting();
 });
 
+// Drops every older cache, including AutoApply's "auto-apply-shell-v*".
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -27,13 +27,13 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  if (SHELL_ASSETS.includes(url.pathname)) {
+  if (CACHED.includes(url.pathname)) {
     event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
   }
 });
 
-// Daily "time to apply" reminder (see automation/reminders.py). The push
-// payload is JSON: {title, body, url}.
+// Reminders and run summaries sent by the server (core push). The payload is
+// JSON: {title, body, url}.
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -41,13 +41,13 @@ self.addEventListener("push", (event) => {
   } catch (e) {
     data = {};
   }
-  const title = data.title || "Auto Apply";
+  const title = data.title || "Ascend";
   const url = data.url || "/";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
-      icon: "/static/icons/icon-192.png",
-      badge: "/static/icons/icon-192.png",
+      icon: "/core/static/icons/icon-192.png",
+      badge: "/core/static/icons/icon-192.png",
       data: { url },
     })
   );

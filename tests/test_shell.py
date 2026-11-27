@@ -1,0 +1,105 @@
+"""Phase 1b: one installable app with one way to move around. Done when Ascend
+installs once from the Tailscale address, Today opens at /, and Today and all
+four apps are reachable from the bottom bar (phone) and sidebar (laptop)."""
+import json
+import re
+
+import pytest
+
+from app import create_app
+from core.db import db
+
+NAV = [("Today", "/"), ("LeadPursuit", "/leads"), ("DreamList", "/dream/"), ("TailorKit", "/resume/"), ("AutoApply", "/swipe")]
+
+# A page of each app, the nav item it marks, its forced theme, and its own tabs (kept at the top).
+PAGES = [
+    ("/", "/", None, []),
+    ("/swipe", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
+    ("/history", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
+    ("/history/auto/runs", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
+    ("/leads", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
+    ("/leads/discover", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
+    ("/leads/import", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
+    ("/leads/startups", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
+    ("/resume/", "/resume/", "as-theme-dark", ["Tailor", "Base resume"]),
+    ("/resume/library", "/resume/", "as-theme-dark", ["Tailor", "Base resume"]),
+    ("/dream/", "/dream/", None, []),
+]
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    from apps.leadpursuit.services import startup_search
+    monkeypatch.setattr(startup_search, "_load", lambda: [])  # no network: an empty YC list
+    app = create_app({"TESTING": True, "SQLALCHEMY_BINDS": {
+        "autoapply": f"sqlite:///{tmp_path / 'jobs.db'}",
+        "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}",
+    }}, background=False)
+    with app.app_context():
+        db.create_all(bind_key=["autoapply", "leadpursuit"])
+    return app.test_client()
+
+
+def _between(html, start_marker, end_marker="</nav>"):
+    start = html.index(start_marker)
+    return html[start:html.index(end_marker, start)]
+
+
+@pytest.mark.parametrize("path, current, theme, app_tabs", PAGES)
+def test_every_page_has_the_suite_nav_with_its_app_marked(client, path, current, theme, app_tabs):
+    resp = client.get(path)
+    assert resp.status_code == 200, path
+    html = resp.get_data(as_text=True)
+    for marker in ('class="as-sidebar"', 'class="as-bottombar"'):
+        nav = _between(html, marker)
+        hrefs = re.findall(r'href="([^"]+)"', nav)
+        assert [h for h in hrefs if h in dict(NAV).values()][-5:] == [href for _, href in NAV], (path, marker)
+        assert f'href="{current}" aria-current="page"' in nav, (path, marker)
+        assert nav.count('aria-current="page"') == 1, (path, marker)
+    root = re.search(r"<html[^>]*>", html).group(0)
+    assert (theme in root) if theme else ("as-theme" not in root), (path, root)
+    # the app's own tabs stay, at the top, and nothing adds a third layer of navigation
+    for tab in app_tabs:
+        assert tab in html, (path, tab)
+    navs = re.findall(r'<nav class="([^"]+)"', html)
+    in_page = {"kanban-jump"}  # jumps between columns on the same page, not a way between pages
+    assert [n for n in navs if n not in in_page] == ["as-sidebar"] + (["tabs"] if app_tabs else []) + ["as-bottombar"], path
+
+
+@pytest.mark.parametrize("path", [p for p, *_ in PAGES])
+def test_every_page_is_the_installable_ascend_app(client, path):
+    html = client.get(path).get_data(as_text=True)
+    assert 'rel="manifest" href="/core/static/manifest.json"' in html
+    assert 'rel="apple-touch-icon" href="/core/static/icons/apple-touch-icon.png"' in html
+    assert 'name="apple-mobile-web-app-title" content="Ascend"' in html
+    assert 'href="/core/static/shell.css"' in html
+    assert 'navigator.serviceWorker.register("/sw.js", { scope: "/" })' in html
+    assert "viewport-fit=cover" in html
+
+
+def test_the_manifest_is_ascend_and_its_icons_exist(client):
+    manifest = json.loads(client.get("/core/static/manifest.json").get_data(as_text=True))
+    assert (manifest["name"], manifest["short_name"], manifest["start_url"], manifest["scope"], manifest["display"]) == (
+        "Ascend", "Ascend", "/", "/", "standalone")
+    for icon in manifest["icons"]:
+        resp = client.get(icon["src"])
+        assert resp.status_code == 200 and resp.data[:8] == b"\x89PNG\r\n\x1a\n", icon["src"]
+    assert {icon["purpose"] for icon in manifest["icons"]} == {"any", "maskable"}
+    assert client.get("/core/static/icons/apple-touch-icon.png").status_code == 200
+
+
+def test_one_service_worker_for_the_suite(client):
+    resp = client.get("/sw.js")
+    assert resp.status_code == 200 and resp.mimetype == "application/javascript"
+    assert "no-cache" in resp.headers["Cache-Control"]
+    js = resp.get_data(as_text=True)
+    assert 'addEventListener("push"' in js and 'addEventListener("notificationclick"' in js
+    # everything it caches must exist, or the worker fails to install
+    for path in re.findall(r'"(/core/static/[^"]+)"', js[:js.index("];")]):
+        assert client.get(path).status_code == 200, path
+    assert ".css" not in js[:js.index("];")]  # stylesheets always come from the network
+
+
+def test_old_autoapply_pwa_files_are_gone(client):
+    for path in ("/static/manifest.json", "/static/sw.js", "/static/icons/icon-192.png"):
+        assert client.get(path).status_code == 404, path

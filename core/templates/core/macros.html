@@ -1,4 +1,85 @@
-{#- Shared bits for any page in the suite shell. -#}
-{% macro logo(size) -%}
-<svg class="logo" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" aria-hidden="true"><rect class="bar-1" x="5" y="42" width="11" height="16" rx="3"/><rect class="bar-2" x="19" y="32" width="11" height="26" rx="3"/><rect class="bar-3" x="33" y="21" width="11" height="37" rx="3"/><rect class="bar-4" x="47" y="8" width="11" height="50" rx="3"/></svg>
-{% endmacro %}
+{#- The suite shell, for any page. Import it with context so the nav is there:
+
+      {% import "core/macros.html" as shell with context %}
+      <html lang="en" class="as-theme-dark">      (or as-theme-light; leave out to follow the system)
+      <head> {{ shell.head("dark") }} <title>...</title> ...the app's own CSS... </head>
+      <body>
+        <div class="as-frame">
+          {{ shell.sidebar("leadpursuit") }}
+          <div class="as-page"> ...the app's header, tabs and content... </div>
+        </div>
+        {{ shell.bottombar("leadpursuit") }}
+        {{ shell.scripts() }}
+      </body>
+
+    The active item is one of: today, leadpursuit, dreamlist, tailorkit, autoapply.
+    suite_nav (the five items, in order) comes from core/web.py. -#}
+
+{% macro logo(size, on_navy=False) -%}
+<svg class="as-logo{% if on_navy %} as-logo-on-navy{% endif %}" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" aria-hidden="true"><rect class="bar-1" x="5" y="42" width="11" height="16" rx="3"/><rect class="bar-2" x="19" y="32" width="11" height="26" rx="3"/><rect class="bar-3" x="33" y="21" width="11" height="37" rx="3"/><rect class="bar-4" x="47" y="8" width="11" height="50" rx="3"/></svg>
+{%- endmacro %}
+
+{% macro head(theme=None) -%}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{%- if theme == "dark" %}
+<meta name="theme-color" content="#0F1217">
+{%- elif theme == "light" %}
+<meta name="theme-color" content="#F7F6F2">
+{%- else %}
+<meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
+{%- endif %}
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ascend">
+<link rel="manifest" href="{{ url_for('core.static', filename='manifest.json') }}">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('core.static', filename='ascend-icon.svg') }}">
+<link rel="apple-touch-icon" href="{{ url_for('core.static', filename='icons/apple-touch-icon.png') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="{{ url_for('core.static', filename='shell.css') }}">
+{%- endmacro %}
+
+{% macro _icon(key) -%}
+{%- set paths = {
+  "today": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  "leadpursuit": '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-6-5-7"/>',
+  "dreamlist": '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+  "tailorkit": '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  "autoapply": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+} -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ paths[key] | safe }}</svg>
+{%- endmacro %}
+
+{% macro sidebar(active) -%}
+<nav class="as-sidebar" aria-label="Apps">
+  <a class="as-brand" href="{{ url_for('today.index') }}">{{ logo(28, on_navy=True) }}Ascend</a>
+  {%- for item in suite_nav %}
+  <a class="as-nav-link" href="{{ item.url }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ item.label }}</a>
+  {%- endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro bottombar(active) -%}
+<nav class="as-bottombar" aria-label="Apps">
+  {%- for item in suite_nav %}
+  <a href="{{ item.url }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ _icon(item.key) }}{{ item.label }}</a>
+  {%- endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro scripts() -%}
+<script>
+  // One service worker for the whole suite, served from /sw.js so its scope is
+  // "/". Never on localhost, so local runs don't pick up a worker. Also drops
+  // a stale registration an early AutoApply made from /static/sw.js.
+  if ("serviceWorker" in navigator && !["localhost", "127.0.0.1"].includes(location.hostname)) {
+    navigator.serviceWorker.register({{ url_for('core.service_worker') | tojson }}, { scope: "/" });
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      regs.forEach((reg) => { if (reg.scope.endsWith("/static/")) reg.unregister(); });
+    });
+  }
+</script>
+{%- endmacro %}

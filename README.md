@@ -11,7 +11,7 @@ Omkar's job-search suite: four apps in one Flask process, on one port, behind on
 | DreamList | `/dream` | `apps/dreamlist` | a placeholder page until Phase 5 |
 
 - `app.py`: the one app factory. Each app's `web.py` has an `init_app()`; both SQLite files are Flask-SQLAlchemy binds (`autoapply`, `leadpursuit`) on one `db` in `core/db.py`.
-- `core/`: code every app may use: the shared `db`, and the suite shell (`core/static/ascend.css` with the design tokens, `core/templates/core/shell.html` with the sidebar and bottom bar). **An app may import from `core`, never from another app.**
+- `core/`: code every app may use: the shared `db`, migrations status, and the suite shell every page uses (`core/static/shell.css`: the design tokens and the sidebar / bottom bar, namespaced `--as-*` / `.as-*`; `core/templates/core/macros.html`: `head()`, `sidebar()`, `bottombar()`, `scripts()`), the installable app's manifest and icons (`python -m core.make_icons`) and the one service worker at `/sw.js`. **An app may import from `core`, never from another app.**
 - `ascend`: the one launchd control script (replaces `./autoapply`, `./emailsender`, `./resumetailor`).
 - `.env`: the one secrets file (see `.env.example`). `DRY_RUN`, `PORT` and `TZ` go in the plist via `./ascend`, not here.
 - The plan is in `docs/plan/`; progress in `docs/PROGRESS.md`.

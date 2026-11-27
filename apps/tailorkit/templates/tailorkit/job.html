@@ -1,5 +1,5 @@
 {% extends "tailorkit/base.html" %}
-{% block title %}{{ job.company or 'Resume' }} · Resume Tailor{% endblock %}
+{% block title %}{{ job.company or 'Resume' }} · TailorKit{% endblock %}
 {% block content %}
 <div class="layout">
   <section class="card">
@@ -26,7 +26,12 @@
     {% else %}
     {% if job.pages and job.pages > 1 %}<div class="flash flash-error">This came out at {{ job.pages }} pages. Ask for fewer projects or bullets below.</div>{% endif %}
     <iframe class="pdf" src="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}#view=FitH" title="Tailored resume"></iframe>
-    <a class="small muted" href="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}" target="_blank" rel="noopener">Open the PDF in a new tab ↗</a>
+    <a class="small muted pdf-link" href="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}" target="_blank" rel="noopener">Open the PDF in a new tab ↗</a>
+    {#- Phones: an inline PDF frame works badly in iPhone Safari, so open it in the phone's own viewer instead. #}
+    <div class="pdf-phone">
+      <a class="btn btn-primary" href="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}" target="_blank" rel="noopener">Open PDF</a>
+      <span class="muted small">Opens in your phone's PDF viewer. Download PDF or Word above to keep a copy.</span>
+    </div>
 
     <form method="post" action="{{ url_for('tailorkit.revise_job', job_id=job.id) }}" class="stack revise">
       <label class="field">

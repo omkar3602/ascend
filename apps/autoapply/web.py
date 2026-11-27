@@ -6,7 +6,7 @@ migrations/ (Flask-Migrate). The root app.py calls init_app()."""
 from datetime import timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, send_from_directory
+from flask import Blueprint
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation.auto_apply_schedule import start_auto_apply_schedule
@@ -18,19 +18,9 @@ from apps.autoapply.scrapers import SOURCES
 DEFAULT_SOURCE = next(iter(SOURCES))
 DISPLAY_TZ = ZoneInfo("America/New_York")
 
-# Templates are under templates/autoapply/. Static files stay at /static, so the
-# service worker's cached URLs and the installed app's manifest keep working.
+# Templates are under templates/autoapply/; static files are at /static. The
+# installed app's manifest, icons and service worker are core's (core/web.py).
 bp = Blueprint("autoapply", __name__, template_folder="templates", static_folder="static", static_url_path="/static")
-
-
-@bp.route("/sw.js")
-def service_worker():
-    # Served from the root, not /static/sw.js, so its default scope is
-    # "/" (the whole site) instead of just "/static/" - a service
-    # worker's scope defaults to its own directory, and without this it
-    # never controls real pages, so navigator.serviceWorker.ready would
-    # never resolve on them (push subscribe/unsubscribe depend on it).
-    return send_from_directory(bp.static_folder, "sw.js", mimetype="application/javascript")
 
 
 def init_app(app, background):
