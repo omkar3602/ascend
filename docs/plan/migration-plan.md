@@ -96,6 +96,19 @@ Done when: Ascend installs once from the Tailscale HTTPS address, Today opens at
 
 Met on Nov 26: deployed at 7:41 PM; Ascend installed on Omkar's iPhone from the Tailscale address with notifications on (a test push arrived), Today opens at `/`, every app is reachable from the bottom bar and sidebar, and a tailored resume was downloaded on the iPhone.
 
+**Phase 1c: One look (added Nov 26)**
+
+Phase 1b gave every page the same frame (sidebar, bottom bar, logo, installed app), but inside it each app still has its own look: AutoApply is light, LeadPursuit and TailorKit are dark, and only Today and the DreamList placeholder use the design tokens. Discover was built in LeadPursuit's style, not its mockup. This phase puts every page on `docs/design/tokens.md` and the mockups, with no new features, before red 2, so DreamList (which copies LeadPursuit's board) is built once in the final look.
+
+- [ ] One stylesheet base on the tokens (`--as-*` in `core/static/shell.css`): fonts, colours, cards, buttons, tables, forms and flashes that every app's pages use, in light ("Original") and dark ("Midnight") following the system; each app's own CSS keeps only what is specific to it
+- [ ] AutoApply on the tokens: swipe, the source tabs, History, Auto History and runs (mockups `phone-autoapply-*`, `laptop-autoapply-*`)
+- [ ] LeadPursuit on the tokens: the board, lead and company pages, Find startups, Import, and Discover matched to its mockups (`phone-discover-*`, `laptop-discover-*`)
+- [ ] TailorKit on the tokens: Tailor, a tailored resume, and Base resume
+- [ ] Drop the per-app theme forcing (`as-theme-light` / `as-theme-dark`): every page follows the system's light or dark setting
+- [ ] Check every page at 360, 390 and 1440 px in both themes, with no sideways page scroll, as in Phase 1b
+
+Done when: every page of every app uses the tokens in both themes and matches its mockup where one exists, with no new features and every test passing.
+
 **Phase 2: Real migrations (1 day)**
 
 - [x] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones (one multi-database chain, revision `0001_baseline`; a stamped copy of each live database matched the models with 0 differences; both live databases stamped on Nov 26 at 6:20 PM after a backup, per `docs/runbooks/phase-2-stamp.md`)
@@ -138,7 +151,7 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 
 **Phase 5: Build plan features**
 
-- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit
+- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
 - Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview. Re-uploading a day's file adds only new rows
 
 **Phase 6: Login and BYOK**

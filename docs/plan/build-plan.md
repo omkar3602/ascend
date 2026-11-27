@@ -1,6 +1,6 @@
 # Build plan
 
-Only red 2 needs a new app. The suite becomes four apps: AutoApply (auto-apply; automated applying, unchanged apart from one guard), LeadPursuit (leads-tracker renamed; yellow 1), DreamList (new; red 1 and red 2) and TailorKit (resume-tailor renamed; red 3). After Phase 1 merges the repos into ascend/, the build order is: yellow 1, red 2 (it creates DreamList), red 1 (its Excel import feeds DreamList), red 3, then item 4. Read from auto-apply `bce7cd2`, leads-tracker `9073cb0` and resume-tailor `285d3bb` (all Nov 22 to 26, 2026).
+Only red 2 needs a new app. The suite becomes four apps: AutoApply (auto-apply; automated applying, unchanged apart from one guard), LeadPursuit (leads-tracker renamed; yellow 1), DreamList (new; red 1 and red 2) and TailorKit (resume-tailor renamed; red 3). After Phase 1 merges the repos into ascend/, the build order is: yellow 1, red 2 (it creates DreamList), red 1 (its Excel import feeds DreamList), red 3, then item 4. Since Nov 26, Phase 1c (one look: every page on the design tokens, migration plan) comes after yellow 1 and before red 2, so DreamList is built in the final look. Red 3 waits for the Instagram prompt (Omkar puts it in `docs/inputs/`). Read from auto-apply `bce7cd2`, leads-tracker `9073cb0` and resume-tailor `285d3bb` (all Nov 22 to 26, 2026).
 
 ## Yellow 1: a Discover stage in LeadPursuit (leads-tracker)
 
