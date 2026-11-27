@@ -175,7 +175,7 @@ def test_dreamlist_is_a_placeholder_until_phase_5(client):
 def test_shell_stylesheet_has_both_themes(client):
     css = client.get("/core/static/shell.css").get_data(as_text=True)
     assert "--as-page: #F7F6F2" in css and "prefers-color-scheme: dark" in css and "--as-page: #0F1217" in css
-    assert ":root.as-theme-dark" in css and ":root.as-theme-light" in css  # an app can force its one look
+    assert "as-theme" not in css  # Phase 1c: no page forces a theme any more
 
 
 def test_today_shows_only_the_apps_that_are_mounted():

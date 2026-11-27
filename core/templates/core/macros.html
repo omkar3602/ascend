@@ -1,8 +1,8 @@
 {#- The suite shell, for any page. Import it with context so the nav is there:
 
       {% import "core/macros.html" as shell with context %}
-      <html lang="en" class="as-theme-dark">      (or as-theme-light; leave out to follow the system)
-      <head> {{ shell.head("dark") }} <title>...</title> ...the app's own CSS... </head>
+      <html lang="en">                            (light or dark follows the system)
+      <head> {{ shell.head() }} <title>...</title> ...the app's own CSS... </head>
       <body>
         <div class="as-frame">
           {{ shell.sidebar("leadpursuit") }}
@@ -19,17 +19,11 @@
 <svg class="as-logo{% if on_navy %} as-logo-on-navy{% endif %}" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" aria-hidden="true"><rect class="bar-1" x="5" y="42" width="11" height="16" rx="3"/><rect class="bar-2" x="19" y="32" width="11" height="26" rx="3"/><rect class="bar-3" x="33" y="21" width="11" height="37" rx="3"/><rect class="bar-4" x="47" y="8" width="11" height="50" rx="3"/></svg>
 {%- endmacro %}
 
-{% macro head(theme=None) -%}
+{% macro head() -%}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-{%- if theme == "dark" %}
-<meta name="theme-color" content="#0F1217">
-{%- elif theme == "light" %}
-<meta name="theme-color" content="#F7F6F2">
-{%- else %}
 <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
-{%- endif %}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ascend">

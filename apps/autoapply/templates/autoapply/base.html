@@ -1,9 +1,10 @@
 {%- import "core/macros.html" as shell with context -%}
 <!doctype html>
-<html lang="en" class="as-theme-light">
+<html lang="en">
 <head>
-  {{ shell.head("light") }}
+  {{ shell.head() }}
   <title>{% block title %}AutoApply{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('autoapply.static', filename='css/style.css') }}">
 </head>
 <body>
