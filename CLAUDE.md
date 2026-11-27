@@ -2,7 +2,7 @@
 
 Ascend is Omkar's job-search suite: four Flask apps merged into one modular monolith.
 
-| App | Comes from | Path | Does |
+| App | Comes from | Path (`/autoapply`, `/leadpursuit`, `/dreamlist`, `/tailorkit` after Phase 1d) | Does |
 |---|---|---|---|
 | AutoApply | auto-apply (port 8000, `./autoapply`) | `/` | Hourly auto-apply through Tsenta, 6 AM to 11 PM |
 | LeadPursuit | leads-tracker (port 8001, `./emailsender`) | `/leads` | Lead CRM; gains a Discover stage (yellow 1) |
@@ -17,7 +17,7 @@ Read these before doing anything, and follow them phase by phase:
 - `docs/plan/workflow.md`, `docs/plan/suite-decision.md`: background, names, repo layout.
 - `docs/design/`: colors, fonts, logo for any UI work. `docs/design/mockups/` has the screen mockups (read its README); use them from Phase 1b on, not before.
 
-Order: Phase 0 (in each old repo) → Phase 1 (merge into this repo) → Phase 5 features, alongside 1b to 4 → Phase 6 last. Agreed Nov 26: after yellow 1, Phase 1c (one look) comes before red 2, then red 1 and red 3.
+Order: Phase 0 (in each old repo) → Phase 1 (merge into this repo) → Phase 5 features, alongside 1b to 4 → Phase 6 last. Agreed Nov 26: after yellow 1, Phase 1c (one look, done) and Phase 1d (names in the URLs, small fixes) come before red 2, then red 1 and red 3.
 Inputs only Omkar has go in `docs/inputs/` (daily leads .xlsx, target companies). Ask for them; never invent them.
 
 If the plan and the code disagree, stop and say so. Don't guess.
