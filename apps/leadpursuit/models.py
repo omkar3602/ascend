@@ -320,3 +320,25 @@ class Candidate(db.Model):
         if self.email or self.linkedin_url:
             return ", ".join(p for p in (self.email and "Email", self.linkedin_url and "LinkedIn") if p)
         return "Name only" if self.name else "Company only"
+
+
+class InboxFile(db.Model):
+    """One file from the leads inbox repo (Phase 4b) and what importing it did.
+
+    A file is identified by its path and git blob sha, so the same file never
+    imports twice, and a file Duet rewrites (a new sha) imports again; its rows
+    are filed under the same day, where Discover adds only the ones it didn't
+    have. A file that couldn't be read is recorded too, with the reason, so it
+    isn't retried every hour; fixing it in the repo gives it a new sha."""
+    __tablename__ = "inbox_files"
+    __table_args__ = (db.UniqueConstraint("path", "sha", name="uq_inbox_file_path_sha"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    path = db.Column(db.Text, nullable=False)
+    sha = db.Column(db.String(64), nullable=False)
+    day = db.Column(db.Date)                       # from the file name, YYYY-MM-DD
+    run_id = db.Column(db.Integer, db.ForeignKey("discovery_runs.id"))
+    rows_added = db.Column(db.Integer, nullable=False, default=0)
+    rows_skipped = db.Column(db.Integer, nullable=False, default=0)   # rows the import couldn't use
+    error = db.Column(db.Text)
+    imported_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)

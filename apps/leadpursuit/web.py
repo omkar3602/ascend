@@ -8,10 +8,10 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, redirect, url_for
 
 from apps.leadpursuit import config
-from apps.leadpursuit.services import follow_ups
+from apps.leadpursuit.services import follow_ups, inbox
 from apps.leadpursuit.routes import PREFIX, register_blueprints
 from core import web as core_web
-from core.daily import DailyJob
+from core.daily import DailyJob, IntervalJob
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
 
@@ -41,6 +41,11 @@ def init_app(app, background):
         DailyJob("follow-up reminder", hour=follow_ups.REMINDER_HOUR, minute=follow_ups.REMINDER_MINUTE,
                  tz=DISPLAY_TZ, state_file=os.path.join(config.INSTANCE_DIR, "daily_jobs.json"),
                  job=follow_ups.send_reminder).start(app)
+        # Phase 4b: Claude Duet's daily file from the leads inbox repo, into Discover.
+        if inbox.configured():
+            IntervalJob("leads inbox", minutes=config.LEADS_INBOX_EVERY_MIN, job=inbox.check).start(app)
+        else:
+            app.logger.info("[leads inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")
 
     # Named leads_local_dt because AutoApply's local_dt (a different format) is
     # registered on the same app.

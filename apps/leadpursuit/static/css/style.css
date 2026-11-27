@@ -623,6 +623,8 @@ body.is-dragging .kanban-col { scroll-snap-align: none; }
 .dv-eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--as-app-leadpursuit); }
 .dv-title { margin: 0; font: 700 40px/1.1 var(--as-font-heading); }
 .dv-empty { color: var(--muted); }
+.dv-inbox { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.dv-inbox-bad { color: var(--as-error); }
 .dv-days { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .day-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
 .day-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }

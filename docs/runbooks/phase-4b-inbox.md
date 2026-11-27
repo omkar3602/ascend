@@ -1,0 +1,71 @@
+# Phase 4b: the leads inbox
+
+After the `phase-4b-inbox` PR is merged. From then on Claude Duet saves each day's leads to a private GitHub repo, and the worker imports them into LeadPursuit's Discover queue every hour. You don't download or upload anything. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on the laptop is exposed. `/leadpursuit/import` stays as the manual fallback.
+
+## 1. The repo (once)
+
+Create a private repo named `leads-inbox` on your GitHub account, with an `inbox/` folder (GitHub needs a file in it to show the folder, for example `inbox/.keep`).
+
+## 2. Can Duet push to it? (once)
+
+Open the Duet task that builds the daily leads file and check that it can write to GitHub: for example, ask it to save a test file `inbox/test.txt` to `leads-inbox`.
+
+- **It can:** go on to step 3. Delete `inbox/test.txt` (Ascend ignores anything that isn't `.json`, `.xlsx` or `.csv`, so it does no harm either way).
+- **It can't:** stop here and tell Claude. The plan's fallback is a single `/api/import` endpoint over Tailscale Funnel with a secret token, which makes one endpoint on the Mac public; it isn't built.
+
+## 3. The end of the Duet task (once)
+
+Add this as the task's last step:
+
+> When today's leads are done, save them to the GitHub repo `omkar3602/leads-inbox` as `inbox/YYYY-MM-DD.json`, with today's date in New York time. The file is a JSON list with one object per lead, and every object has exactly these 7 keys: `Company`, `Opening title`, `Opening link`, `Recruiter name`, `Recruiter title`, `Recruiter email`, `Recruiter LinkedIn`. Keep the LinkedIn links. Use an empty string for anything you didn't find. Commit it to the default branch. If today's file is already there, replace it with the whole day's list.
+
+An `.xlsx` with the same 7 columns in the same folder works too (first sheet only, as on `/import`), if that's easier for Duet. The day always comes from the file name.
+
+## 4. A read-only token (once)
+
+On GitHub: Settings → Developer settings → Fine-grained personal access tokens → Generate new token.
+- Repository access: **Only select repositories** → `leads-inbox`.
+- Permissions: **Contents: Read-only** (Metadata: Read-only is added by itself). Nothing else.
+- An expiry you're happy to renew; when it expires, Discover says GitHub refused the token.
+
+Then add two lines to `.env` yourself (never paste the token into chat):
+
+```bash
+LEADS_INBOX_REPO=omkar3602/leads-inbox
+LEADS_INBOX_TOKEN=<the token>
+```
+
+## 5. Deploy
+
+Migration `0006_inbox_files` adds one table, `inbox_files`, and changes nothing else. The service is in dry run, so this can run in the day; with live applying, run it outside 6 AM to 11 PM.
+
+```bash
+cd /Volumes/Personal/Projects/_NEW_August_2026/ascend
+git checkout master && git pull
+./ascend migrate                   # backs up the database, then applies 0006
+./ascend restart                   # the worker reads .env again on start
+grep "leads inbox" /tmp/ascend-worker.err.log | tail -3
+```
+
+The worker's log says `[leads inbox] background thread started (every 60 min)` (or `off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN` if `.env` doesn't have both). It checks once on start, then every hour.
+
+## The check (Done when)
+
+A day's Duet file appears in the Discover queue within an hour of Duet finishing, with no download or upload by you:
+
+1. Let Duet's task run (or run it by hand). Its file lands in `leads-inbox/inbox/`.
+2. Within the hour your phone gets "N new leads from Duet are waiting in Discover."
+3. LeadPursuit → Discover shows that day's tab with the rows, and the line under the title says when the inbox was last checked and what came in. Nothing is on the board until you Keep it.
+
+For a quicker check, `./ascend restart worker` checks straight away.
+
+## How it behaves
+
+- Each file is recorded by its path and git sha (`inbox_files`), so a file imports once. If Duet saves the day again, the new version imports and Discover adds only the rows it didn't have.
+- A file it can't read (bad JSON, no date in the name, no Company column) gets one push, and Discover keeps saying which file until it's fixed in the repo.
+- If GitHub is down or refuses the token, nothing is recorded, Discover says why, and the next hour tries again.
+- The token is read-only and only for that repo, so the Mac can never change the inbox.
+
+## Turning it off
+
+Remove `LEADS_INBOX_TOKEN` from `.env` and `./ascend restart worker`. The manual import at `/leadpursuit/import` works either way.
