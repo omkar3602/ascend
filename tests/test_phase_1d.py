@@ -85,3 +85,15 @@ def test_the_nav_uses_the_new_paths(client):
     nav = html[html.index('class="as-sidebar"'):html.index("</nav>")]
     for href in ('href="/"', 'href="/leadpursuit"', 'href="/dreamlist/"', 'href="/tailorkit/resume/"', 'href="/autoapply/swipe"'):
         assert href in nav, href
+
+
+def test_the_launchers_health_check_uses_the_new_paths(client):
+    """./ascend status counts only a 200 as up, so it must check paths that don't redirect."""
+    import os
+    import re
+    from app import ROOT
+    script = open(os.path.join(ROOT, "ascend")).read()
+    paths = re.findall(r"^  check_http \w+ (\S+)$", script, re.M)
+    assert len(paths) == 3
+    for path in paths:
+        assert client.get(path).status_code == 200, path
