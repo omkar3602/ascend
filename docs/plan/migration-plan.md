@@ -109,6 +109,27 @@ Phase 1b gave every page the same frame (sidebar, bottom bar, logo, installed ap
 
 Done when: every page of every app uses the tokens in both themes and matches its mockup where one exists, with no new features and every test passing.
 
+**Phase 1d: Names in the URLs, and small fixes (added Nov 26)**
+
+Each app's address matches its name, and four small changes Omkar asked for after using the suite. No new features beyond these.
+
+| App | Today | After Phase 1d |
+| --- | --- | --- |
+| Today (the suite home) | `/` | `/` (unchanged) |
+| AutoApply | `/swipe`, `/jobs/…`, `/history/…`, `/settings` (Today took `/` in Phase 1b) | `/autoapply/swipe`, `/autoapply/jobs/…`, `/autoapply/history/…`, `/autoapply/settings` |
+| LeadPursuit | `/leads/…` | `/leadpursuit/…` |
+| DreamList | `/dream` (placeholder) | `/dreamlist` |
+| TailorKit | `/resume/…` (Resume tab) | `/tailorkit/resume/…`, and `/tailorkit/reachout` once red 3 builds Reachout |
+
+- [ ] Move every app to its new prefix: blueprints, `url_for` targets, each app's static files (`/autoapply/static`, `/leadpursuit/static`, `/tailorkit/static`), the paths AutoApply's JavaScript calls directly (`/settings`, `/jobs/…`), the nav, Today's links and the push notification links (`/autoapply/swipe`, `/autoapply/history/auto/runs/<id>`, `/leadpursuit`). Shared paths stay put: `/` (Today), `/sw.js`, `/core/static/…` and `/push/…`
+- [ ] Permanent redirects (301) from every old path to its new one (`/swipe` → `/autoapply/swipe`, `/leads/…` → `/leadpursuit/…`, `/dream` → `/dreamlist`, `/resume/…` → `/tailorkit/resume/…`, with the rest of the path and the query string kept), so bookmarks, the installed app and links in past notifications keep working
+- [ ] TailorKit: a back button on the PDF viewer. Open PDF goes to a TailorKit page that shows the resume with "← Back to resume" at the top (back to that tailored resume), instead of a bare PDF in a new tab with no way back, which matters most in the installed app on an iPhone
+- [ ] A light / dark toggle, shown only on Today, at the top right next to the bell. Until it's used, every page follows the system; once set, the choice is remembered on that device and applies to every page (an `as-theme-light` / `as-theme-dark` class on `<html>`, set before the page draws so it never flashes the wrong theme)
+- [ ] AutoApply: remove the bell from AutoApply's header; reminders are turned on and off from Today's bell. Keep the gear (keyboard mode and swipe sources), which stays on the swipe screen only
+- [ ] Tests for the new paths and every redirect, the theme toggle and the PDF back button; check every page again at 360, 390 and 1440 px in both themes
+
+Done when: every app answers at its new prefix, every old path redirects to the same page, the theme toggle on Today switches every page and is remembered, the PDF viewer has a working back button on the iPhone, and AutoApply's header has the gear (on swipe) but no bell.
+
 **Phase 2: Real migrations (1 day)**
 
 - [x] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones (one multi-database chain, revision `0001_baseline`; a stamped copy of each live database matched the models with 0 differences; both live databases stamped on Nov 26 at 6:20 PM after a backup, per `docs/runbooks/phase-2-stamp.md`)
@@ -151,7 +172,7 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 
 **Phase 5: Build plan features**
 
-- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
+- [ ] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look, done), then Phase 1d (names in the URLs and small fixes), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
 - Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview. Re-uploading a day's file adds only new rows
 
 **Phase 6: Login and BYOK**
