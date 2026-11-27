@@ -27,7 +27,7 @@
         {% if applications %}
         <ul class="suite-list">
           {% for a in applications %}
-          {% set job_page = app_url('jobs.detail', source=a.posting.source, job_id=a.posting_id) if a.channel == 'auto' else None %}
+          {% set job_page = app_url('jobs.detail', source=a.posting.source, job_id=a.posting_id) if a.channel == 'auto' else app_url('dreamlist.card', card_id=a.id) %}
           <li>
             <div class="suite-list-main">
               {% if job_page %}<a href="{{ job_page }}">{{ a.posting.title }}</a>{% elif a.posting.url %}<a href="{{ a.posting.url }}" target="_blank" rel="noopener">{{ a.posting.title }} ↗</a>{% else %}{{ a.posting.title }}{% endif %}

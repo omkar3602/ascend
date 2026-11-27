@@ -1,0 +1,106 @@
+"""The DreamList board (build plan red 2): one card per role you apply to by
+hand, from Saved to Applied and on. A card is an application with channel
+"manual" on a job posting (both core tables); every move is logged in
+application_activities."""
+from datetime import datetime, timedelta
+
+from apps.dreamlist.models import (
+    ACT_NOTE,
+    ACT_STAGE,
+    NUDGE_AFTER_DAYS,
+    STAGE_LABELS,
+    STAGES,
+    ApplicationActivity,
+)
+from core import companies
+from core.db import db
+from core.models import CHANNEL_MANUAL, Application, JobPosting, ResumeVersion
+
+SOURCE = "dreamlist"   # JobPosting.source for openings added here
+
+
+def cards():
+    return (Application.query.filter_by(channel=CHANNEL_MANUAL).join(JobPosting)
+            .order_by(db.func.coalesce(Application.status_changed_at, Application.created_at).desc()).all())
+
+
+def columns():
+    """[(stage key, label, [cards])] in board order."""
+    by_stage = {key: [] for key, _ in STAGES}
+    for card in cards():
+        by_stage.get(card.status, by_stage["saved"]).append(card)
+    return [(key, label, by_stage[key]) for key, label in STAGES]
+
+
+def add_opening(company, title, url="", location="", description=""):
+    """A role you'll apply to by hand: a posting and its card under Saved.
+    Returns (card, created). The same link twice is the same card."""
+    company_row = companies.get_or_create(company)
+    posting = None
+    if url:
+        posting = JobPosting.query.filter_by(source=SOURCE, url=url).first()
+    if posting is None:
+        posting = JobPosting(source=SOURCE, company_id=company_row.id, company_name=company.strip(), title=title,
+                             url=url or None, location=location or None, description=description or None)
+        db.session.add(posting)
+        db.session.flush()
+    card = Application.query.filter_by(posting_id=posting.id, channel=CHANNEL_MANUAL).first()
+    if card is not None:
+        return card, False
+    now = datetime.utcnow()
+    card = Application(posting_id=posting.id, channel=CHANNEL_MANUAL, status="saved", status_changed_at=now)
+    db.session.add(card)
+    card.activities.append(ApplicationActivity(kind=ACT_STAGE, happened_at=now, text="Saved"))
+    return card, True
+
+
+def move(card, stage, reason=""):
+    """Move a card to another stage, logging it. Returns True if it moved."""
+    if stage == card.status or stage not in STAGE_LABELS:
+        return False
+    now = datetime.utcnow()
+    old = STAGE_LABELS.get(card.status, card.status)
+    card.status, card.status_changed_at = stage, now
+    if stage == "applied" and card.applied_at is None:
+        card.applied_at = now
+    card.activities.append(ApplicationActivity(
+        kind=ACT_STAGE, happened_at=now, text=f"{old} → {STAGE_LABELS[stage]}" + (f" ({reason})" if reason else "")))
+    return True
+
+
+def resumes(card):
+    """TailorKit runs for this card's posting, newest first."""
+    return (ResumeVersion.query.filter_by(posting_id=card.posting_id)
+            .order_by(ResumeVersion.created_at.desc()).all())
+
+
+def latest_resume(card):
+    return next((r for r in resumes(card) if r.status == "done"), None)
+
+
+def mark_applied(card):
+    """"I applied": Applied, dated now, with the newest finished tailored resume attached."""
+    resume = latest_resume(card)
+    if resume is not None:
+        card.resume_version_id = resume.id
+    return move(card, "applied", reason="tailored resume attached" if resume is not None else "")
+
+
+def add_note(card, text):
+    card.activities.append(ApplicationActivity(kind=ACT_NOTE, text=text))
+
+
+def nudge_due(card, now=None):
+    """An Applied card that hasn't moved in NUDGE_AFTER_DAYS."""
+    since = card.status_changed_at or card.applied_at or card.created_at
+    return card.status == "applied" and since <= (now or datetime.utcnow()) - timedelta(days=NUDGE_AFTER_DAYS)
+
+
+def delete(card):
+    """Remove a card and its history; its posting too, if DreamList made it and nothing else uses it."""
+    posting = card.posting
+    db.session.delete(card)
+    db.session.flush()
+    if posting.source == SOURCE and posting.applications.count() == 0 \
+            and not ResumeVersion.query.filter_by(posting_id=posting.id).count():
+        db.session.delete(posting)

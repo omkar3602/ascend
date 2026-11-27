@@ -10,7 +10,8 @@ from flask import Blueprint, abort, flash, jsonify, redirect, render_template, r
 
 from apps.tailorkit import config
 from apps.tailorkit.services import document, jobs, library, llm, pdf_pages
-from core.models import ResumeVersion
+from core.db import db
+from core.models import JobPosting, ResumeVersion
 from core.web import app_url
 
 MAX_JD_CHARS = 30000
@@ -70,8 +71,21 @@ def home():
     return redirect(url_for("tailorkit.index"))
 
 
+def _posting_prefill(posting_id):
+    """?posting=<id>: a job posting from another app (DreamList's Tailor resume),
+    its description filled in and the run tied to it."""
+    posting = db.session.get(JobPosting, posting_id) if posting_id else None
+    if posting is None:
+        return {}
+    text = posting.description or "\n".join(x for x in (posting.title, posting.company_name, posting.url) if x)
+    return {"job_description": text, "posting_id": posting.id,
+            "posting_label": f"{posting.title} at {posting.company_name}" if posting.company_name else posting.title}
+
+
 @bp.route("/resume/")
 def index():
+    if request.args.get("posting"):
+        return _index_page(_posting_prefill(request.args.get("posting", type=int)))
     return _index_page(jobs.load(request.args.get("from", "")) or {})
 
 
@@ -98,11 +112,15 @@ def create_job():
     elif projects and known is not None and not set(projects) <= set(known):
         problem = "Your base resume changed - pick the projects again."
         projects = None
+    posting_id = request.form.get("posting_id", type=int)
+    if posting_id and db.session.get(JobPosting, posting_id) is None:
+        posting_id = None
     if problem:
         flash(problem, "error")
         return _index_page({"job_description": jd, "instructions": instructions, "email": email,
-                            "projects": projects}, 400)
-    return redirect(url_for("tailorkit.show_job", job_id=jobs.create(jd, instructions, email=email, projects=projects)))
+                            "projects": projects, "posting_id": posting_id}, 400)
+    return redirect(url_for("tailorkit.show_job", job_id=jobs.create(jd, instructions, email=email, projects=projects,
+                                                                     posting_id=posting_id)))
 
 
 @bp.route("/resume/jobs/<job_id>")

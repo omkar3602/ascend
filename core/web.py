@@ -62,3 +62,17 @@ def app_url(endpoint, **values):
     if endpoint not in current_app.view_functions:
         return None
     return url_for(endpoint, **values)
+
+
+# --- what one app offers the others (Phase 5) -------------------------------
+# An app may not import another app, so an app that has something the others
+# need registers a plain function here at init_app, and the others ask for it
+# by name. If the app that provides it isn't mounted, the answer is the default.
+
+def provide(app, name, fn):
+    app.extensions.setdefault("ascend.provided", {})[name] = fn
+
+
+def ask(name, *args, default=None):
+    fn = current_app.extensions.get("ascend.provided", {}).get(name)
+    return fn(*args) if fn is not None else default

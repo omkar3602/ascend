@@ -10,6 +10,7 @@ from flask import Blueprint, redirect, url_for
 from apps.leadpursuit import config
 from apps.leadpursuit.services import follow_ups
 from apps.leadpursuit.routes import PREFIX, register_blueprints
+from core import web as core_web
 from core.daily import DailyJob
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
@@ -27,6 +28,8 @@ def board_with_slash():
 
 def init_app(app, background):
     # The schema is managed by migrations/ (flask db upgrade), not at startup.
+    # What LeadPursuit offers the other apps (DreamList's referral picker).
+    core_web.provide(app, "leads_at_company", leads_at_company)
     app.register_blueprint(bp)
     register_blueprints(app)
 
@@ -68,3 +71,12 @@ def init_app(app, background):
         if seconds < 86400 * 7:
             return f"{seconds // 86400}d ago"
         return local_dt(value, "%b %-d")
+
+
+def leads_at_company(company_id):
+    """The people you know at a company, for other apps: [{id, name, title, stage, url}]."""
+    from apps.leadpursuit.models import Contact
+
+    return [{"id": c.id, "name": c.display_name, "title": c.title, "stage": c.stage_label,
+             "url": url_for("leads.lead", contact_id=c.id)}
+            for c in Contact.query.filter_by(company_id=company_id).order_by(Contact.created_at)]

@@ -1,0 +1,34 @@
+{#- One card on the board. `card` is an application with channel "manual". -#}
+{%- set p = card.posting %}
+<article class="dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
+  <div class="dl-card-head">
+    <a class="dl-company" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.company_name or (p.company.name if p.company else 'Company') }}</a>
+    {%- if card.status == 'saved' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
+    {%- if nudge_due(card) %}<span class="tag dl-tag-new">Nudge</span>{% endif %}
+  </div>
+  <div class="dl-role">{{ p.title }}</div>
+  <div class="dl-meta">
+    {%- if card.status == 'saved' %}
+      {%- set leads = leads_at(card) %}
+      {%- if card.referral_name %}Referral: {{ card.referral_name }}
+      {%- elif leads is none %}Saved {{ card.created_at | dl_date }}
+      {%- elif leads %}{{ leads | length }} {{ 'contact' if leads | length == 1 else 'contacts' }} in LeadPursuit
+      {%- else %}No contacts yet{% endif %}
+    {%- elif card.status == 'tailoring' %}
+      {%- set r = latest_resume(card) %}
+      {%- if r %}Resume ready {{ r.created_at | dl_date }}{% else %}Resume run in TailorKit{% endif %}
+    {%- elif card.status == 'applied' %}
+      Applied {{ card.applied_at | dl_date }} · {% if nudge_due(card) %}no reply in {{ nudge_days }} days{% else %}nudge after {{ nudge_days }} days{% endif %}
+    {%- else %}
+      Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
+    {%- endif %}
+  </div>
+  {%- if card.status in ('saved', 'tailoring') %}
+  <div class="dl-actions">
+    {%- if card.status == 'saved' %}
+    <form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-primary" type="submit">Tailor resume</button></form>
+    {%- endif %}
+    <form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>
+  </div>
+  {%- endif %}
+</article>
