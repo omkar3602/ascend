@@ -58,8 +58,8 @@ def prompt_version():
 
 
 def _facts(base):
-    """The base resume as the model sees it: only what's really on it."""
-    keep = {k: base.get(k) for k in ("name", "summary", "education", "skills", "experience", "projects")}
+    """The base resume as the model sees it: only what's really on it (contact is for an email's sign-off)."""
+    keep = {k: base.get(k) for k in ("name", "contact", "summary", "education", "skills", "experience", "projects")}
     return json.dumps(keep, indent=1)
 
 
@@ -78,7 +78,7 @@ def generate(job_description, recipient, channel, tone, base=None):
             f"TONE: {dict(TONES)[tone]}\n\n"
             f"JOB DESCRIPTION:\n{job_description}\n\n"
             f"BASE RESUME (the only facts you may use about the candidate):\n{_facts(base)}")
-    result = llm.complete_json(system, user, ReachoutDraft, max_tokens=1200)
+    result = llm.complete_json(system, user, ReachoutDraft, max_tokens=6000)   # the deployment reasons before it writes
     body = result.body.strip()
     return {
         "subject": result.subject.strip() if channel == "email" else "",

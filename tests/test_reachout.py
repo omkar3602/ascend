@@ -18,7 +18,8 @@ from core.db import db
 from tests.dbutil import fresh_url
 
 JD = "DevOps Engineer at Versana. Build and run AWS infrastructure and data pipelines. " * 3
-BASE = {"name": "Jane Doe", "skills": [{"category": "Cloud", "items": "AWS"}],
+BASE = {"name": "Jane Doe", "contact": [{"text": "linkedin.com/in/janedoe", "url": "https://linkedin.com/in/janedoe"}],
+        "skills": [{"category": "Cloud", "items": "AWS"}],
         "experience": [{"title": "Engineer", "company": "SculptSoft", "bullets": ["Built AWS data pipelines"]}]}
 
 
@@ -136,6 +137,7 @@ def test_a_drafts_facts_come_from_the_base_resume_never_the_tailored_one(client,
     resp = client.post("/tailorkit/reachout/", data={"lead": lead.id, "run": run_id, "channel": "email", "tone": "warm"})
     (_, user), = prompt
     assert "Jane From The Run" in user and "Terraform" not in user
+    assert "linkedin.com/in/janedoe" in user   # the base resume's contact links, for the sign-off
     assert "An email: a short subject line" in user and "TONE: Warm" in user
     draft_id = resp.headers["Location"].rstrip("/").rsplit("/", 1)[-1]
     assert os.path.exists(os.path.join(folder, f"reachout-{draft_id}.json"))   # beside the run's resume
@@ -158,3 +160,17 @@ def test_the_tailoring_prompt_adds_no_skill_you_havent_used():
         text = fh.read()
     assert "Only list skills the candidate has actually used" in text
     assert "Add 80% of the required" not in text
+
+
+def test_the_reachout_prompt_is_in_and_fits_this_tab():
+    """prompts/reachout.md, from Omkar's cold-email prompt: the inputs it names are the
+    ones generate() sends, it can't search the web, so it never asks for company news,
+    and the one-bullet rule and the fixed redirect paragraph are kept."""
+    assert reachout.has_prompt()
+    with open(reachout.prompt_path(), encoding="utf-8") as fh:
+        text = fh.read()
+    for heading in ("RECIPIENT", "CHANNEL", "TONE", "JOB DESCRIPTION", "BASE RESUME"):
+        assert heading in text
+    assert "[PASTE RESUME]" not in text and "[FOUNDER NAME]" not in text and "Search for" not in text
+    assert "Not two, not three. One." in text and "rather than go through the black box" in text
+    assert "under 120 words" in text and "no news" in text
