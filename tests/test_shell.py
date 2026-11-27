@@ -17,10 +17,10 @@ PAGES = [
     ("/swipe", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
     ("/history", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
     ("/history/auto/runs", "/swipe", "as-theme-light", ["Swipe mode", "History", "Auto History"]),
-    ("/leads", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
-    ("/leads/discover", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
-    ("/leads/import", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
-    ("/leads/startups", "/leads", "as-theme-dark", ["Leads", "Discover", "Find"]),
+    ("/leads", "/leads", None, ["Leads", "Discover", "Find"]),
+    ("/leads/discover", "/leads", None, ["Leads", "Discover", "Find"]),
+    ("/leads/import", "/leads", None, ["Leads", "Discover", "Find"]),
+    ("/leads/startups", "/leads", None, ["Leads", "Discover", "Find"]),
     ("/resume/", "/resume/", None, ["Tailor", "Base resume"]),
     ("/resume/library", "/resume/", None, ["Tailor", "Base resume"]),
     ("/dream/", "/dream/", None, []),
@@ -105,8 +105,9 @@ def test_old_autoapply_pwa_files_are_gone(client):
         assert client.get(path).status_code == 404, path
 
 
-@pytest.mark.parametrize("path", ["/resume/", "/resume/library"])
-def test_restyled_apps_load_the_shared_base(client, path):
+@pytest.mark.parametrize("path, own_css", [("/resume/", "/resume/static/style.css"), ("/resume/library", "/resume/static/style.css"),
+                                           ("/leads", "/leads/static/css/style.css"), ("/leads/discover", "/leads/static/css/style.css")])
+def test_restyled_apps_load_the_shared_base(client, path, own_css):
     """Phase 1c: an app on the tokens loads core/static/base.css before its own CSS."""
     html = client.get(path).get_data(as_text=True)
-    assert html.index('href="/core/static/base.css"') < html.index('href="/resume/static/style.css"')
+    assert html.index('href="/core/static/base.css"') < html.index(f'href="{own_css}"')
