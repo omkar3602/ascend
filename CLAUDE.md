@@ -53,7 +53,7 @@ They were the live apps until the cutover. Read them freely; don't change them.
 
 ## Known traps (from the plan's Risks table)
 
-- `DRY_RUN` defaults to true in auto-apply; a new plist without `DRY_RUN=false` silently stops real applying. Log the effective value at startup.
+- `DRY_RUN` defaults to true in auto-apply. `./ascend start`/`restart` keep the installed service's mode unless `DRY_RUN=` is given (a first install starts in dry run), and every startup logs the effective value. A restart without `DRY_RUN=false` once silently stopped real applying (Nov 26); that's why.
 - `mcp==2.3.0` and Playwright must install cleanly on 3.12 before auto-apply moves.
 - Company names: auto-apply's are free text; use leads-tracker's normaliser and review unmatched names.
 - All datetimes are naive UTC. Keep them that way until a later, separate migration.

@@ -689,13 +689,12 @@ def test_auto_history_lists_feed_jobs_and_needs_you(app):
     assert app.test_client().get("/history/auto?status=needs_review").status_code == 200
 
 
-def test_the_plist_carries_dry_run_and_hides_the_token():
+def test_the_plist_carries_dry_run_and_hides_the_token(tmp_path):
     import os, subprocess
     here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))  # ./ascend, the one launcher
-
-    def plist(**env):
-        return subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env={**os.environ, **env, "PATH": os.environ["PATH"]})
+    # A throwaway HOME: no installed service, so no mode to keep yet.
     base = {k: v for k, v in os.environ.items() if k not in ("DRY_RUN", "TSENTA_MCP_TOKEN")}
+    base["HOME"] = str(tmp_path)
     for value, expected in ((None, "true"), ("false", "false"), ("OFF", "false"), ("maybe", "true"), ("true", "true")):
         env = dict(base, **({"DRY_RUN": value} if value else {}))
         out = subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env=env).stdout
@@ -703,3 +702,23 @@ def test_the_plist_carries_dry_run_and_hides_the_token():
         assert "TSENTA_MCP_TOKEN" not in out
     out = subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env=dict(base, TSENTA_MCP_TOKEN="s3cret")).stdout
     assert "TSENTA_MCP_TOKEN" in out and "s3cret" not in out
+
+
+def test_a_plain_restart_keeps_the_installed_mode(tmp_path):
+    """A restart without DRY_RUN once rewrote the plist as dry run and silently stopped real applying."""
+    import os, subprocess
+    here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    agents = tmp_path / "Library" / "LaunchAgents"
+    agents.mkdir(parents=True)
+    base = {k: v for k, v in os.environ.items() if k not in ("DRY_RUN", "TSENTA_MCP_TOKEN")}
+    base["HOME"] = str(tmp_path)
+
+    def plist(**env):
+        return subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env={**base, **env}).stdout
+    live = plist(DRY_RUN="false")
+    (agents / "com.ascend.server.plist").write_text(live)         # the service is installed live
+    assert "<key>DRY_RUN</key>\n        <string>false</string>" in plist()       # no DRY_RUN: stays live
+    assert "<key>DRY_RUN</key>\n        <string>true</string>" in plist(DRY_RUN="true")   # asked: switches
+    (agents / "com.ascend.server.plist").write_text(plist(DRY_RUN="true"))
+    assert "<key>DRY_RUN</key>\n        <string>true</string>" in plist()        # and dry run stays dry run
+

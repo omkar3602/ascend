@@ -5,7 +5,7 @@
 #
 #   ./ascend start      install + start (survives screen lock / logout)
 #   ./ascend stop       stop it
-#   ./ascend restart    pick up code, .env or DRY_RUN changes (stop, then start)
+#   ./ascend restart    pick up code or .env changes (stop, then start; keeps the mode)
 #   ./ascend status     running? on what PID? are all three apps responding?
 #   ./ascend logs       tail the output and error logs
 #   ./ascend uninstall  stop and remove the launchd agent
@@ -15,7 +15,9 @@
 #                       keeps the newest $BACKUPS_KEPT backups of each database, default 10)
 #
 # Settings read from the environment you run start/restart in:
-#   DRY_RUN=false          AutoApply really applies (default: true = report only)
+#   DRY_RUN=false|true     switch AutoApply to live or to dry run (report only).
+#                          Without it, start/restart keep the mode the service
+#                          already has; a first install starts in dry run.
 #   TSENTA_MCP_TOKEN=...   optional static Tsenta token (normally the one-time
 #                          browser sign-in in apps/autoapply/instance/tsenta_oauth.json)
 #   PORT=8000              the one port (default 8000)
@@ -59,7 +61,18 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 PYTHON="$REPO/.venv/bin/python"
 PORT="${PORT:-8000}"
 # Anything but a clear "off" keeps dry run ON, so a typo can never switch real applying on.
-case "$(printf '%s' "${DRY_RUN:-true}" | tr '[:upper:]' '[:lower:]')" in
+# DRY_RUN given: use it. Not given: keep the installed service's mode, so a
+# plain restart can never silently stop (or start) real applying. Nothing
+# installed yet: dry run. Anything but a clear "off" means dry run, so a typo
+# can never switch real applying on.
+if [ -n "${DRY_RUN+set}" ]; then
+  REQUESTED_DRY_RUN="$DRY_RUN"
+elif [ -f "$PLIST" ]; then
+  REQUESTED_DRY_RUN="$(awk '/<key>DRY_RUN<\/key>/ { getline; gsub(/.*<string>|<\/string>.*/, ""); print; exit }' "$PLIST")"
+else
+  REQUESTED_DRY_RUN="true"
+fi
+case "$(printf '%s' "${REQUESTED_DRY_RUN:-true}" | tr '[:upper:]' '[:lower:]')" in
   false|0|no|off) DRY_RUN_VALUE="false" ;;
   *)              DRY_RUN_VALUE="true" ;;
 esac
@@ -293,7 +306,7 @@ cmd_migrate() {
   done
   [ $# -gt 0 ] || set -- upgrade
   (cd "$REPO" && AUTOAPPLY_NO_BACKGROUND=1 "$REPO/.venv/bin/flask" --app app db "$@")
-  info "done - restart to load the new code: ./ascend restart (with DRY_RUN=false if AutoApply is live)"
+  info "done - restart to load the new code: ./ascend restart (it keeps AutoApply's mode)"
 }
 
 cmd_uninstall() {
