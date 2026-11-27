@@ -1,9 +1,10 @@
 name: tests
 
 on:
+  # Pushes to master (each merge), and every pull request (each push to its
+  # branch reruns it). A push to a branch with no PR runs nothing.
   push:
-    # master, and the phase and feature branches Omkar reviews before opening their PRs.
-    branches: [master, "phase-*", "red-*"]
+    branches: [master]
   pull_request:
 
 jobs:
