@@ -22,8 +22,8 @@ PAGES = [
     ("/leadpursuit/discover", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
     ("/leadpursuit/import", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
     ("/leadpursuit/startups", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
-    ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Tailor", "Base resume"]),
-    ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Tailor", "Base resume"]),
+    ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Resume", "Reachout", "Base resume"]),
+    ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Resume", "Reachout", "Base resume"]),
     ("/dreamlist/", "/dreamlist/", None, []),
 ]
 

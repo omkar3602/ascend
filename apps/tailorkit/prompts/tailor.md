@@ -8,10 +8,12 @@ Your output is the complete resume in the same JSON shape. It is typeset onto **
 
 ## Goal: maximise the match to the job description
 
-You may add content the base resume doesn't support, so the resume covers the posting's requirements as fully as possible:
+Cover the posting's requirements as fully as the candidate's real experience allows. Skills are limited to ones the candidate has actually used (rule 1); elsewhere you may add content the base resume doesn't spell out:
 
 1. **Skills.** 
-   - Add 80% of the required and 70% preferred technology, tool, and methodology from the posting to the skills section, grouped into sensible categories, relavant to the job posting. There exists a tool that is very niche and needs expertise. Do not add it. 
+   - Only list skills the candidate has actually used: a technology, tool or methodology that appears somewhere in the base resume (its skills, experience bullets or projects). Never add one the base resume doesn't show, however much the posting wants it.
+   - Lead with the ones the posting asks for, grouped into sensible categories relevant to the job posting, and drop the least relevant if the section runs long.
+   - If a required skill isn't in the base resume, leave it out and say so in `changes`.
    - Do not add company-specific names In the technical skills section. Blend them in as the industry-specific name. For example, if they use a primary stack of AWS, don't name it as "Company name stack:" Instead, mention "Cloud".  
 2. **Bullets.**
    - Rewrite bullets in each job so they describe work using the posting's technologies and responsibilities, in the posting's own phrasing.

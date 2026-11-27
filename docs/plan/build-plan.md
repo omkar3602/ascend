@@ -81,6 +81,8 @@ DreamList is a separate fourth app for applications you submit yourself to your 
 
 ## Red 3: TailorKit with two tabs, Resume and Reachout
 
+**Status:** built Nov 27 on branch `red-3-reachout` (from `red-1-openings`; no PR yet), except the prompt: **step 2 waits for Omkar's Instagram prompt in `docs/inputs/`**, and the tab says so and won't generate until `prompts/reachout.md` exists. Built: the Resume / Reachout / Base resume tab bar; the `prompts/tailor.md` fix (skills limited to ones the base resume shows; a missing must-have is named in the changes instead); `ReachoutDraft` (subject, body, word count, facts used) through `llm.complete_json`; the Reachout tab after its mockup (a LeadPursuit lead's "Write reachout" fills in who it's to; pick a tailoring run or paste a description; LinkedIn note or email; tone), with facts taken only from the base resume, never a tailored one; drafts saved next to the run in `instance/outputs/`; each draft records the prompt's commit, and "Sent it? Log in LeadPursuit" logs it as "You messaged them" with that commit (LeadPursuit offers `lead` and `log_outreach`, so neither app imports the other). Not done: Azure strict structured outputs (the optional upgrade).
+
 resume-tailor becomes TailorKit, with two tabs: **Resume** (today's tailoring app, unchanged) and **Reachout** (the new generator). Both tabs share the same job description, the Azure OpenAI client and the Markdown prompt files. LeadPursuit stays AI-free; its AI drafting and Gmail code were removed on Nov 20.
 
 | Tab | Does | Built from |

@@ -30,6 +30,9 @@ def init_app(app, background):
     # The schema is managed by migrations/ (flask db upgrade), not at startup.
     # What LeadPursuit offers the other apps (DreamList's referral picker).
     core_web.provide(app, "leads_at_company", leads_at_company)
+    # And TailorKit's Reachout tab (red 3): who a lead is, and logging what you sent them.
+    core_web.provide(app, "lead", lead_details)
+    core_web.provide(app, "log_outreach", log_outreach)
     app.register_blueprint(bp)
     register_blueprints(app)
 
@@ -80,3 +83,32 @@ def leads_at_company(company_id):
     return [{"id": c.id, "name": c.display_name, "title": c.title, "stage": c.stage_label,
              "url": url_for("leads.lead", contact_id=c.id)}
             for c in Contact.query.filter_by(company_id=company_id).order_by(Contact.created_at)]
+
+
+def lead_details(contact_id):
+    """One lead, for other apps, or None: {id, name, title, company, company_id, url}."""
+    from apps.leadpursuit.models import Contact
+    from core.db import db
+
+    c = db.session.get(Contact, contact_id) if contact_id else None
+    if c is None:
+        return None
+    return {"id": c.id, "name": c.display_name, "title": c.title, "company": c.company.name, "company_id": c.company_id,
+            "url": url_for("leads.lead", contact_id=c.id)}
+
+
+def log_outreach(contact_id, channel, text):
+    """Record a message you sent (from TailorKit's Reachout tab) as "You
+    messaged them": the lead moves to Contacted with a follow-up date, as when
+    you log it on the board. Returns the lead's name, or None if there's no such lead."""
+    from datetime import datetime
+
+    from apps.leadpursuit.models import ACT_OUTREACH, Contact
+    from core.db import db
+
+    c = db.session.get(Contact, contact_id) if contact_id else None
+    if c is None:
+        return None
+    c.log_contact(ACT_OUTREACH, datetime.utcnow(), channel=channel if channel in ("linkedin", "email") else None, text=text)
+    db.session.commit()
+    return c.display_name

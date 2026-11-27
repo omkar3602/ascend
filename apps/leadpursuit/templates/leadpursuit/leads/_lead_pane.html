@@ -16,6 +16,8 @@
           <span class="tag">{{ 'they reached out' if c.reached_out_by == 'them' else 'you reached out' }}</span>
           {% if c.follow_up_due %}<span class="tag tag-warn">follow up due</span>{% elif c.follow_up_on %}<span class="muted small">follow up {{ c.follow_up_on.strftime('%b %-d') }}</span>{% endif %}
         </div>
+        {% set reachout = app_url('tailorkit.reachout_page', lead=c.id) %}
+        {% if reachout %}<a class="btn btn-secondary pane-reachout" href="{{ reachout }}">Write reachout</a>{% endif %}
       </div>
     </div>
     <form class="lead-form stage-form" method="post" action="{{ url_for('leads.set_stage', contact_id=c.id) }}">
