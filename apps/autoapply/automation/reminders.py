@@ -19,7 +19,8 @@ import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from apps.autoapply.automation import push, schedule_state
+from apps.autoapply.automation import schedule_state
+from core import push
 
 REMINDER_TZ = ZoneInfo("America/New_York")
 REMINDER_HOUR = 11
