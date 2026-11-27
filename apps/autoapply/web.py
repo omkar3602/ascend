@@ -6,7 +6,7 @@ migrations/ (Flask-Migrate). The root app.py calls init_app()."""
 from datetime import timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint
+from flask import Blueprint, redirect, url_for
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation.auto_apply_schedule import start_auto_apply_schedule
@@ -18,9 +18,16 @@ from apps.autoapply.scrapers import SOURCES
 DEFAULT_SOURCE = next(iter(SOURCES))
 DISPLAY_TZ = ZoneInfo("America/New_York")
 
-# Templates are under templates/autoapply/; static files are at /static. The
+# Templates are under templates/autoapply/; static files are at /autoapply/static. The
 # installed app's manifest, icons and service worker are core's (core/web.py).
-bp = Blueprint("autoapply", __name__, template_folder="templates", static_folder="static", static_url_path="/static")
+bp = Blueprint("autoapply", __name__, template_folder="templates", static_folder="static",
+               static_url_path="/autoapply/static")
+
+
+@bp.route("/autoapply")
+@bp.route("/autoapply/")
+def home():
+    return redirect(url_for("swipe.swipe"))
 
 
 def init_app(app, background):

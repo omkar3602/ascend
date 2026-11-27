@@ -14,21 +14,21 @@ Nope,https://x/1,,bad
 
 
 def _preview(client, **form):
-    return client.post("/leads/import/preview", data=form, content_type="multipart/form-data")
+    return client.post("/leadpursuit/import/preview", data=form, content_type="multipart/form-data")
 
 
 def _import_and_keep(client, data, day="2026-11-26"):
     """Import rows (they wait in Discover under `day`), then Keep every new one, as on the Discover tab."""
-    resp = client.post("/leads/import/confirm", data={**data, "day": day})
-    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/leads/discover?day={day}")
+    resp = client.post("/leadpursuit/import/confirm", data={**data, "day": day})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/leadpursuit/discover?day={day}")
     ids = [str(c.id) for c in Candidate.query.filter_by(day=date.fromisoformat(day), status="pending")]
     if ids:
-        assert client.post("/leads/discover/decide", data={"day": day, "action": "keep-selected", "ids": ids}).status_code == 302
+        assert client.post("/leadpursuit/discover/decide", data={"day": day, "action": "keep-selected", "ids": ids}).status_code == 302
     return resp
 
 
 def test_import_page_renders(client, app):
-    assert client.get("/leads/import").status_code == 200
+    assert client.get("/leadpursuit/import").status_code == 200
 
 
 def test_preview_shows_groups_and_skips(client, app):
@@ -66,7 +66,7 @@ def test_confirm_adds_companies_roles_and_people_as_leads(client, app):
     contacts = Contact.query.filter_by(company_id=stripe.id).order_by(Contact.id).all()
     assert [(c.first_name, c.last_name, c.email, c.email_source, c.stage, c.via) for c in contacts] == [
         ("Jane", "Doe", "jane@stripe.com", "import", "reach", "email"), ("Sam", "Roe", "sam@stripe.com", "import", "reach", "email")]
-    assert "Kept 3 leads" in client.get("/leads").get_data(as_text=True)
+    assert "Kept 3 leads" in client.get("/leadpursuit").get_data(as_text=True)
 
     # Importing the same people again (the next day) reuses contacts and the opening.
     _import_and_keep(client, {"filename": "list.csv", "payload": payload}, day="2026-11-27")
@@ -77,7 +77,7 @@ def test_company_page_labels_imports(client, app):
     payload = json.dumps([{"line": 2, "company": "Stripe", "url": "https://stripe.com/jobs/1", "name": "Jane Doe", "email": "jane@stripe.com", "title": "Backend Engineer"}])
     _import_and_keep(client, {"filename": "list.csv", "payload": payload})
     company = Company.query.one()
-    page = client.get(f"/leads/companies/{company.id}").get_data(as_text=True)
+    page = client.get(f"/leadpursuit/companies/{company.id}").get_data(as_text=True)
     assert "Imports (1)" in page and "list.csv" in page and "Backend Engineer" in page
 
 
@@ -98,7 +98,7 @@ def test_confirm_without_email_adds_linkedin_name_only_and_company_only_rows(cli
     beta = Company.query.filter_by(normalized_name="beta").one()
     assert Contact.query.filter_by(company_id=beta.id).count() == 0
     assert JobOpening.query.filter_by(company_id=beta.id).count() == 1
-    assert client.get("/leads").status_code == 200
+    assert client.get("/leadpursuit").status_code == 200
 
 
 def test_confirm_adds_email_to_existing_linkedin_contact(client, app):
@@ -129,5 +129,5 @@ def test_import_keeps_search_link_queries_and_role_names_without_links(client, a
     assert [(o.title, o.url) for o in JobOpening.query.order_by(JobOpening.id)] == [("Data Scientist", None), ("AI Engineer", None)]
     c = Contact.query.one()
     assert (c.full_name, c.title, c.linkedin_url) == ("Scott Purcell", "Head of TA", q)
-    page = client.get(f"/leads/companies/{Company.query.filter_by(normalized_name='bedrock').one().id}").get_data(as_text=True)
+    page = client.get(f"/leadpursuit/companies/{Company.query.filter_by(normalized_name='bedrock').one().id}").get_data(as_text=True)
     assert "Data Scientist" in page

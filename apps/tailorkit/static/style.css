@@ -60,6 +60,12 @@
 .move-btn { border: 0; background: none; color: var(--as-body); cursor: pointer; padding: 2px 6px; font-size: 14px; border-radius: 6px; }
 .move-btn:hover { background: var(--as-row); color: var(--as-ink); }
 
+/* The PDF viewer: the resume as page images, with a way back. */
+.viewer { max-width: 900px; margin: 0 auto; display: grid; gap: 16px; }
+.viewer-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: var(--as-page); }
+.viewer-title { margin: 0; }
+.viewer-page { display: block; width: 100%; height: auto; background: #FFFFFF; border: 1px solid var(--as-border); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .08); }
+
 @media (max-width: 899px) {
   .layout { grid-template-columns: 1fr; }
   /* Phones: no inline PDF frame; an Open PDF button instead (see job.html). */

@@ -5,10 +5,12 @@
    Everything is namespaced (--as-*, .as-*): each app keeps its own stylesheet,
    with its own unprefixed variables (--text, --border, --ink...) and classes.
 
-   Theme: light ("Original") by default, dark ("Midnight") when the system is,
-   on every page (Phase 1c dropped the per-app forcing). */
+   Theme: light ("Original") by default, dark ("Midnight") when the system is.
+   Today's light/dark toggle (Phase 1d, core/static/theme.js) overrides that on
+   every page with class="as-theme-light" or "as-theme-dark" on <html>. */
 
-:root {
+:root,
+:root.as-theme-light {
   --as-page: #F7F6F2;
   --as-card: #FFFFFF;
   --as-ink: #14213D;
@@ -47,9 +49,11 @@
   --as-bar-current: #2F6FED;
 }
 
-/* Midnight, when the system is dark. */
+/* Midnight: when the system is dark (unless Today's toggle chose light), and
+   when the toggle chose dark. Written twice because CSS can't share one block
+   between a media query and a class; keep the two in step. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not(.as-theme-light) {
     --as-page: #0F1217;
     --as-card: #181C23;
     --as-ink: #E8EAEE;
@@ -87,6 +91,49 @@
     --as-bar-current: #7AA2FF;
   }
 }
+:root.as-theme-dark {
+  --as-page: #0F1217;
+  --as-card: #181C23;
+  --as-ink: #E8EAEE;
+  --as-body: #A3ACBA;
+  --as-border: #2C323C;
+  --as-row: #222730;
+  --as-button-border: #3A414D;
+  --as-accent: #5B8CFF;
+  --as-accent-hover: #9DB9FF;
+  --as-accent-text: #7AA2FF;
+  --as-accent-fill: #1D2A44;
+  --as-warm: #F08A4B;
+  --as-warm-fill: #3A2516;
+  --as-error: #F87171;
+  --as-error-fill: #3A1C1F;
+  --as-success: #68D391;
+  --as-success-fill: #173126;
+  --as-app-autoapply: #F2F4F7;
+  --as-app-leadpursuit: #7AA2FF;
+  --as-app-dreamlist: #F08A4B;
+  --as-app-tailorkit: #A78BFA;
+  --as-logo-1: #F2F4F7;
+  --as-logo-2: #5B8CFF;
+  --as-logo-3: #F08A4B;
+  --as-logo-4: #A78BFA;
+  --as-side-bg: #05070A;
+  --as-side-link: #AEB8C9;
+  --as-side-current: #2A3140;
+  --as-hero-bg: #05070A;
+  --as-hero-text: #F2F4F7;
+  --as-hero-sub: #AEB8C9;
+  --as-bar-bg: #181C23;
+  --as-bar-border: #2C323C;
+  --as-bar-link: #A3ACBA;
+  --as-bar-current: #7AA2FF;
+}
+
+/* Native controls (checkboxes, scrollbars, date pickers) follow the theme too. */
+:root { color-scheme: light dark; }
+:root.as-theme-light { color-scheme: light; }
+:root.as-theme-dark { color-scheme: dark; }
+
 :root {
   --as-font-heading: "Space Grotesk", Arial, sans-serif;
   --as-font-body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;

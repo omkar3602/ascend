@@ -40,7 +40,7 @@
   function pollApplyStatus(jobId, button) {
     const overlay = cardOverlay(button);
     const poll = () => {
-      get(`/jobs/${jobId}/apply-status`).then((data) => {
+      get(`/autoapply/jobs/${jobId}/apply-status`).then((data) => {
         if (data.status === "queued" || data.status === "applying") {
           setTimeout(poll, 3000);
           return;
@@ -76,14 +76,14 @@
 
     if (btn.dataset.action === "pass") {
       setButtonLoading(btn, "Passing…");
-      post(`/jobs/${jobId}/pass`).then(() => removeCard(btn));
+      post(`/autoapply/jobs/${jobId}/pass`).then(() => removeCard(btn));
     }
 
     if (btn.dataset.action === "apply") {
       setButtonLoading(btn, "Queued…");
       const overlay = cardOverlay(btn);
       if (overlay) overlay.hidden = false;
-      post(`/jobs/${jobId}/apply`).then(() => pollApplyStatus(jobId, btn));
+      post(`/autoapply/jobs/${jobId}/apply`).then(() => pollApplyStatus(jobId, btn));
     }
   });
 
@@ -96,7 +96,7 @@
     const source = syncBtn.dataset.source;
 
     const pollSync = (wasRunning) => {
-      get(`/jobs/${source}/sync-status`).then((data) => {
+      get(`/autoapply/jobs/${source}/sync-status`).then((data) => {
         if (data.state === "running") {
           pill.textContent = "Syncing…";
           setButtonLoading(syncBtn, "Syncing…");
@@ -124,7 +124,7 @@
       setButtonLoading(syncBtn, "Syncing…");
       pill.textContent = "Syncing…";
       overlay.hidden = false;
-      post(`/jobs/${source}/sync`).then(() => pollSync(true));
+      post(`/autoapply/jobs/${source}/sync`).then(() => pollSync(true));
     });
 
     // In case a sync was already running when the page loaded
@@ -155,7 +155,7 @@
     const sourceCheckboxes = Array.from(document.querySelectorAll(".settings-source-checkbox"));
     const applyBtn = document.getElementById("settings-apply-btn");
 
-    get("/settings").then((settings) => {
+    get("/autoapply/settings").then((settings) => {
       keyboardCheckbox.checked = !!settings.keyboard_mode;
       // null (no filter saved yet) shows every source checked, matching
       // what the page itself is actually showing right now by default.
@@ -179,7 +179,7 @@
 
     applyBtn.addEventListener("click", () => {
       applyBtn.disabled = true;
-      fetch("/settings", {
+      fetch("/autoapply/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

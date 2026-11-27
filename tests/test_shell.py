@@ -9,21 +9,21 @@ import pytest
 from app import create_app
 from core.db import db
 
-NAV = [("Today", "/"), ("LeadPursuit", "/leads"), ("DreamList", "/dream/"), ("TailorKit", "/resume/"), ("AutoApply", "/swipe")]
+NAV = [("Today", "/"), ("LeadPursuit", "/leadpursuit"), ("DreamList", "/dreamlist/"), ("TailorKit", "/tailorkit/resume/"), ("AutoApply", "/autoapply/swipe")]
 
 # A page of each app, the nav item it marks, its forced theme, and its own tabs (kept at the top).
 PAGES = [
     ("/", "/", None, []),
-    ("/swipe", "/swipe", None, ["Swipe mode", "History", "Auto History"]),
-    ("/history", "/swipe", None, ["Swipe mode", "History", "Auto History"]),
-    ("/history/auto/runs", "/swipe", None, ["Swipe mode", "History", "Auto History"]),
-    ("/leads", "/leads", None, ["Leads", "Discover", "Find"]),
-    ("/leads/discover", "/leads", None, ["Leads", "Discover", "Find"]),
-    ("/leads/import", "/leads", None, ["Leads", "Discover", "Find"]),
-    ("/leads/startups", "/leads", None, ["Leads", "Discover", "Find"]),
-    ("/resume/", "/resume/", None, ["Tailor", "Base resume"]),
-    ("/resume/library", "/resume/", None, ["Tailor", "Base resume"]),
-    ("/dream/", "/dream/", None, []),
+    ("/autoapply/swipe", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
+    ("/autoapply/history", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
+    ("/autoapply/history/auto/runs", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
+    ("/leadpursuit", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
+    ("/leadpursuit/discover", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
+    ("/leadpursuit/import", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
+    ("/leadpursuit/startups", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
+    ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Tailor", "Base resume"]),
+    ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Tailor", "Base resume"]),
+    ("/dreamlist/", "/dreamlist/", None, []),
 ]
 
 
@@ -101,13 +101,16 @@ def test_one_service_worker_for_the_suite(client):
 
 
 def test_old_autoapply_pwa_files_are_gone(client):
+    # The old paths redirect to AutoApply's static folder (Phase 1d), where the files no longer exist.
     for path in ("/static/manifest.json", "/static/sw.js", "/static/icons/icon-192.png"):
-        assert client.get(path).status_code == 404, path
+        resp = client.get(path)
+        assert resp.status_code == 301 and resp.headers["Location"] == "/autoapply" + path, path
+        assert client.get(resp.headers["Location"]).status_code == 404, path
 
 
-@pytest.mark.parametrize("path, own_css", [("/resume/", "/resume/static/style.css"), ("/resume/library", "/resume/static/style.css"),
-                                           ("/leads", "/leads/static/css/style.css"), ("/leads/discover", "/leads/static/css/style.css"),
-                                           ("/swipe", "/static/css/style.css"), ("/history/auto/runs", "/static/css/style.css")])
+@pytest.mark.parametrize("path, own_css", [("/tailorkit/resume/", "/tailorkit/static/style.css"), ("/tailorkit/resume/library", "/tailorkit/static/style.css"),
+                                           ("/leadpursuit", "/leadpursuit/static/css/style.css"), ("/leadpursuit/discover", "/leadpursuit/static/css/style.css"),
+                                           ("/autoapply/swipe", "/autoapply/static/css/style.css"), ("/autoapply/history/auto/runs", "/autoapply/static/css/style.css")])
 def test_restyled_apps_load_the_shared_base(client, path, own_css):
     """Phase 1c: an app on the tokens loads core/static/base.css before its own CSS."""
     html = client.get(path).get_data(as_text=True)
@@ -115,7 +118,7 @@ def test_restyled_apps_load_the_shared_base(client, path, own_css):
 
 
 def test_the_runs_page_has_the_mockups_summary_and_no_new_controls(client):
-    html = client.get("/history/auto/runs").get_data(as_text=True)
+    html = client.get("/autoapply/history/auto/runs").get_data(as_text=True)
     assert "Hourly runs" in html and "applied today" in html and "Next run" in html and "Waiting on you" in html
     assert "Why jobs were skipped" in html
     assert "Run now" not in html and "Pause" not in html  # Phase 1c restyles; it adds no controls

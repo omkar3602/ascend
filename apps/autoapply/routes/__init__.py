@@ -4,8 +4,11 @@ from apps.autoapply.routes.swipe import swipe_bp
 from apps.autoapply.routes.settings import settings_bp
 
 
+# AutoApply lives under /autoapply (Phase 1d): /autoapply/swipe, /autoapply/jobs/...,
+# /autoapply/history/..., /autoapply/settings. The old paths redirect (app.py).
+PREFIX = "/autoapply"
+
+
 def register_blueprints(app):
-    app.register_blueprint(jobs_bp)
-    app.register_blueprint(history_bp)
-    app.register_blueprint(swipe_bp)
-    app.register_blueprint(settings_bp)
+    for bp in (jobs_bp, history_bp, swipe_bp, settings_bp):
+        app.register_blueprint(bp, url_prefix=PREFIX + bp.url_prefix)

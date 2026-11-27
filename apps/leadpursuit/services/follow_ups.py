@@ -34,7 +34,7 @@ def send_reminder(today=None):
                       for c in leads[:REMINDER_NAMES])
     more = f" and {len(leads) - REMINDER_NAMES} more" if len(leads) > REMINDER_NAMES else ""
     n = len(leads)
-    push.send_to_all(f"{n} follow-up{'s' if n != 1 else ''} due today", names + more, url="/leads")
+    push.send_to_all(f"{n} follow-up{'s' if n != 1 else ''} due today", names + more, url="/leadpursuit")
     return n
 
 
