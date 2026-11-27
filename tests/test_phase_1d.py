@@ -2,6 +2,7 @@
 toggle on Today, and no bell in AutoApply's header."""
 import pytest
 
+from tests.dbutil import fresh_url
 from app import MOVED, create_app
 from core.db import db
 
@@ -10,10 +11,9 @@ from core.db import db
 def client(tmp_path, monkeypatch):
     from apps.leadpursuit.services import startup_search
     monkeypatch.setattr(startup_search, "_load", lambda: [])
-    app = create_app({"TESTING": True, "SQLALCHEMY_BINDS": {
-        "autoapply": f"sqlite:///{tmp_path / 'jobs.db'}", "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}"}})
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
     with app.app_context():
-        db.create_all(bind_key=["autoapply", "leadpursuit"])
+        db.create_all()
     return app.test_client()
 
 

@@ -7,7 +7,7 @@ FETCH = {"X-Requested-With": "fetch"}
 
 
 def _lead(name="Jane Doe", email="jane@acme.com", company="Acme", stage="reach", linkedin=None):
-    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower())
+    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower(), on_leads_board=True)
     db.session.add(co); db.session.flush()
     run = SearchRun(company_id=co.id, kind="import", query_text="t", status="completed")
     db.session.add(run); db.session.flush()
@@ -33,13 +33,20 @@ def test_root_redirects_to_leads(client, app):
 
 def test_columns_follow_the_stored_stage_and_companies_without_people_wait_in_reach(app):
     from apps.leadpursuit.routes.leads import _board
-    db.session.add(Company(name="Lumen", normalized_name="lumen")); db.session.commit()
+    db.session.add(Company(name="Lumen", normalized_name="lumen", on_leads_board=True)); db.session.commit()
     _lead("Jane Doe", stage="replied")
     _lead("Sam Roe", "sam@acme.com", stage="closed")
     columns = _board()
     assert [r["contact"].display_name for r in columns["replied"]] == ["Jane Doe"]
     assert [r["contact"].display_name for r in columns["closed"]] == ["Sam Roe"]
     assert [r["company"].name for r in columns["reach"]] == ["Lumen"]
+
+
+def test_companies_only_another_app_knows_stay_off_the_board(app):
+    """Phase 3: AutoApply's companies share the table but aren't leads."""
+    from apps.leadpursuit.routes.leads import _board
+    db.session.add(Company(name="Initech", normalized_name="initech")); db.session.commit()
+    assert _board()["reach"] == []
 
 
 def test_due_follow_ups_move_to_follow_up_when_the_board_is_viewed(client, app):
@@ -105,7 +112,7 @@ def test_add_by_hand_with_via_who_started_and_stage(client, app):
 
 
 def test_add_person_to_a_company_card(client, app):
-    co = Company(name="Lumen", normalized_name="lumen"); db.session.add(co); db.session.commit()
+    co = Company(name="Lumen", normalized_name="lumen", on_leads_board=True); db.session.add(co); db.session.commit()
     client.post(f"/leadpursuit/company/{co.id}/person", data={"name": "Ana Ruiz", "email": "Ana@Lumen.dev "})
     c = Contact.query.one()
     assert (c.email, c.first_name, c.last_name, c.email_source, c.via, c.stage) == ("ana@lumen.dev", "Ana", "Ruiz", "manual", "email", "reach")
@@ -164,7 +171,7 @@ def test_edit_details_and_delete_entries_and_leads(client, app):
 
 
 def test_remove_company_card_only_without_people(client, app):
-    lone = Company(name="Lone", normalized_name="lone"); db.session.add(lone); db.session.commit()
+    lone = Company(name="Lone", normalized_name="lone", on_leads_board=True); db.session.add(lone); db.session.commit()
     c = _lead(company="Busy")
     client.post(f"/leadpursuit/company/{lone.id}/remove")
     assert client.post(f"/leadpursuit/company/{c.company_id}/remove", headers=FETCH).status_code == 409

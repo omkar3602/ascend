@@ -50,10 +50,10 @@
     <h3 class="section-heading">Openings <span class="muted">{{ openings | length }}</span></h3>
     {% if openings %}
     <ul class="role-links">
-      {% for role in openings %}
+      {% for role in openings[:15] %}
       <li>
         {% if role.url %}<a href="{{ role.url }}" target="_blank" rel="noopener">{{ role.title }} ↗</a>{% else %}{{ role.title }}{% endif %}
-        <div class="muted small">{{ 'added by you' if role.is_manual else (role.source_board or 'imported') }}{% if not role.url %} · no link{% endif %}</div>
+        <div class="muted small">{{ 'added by you' if role.is_manual else (role.board_label or 'imported') }}{% if not role.url %} · no link{% endif %}</div>
       </li>
       {% endfor %}
     </ul>

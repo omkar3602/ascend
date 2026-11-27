@@ -8,11 +8,9 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, redirect, url_for
 
 from apps.leadpursuit import config
-from apps.leadpursuit.db import BIND, db
 from apps.leadpursuit.services import follow_ups
 from apps.leadpursuit.routes import PREFIX, register_blueprints
 from core.daily import DailyJob
-from core.db import enforce_foreign_keys
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
 
@@ -29,9 +27,6 @@ def board_with_slash():
 
 def init_app(app, background):
     # The schema is managed by migrations/ (flask db upgrade), not at startup.
-    with app.app_context():
-        enforce_foreign_keys(db.engines[BIND])
-
     app.register_blueprint(bp)
     register_blueprints(app)
 

@@ -1,38 +1,17 @@
-"""Company-name normalization and merging.
+"""Company matching and merging for LeadPursuit.
 
-"Have I added this company before?" is answered by an exact match on the
-normalized name, so "Stripe, Inc." and "stripe" land on the same row. Anything
-fuzzier is left to the user, via the merge box on the company page.
+Matching is the suite's (core/companies.py): an exact match on the normalised
+name, so "Stripe, Inc." and "stripe" land on the same row. Anything fuzzier is
+left to you, via the merge box on the company page.
 """
-import re
-
 from apps.leadpursuit.db import db
-from apps.leadpursuit.models import Company, Contact, JobOpening, LeadActivity, SearchRun
-
-LEGAL_SUFFIXES = {
-    "inc", "incorporated", "llc", "corp", "corporation", "co", "company",
-    "ltd", "limited", "plc", "gmbh", "sa", "ag", "srl", "pty", "lp", "llp",
-    "holdings", "group", "technologies", "technology", "labs",
-}
-
-
-def normalize_company_name(name):
-    text = (name or "").strip().lower()
-    text = text.replace("&", " and ")
-    text = re.sub(r"[^\w\s]", " ", text)
-    tokens = [t for t in text.split() if t]
-    # Drop trailing legal suffixes only ("Labs Inc" -> "labs" would be wrong
-    # if "labs" is the whole name, so never strip the last remaining token).
-    while len(tokens) > 1 and tokens[-1] in LEGAL_SUFFIXES:
-        tokens.pop()
-    return " ".join(tokens)
+from apps.leadpursuit.models import Company, Contact, LeadActivity
+from core import companies
+from core.companies import normalize_company_name  # noqa: F401 - the suite's one normaliser
 
 
 def find_exact_company(name):
-    normalized = normalize_company_name(name)
-    if not normalized:
-        return None
-    return Company.query.filter_by(normalized_name=normalized).first()
+    return companies.find(name)
 
 
 def merge_companies(source_id, target_id):
@@ -56,13 +35,6 @@ def merge_companies(source_id, target_id):
         raise ValueError("both companies must exist")
 
     try:
-        SearchRun.query.filter_by(company_id=source_id).update(
-            {"company_id": target_id}, synchronize_session=False
-        )
-        JobOpening.query.filter_by(company_id=source_id).update(
-            {"company_id": target_id}, synchronize_session=False
-        )
-
         target_by_key = {
             c.dedupe_key: c for c in Contact.query.filter_by(company_id=target_id).all()
         }
@@ -97,10 +69,16 @@ def merge_companies(source_id, target_id):
             Contact.query.filter_by(id=drop.id).delete(synchronize_session=False)
             target_by_key[contact.dedupe_key] = keep
 
+        # Everything else that points at the source, in any app (runs,
+        # openings, Discover rows, applications, tailored resumes).
+        companies.repoint(source_id, target_id)
+
         backfill = {}
         for field in ("domain", "careers_url"):
             if not getattr(target, field) and getattr(source, field):
                 backfill[field] = getattr(source, field)
+        if source.on_leads_board and not target.on_leads_board:
+            backfill["on_leads_board"] = True
         if backfill:
             Company.query.filter_by(id=target_id).update(backfill, synchronize_session=False)
 

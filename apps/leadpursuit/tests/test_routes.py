@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 
 from apps.leadpursuit.db import db
@@ -5,15 +6,15 @@ from apps.leadpursuit.models import ACT_OUTREACH, Company, Contact, JobOpening, 
 
 
 def _seed():
-    company = Company(name="Stripe", normalized_name="stripe", domain="stripe.com")
+    company = Company(name="Stripe", normalized_name="stripe", domain="stripe.com", on_leads_board=True)
     db.session.add(company)
     db.session.commit()
     run = SearchRun(company_id=company.id, kind="import", query_text="recruiters.csv", status="completed",
                     contacts_found=2, openings_found=1)
     db.session.add(run)
     db.session.commit()
-    opening = JobOpening(search_run_id=run.id, company_id=company.id, source="import", title="Backend Engineer",
-                         url="https://boards.greenhouse.io/stripe/1", source_board="Greenhouse")
+    opening = JobOpening(company_id=company.id, source="import", title="Backend Engineer",
+                         url="https://boards.greenhouse.io/stripe/1")
     contact = Contact(company_id=company.id, first_surfaced_run_id=run.id, dedupe_key="email:jane@stripe.com", first_name="Jane",
                       last_name="Doe", full_name="Jane Doe", title="Recruiter", email="jane@stripe.com", email_source="import",
                       linkedin_url="https://linkedin.com/in/jane")
@@ -39,6 +40,10 @@ def test_ai_drafting_settings_and_resumes_are_gone(client, app):
         assert client.post(url).status_code == 404, url
     for url in ("/leadpursuit", f"/leadpursuit/companies/{company.id}", f"/leadpursuit/{contact.id}"):
         page = client.get(url).get_data(as_text=True)
+        # Since Phase 3 the company page lists TailorKit's tailored resumes for the
+        # company (read from the shared resume_versions table); LeadPursuit itself
+        # still keeps no resume of its own.
+        page = re.sub(r'<section class="company-section" id="resumes">.*?</section>', "", page, flags=re.S)
         for gone in ("AI-draft", "Settings", "Draft ready", "resume", "OpenRouter"):
             assert gone not in page, (url, gone)
 
@@ -61,7 +66,7 @@ def test_manual_role_is_added_to_the_company(client, app):
     resp = client.post(f"/leadpursuit/companies/{company.id}/openings", data={"title": "Platform Engineer", "url": "https://jobs.lever.co/stripe/9", "description": "Go services"})
     assert resp.status_code == 302
     manual = JobOpening.query.filter_by(source="manual").one()
-    assert manual.search_run_id is None and manual.source_board == "Lever"
+    assert manual.board_label == "Lever" and manual.description == "Go services" and manual.company_id == company.id
     page = client.get(f"/leadpursuit/companies/{company.id}").get_data(as_text=True)
     assert "Platform Engineer" in page and "added by you" in page
     # a bad URL is rejected, a missing title is rejected
@@ -92,7 +97,7 @@ def test_company_page_lists_people_by_stage_with_activity(client, app):
 
 def test_company_details_can_be_edited_but_not_into_a_duplicate(client, app):
     company, _, _ = _seed()
-    db.session.add(Company(name="Globex", normalized_name="globex")); db.session.commit()
+    db.session.add(Company(name="Globex", normalized_name="globex", on_leads_board=True)); db.session.commit()
     client.post(f"/leadpursuit/companies/{company.id}/edit", data={"name": "Stripe Inc", "website": "https://www.stripe.com/jobs", "careers_url": "stripe.com/jobs"})
     company = db.session.get(Company, company.id)
     assert (company.name, company.domain, company.careers_url) == ("Stripe Inc", "stripe.com", "https://stripe.com/jobs")
@@ -101,6 +106,6 @@ def test_company_details_can_be_edited_but_not_into_a_duplicate(client, app):
 
 
 def test_empty_company_page_offers_to_remove_it(client, app):
-    co = Company(name="Lone", normalized_name="lone"); db.session.add(co); db.session.commit()
+    co = Company(name="Lone", normalized_name="lone", on_leads_board=True); db.session.add(co); db.session.commit()
     page = client.get(f"/leadpursuit/companies/{co.id}").get_data(as_text=True)
     assert "No one here yet" in page and "Not interested" in page

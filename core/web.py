@@ -46,8 +46,19 @@ def init_app(app, *, nav):
     """nav: [(key, label, endpoint)] in display order."""
     app.register_blueprint(bp)
 
+    app.jinja_env.globals["app_url"] = app_url
+
     @app.context_processor
     def suite_shell():
         views = current_app.view_functions
         return {"suite_nav": [{"key": key, "label": label, "url": url_for(endpoint)}
                               for key, label, endpoint in nav if endpoint in views]}
+
+
+def app_url(endpoint, **values):
+    """A link into another app's page, or None when that app isn't mounted
+    (tests and tools build the suite with only some apps). Apps link to each
+    other by URL like this, never by importing each other."""
+    if endpoint not in current_app.view_functions:
+        return None
+    return url_for(endpoint, **values)

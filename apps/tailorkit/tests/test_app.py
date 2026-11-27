@@ -11,12 +11,18 @@ from apps.tailorkit.tests.conftest import needs_office, sample_resume
 
 
 @pytest.fixture(scope="module")
-def tailorkit_app():
+def tailorkit_app(tmp_path_factory):
     # Built once, as the old module-level app was: create_app runs
     # jobs.flag_orphans(), which must not catch a previous test's running job.
     from app import create_app
+    from core.db import db
+    from tests.dbutil import fresh_url
 
-    return create_app({"TESTING": True}, background=False, apps=["tailorkit"])
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path_factory.mktemp("tailorkit"))},
+                     background=False, apps=["tailorkit"])
+    with app.app_context():
+        db.create_all()   # resume_versions (Phase 3)
+    return app
 
 
 @pytest.fixture
@@ -96,8 +102,17 @@ def test_full_run_and_revision(client, library_pdf, monkeypatch):
     assert child["email"] == "jane@school.edu" and "jane@school.edu" in _docx_text(jobs.path(child["id"], "resume.docx"))
     assert seen == [("Lead with Go", False), ("Projects first", True)]
 
+    from core.models import ResumeVersion
+    with client.application.app_context():   # Phase 3: each run has a row, linked to its company
+        row = ResumeVersion.query.filter_by(run_id=job_id).one()
+        assert row.status == "done" and row.role == "Backend Engineer" and row.finished_at
+        assert row.company.name == "Globex" and not row.company.on_leads_board
+        assert ResumeVersion.query.filter_by(run_id=child["id"]).one().parent_run_id == job_id
+
     client.post(f"/tailorkit/resume/jobs/{job_id}/delete")
     assert jobs.load(job_id) is None
+    with client.application.app_context():
+        assert ResumeVersion.query.filter_by(run_id=job_id).count() == 0
 
 
 def test_failed_job_shows_the_error(client, library_pdf, monkeypatch):
@@ -109,6 +124,31 @@ def test_failed_job_shows_the_error(client, library_pdf, monkeypatch):
     job = _wait(resp.headers["Location"].rsplit("/", 1)[-1])
     assert job["status"] == "failed" and "model unavailable" in job["error"]
     assert "model unavailable" in client.get(f"/tailorkit/resume/jobs/{job['id']}").get_data(as_text=True)
+
+
+def test_each_run_folder_gets_a_resume_version_row(tailorkit_app):
+    """record() keeps the row in step with job.json; sync_versions() adds rows
+    for runs made before Phase 3."""
+    from core.models import Company, ResumeVersion
+
+    folder = os.path.join(jobs.config.OUTPUTS_DIR, "20261101-090000-abcd")
+    os.makedirs(folder)
+    old = {"id": "20261101-090000-abcd", "created_at": "2026-11-01T09:00:00", "status": "done", "company": "Initech, Inc.",
+           "role": "Data Engineer", "base_label": "Software Engineer", "parent_id": None}
+    with open(os.path.join(folder, "job.json"), "w") as fh:
+        json.dump(old, fh)
+    try:
+        with tailorkit_app.app_context():
+            assert jobs.sync_versions() >= 1
+            jobs.sync_versions()   # twice adds nothing
+            row = ResumeVersion.query.filter_by(run_id=old["id"]).one()
+            assert row.company.normalized_name == "initech" and row.role == "Data Engineer"
+            assert row.created_at.date().isoformat() == "2026-11-01"   # stored as naive UTC
+            assert Company.query.filter_by(normalized_name="initech").count() == 1
+    finally:
+        shutil.rmtree(folder)
+        with tailorkit_app.app_context():
+            jobs.delete(old["id"])
 
 
 def test_tailor_needs_a_base_resume(client):

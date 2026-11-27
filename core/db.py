@@ -1,10 +1,8 @@
-"""One SQLAlchemy object for the whole suite.
+"""One SQLAlchemy object and one database for the whole suite (Phase 3).
 
-Each app keeps its own SQLite file as a Flask-SQLAlchemy bind
-(SQLALCHEMY_BINDS["autoapply"] is jobs.db, ["leadpursuit"] is emailsender.db),
-and every model names its bind with __bind_key__. There is deliberately no
-default database: a query that forgets its bind fails loudly instead of
-landing in the other app's file.
+The database is DATABASE_URL: Postgres for the service, SQLite for most
+tests. Until Phase 3 each app had its own SQLite file; tools/copy_to_one_database.py
+copies both into the one database.
 """
 import sqlite3
 
@@ -28,6 +26,9 @@ def _set_sqlite_pragmas(dbapi_connection, connection_record):
 
     Writers still serialize against each other; the busy timeout in
     SQLALCHEMY_ENGINE_OPTIONS is what waits those out.
+
+    Foreign keys are on too, as Postgres always has them, so a test on SQLite
+    fails the same way the service would.
     """
     if not isinstance(dbapi_connection, sqlite3.Connection):
         return
@@ -35,24 +36,6 @@ def _set_sqlite_pragmas(dbapi_connection, connection_record):
     try:
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA foreign_keys=ON")
     finally:
         cursor.close()
-
-
-def _foreign_keys_on(dbapi_connection, connection_record):
-    if isinstance(dbapi_connection, sqlite3.Connection):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-
-def enforce_foreign_keys(engine):
-    """Turn on SQLite foreign keys for one engine only (LeadPursuit had them
-    on; AutoApply never did, and switching them on there is a separate change)."""
-    if not event.contains(engine, "connect", _foreign_keys_on):
-        event.listen(engine, "connect", _foreign_keys_on)
-
-
-def bind_connection(bind_key):
-    """The session's connection to one app's database, for raw SQL."""
-    return db.session.connection(bind_arguments={"bind": db.engines[bind_key]})

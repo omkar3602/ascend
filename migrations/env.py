@@ -1,9 +1,10 @@
-"""Alembic environment for Ascend (Flask-Migrate, multi-database).
+"""Alembic environment for Ascend (Flask-Migrate, one database).
 
-Ascend has no default database, only binds: "autoapply" (jobs.db) and
-"leadpursuit" (emailsender.db). Each revision has an upgrade_<bind>() and
-downgrade_<bind>() per bind, and each database keeps its own alembic_version
-table, so the two files are migrated together but stay separate.
+Since Phase 3 the whole suite has one database (DATABASE_URL), so this is the
+standard single-database setup. The Phase 2 chain (0001_baseline,
+0002_discover) migrated the two SQLite files separately; it was retired with
+them and is in git history. Revision 0003_one_database builds the whole
+schema on an empty database.
 
 Run it through Flask-Migrate from the repo root:
     flask --app app db upgrade        (or ./ascend migrate, which backs up first)
@@ -15,53 +16,42 @@ from logging.config import fileConfig
 from alembic import context
 from flask import current_app
 
-USE_TWOPHASE = False
-
 config = context.config
 # Keep loggers that already exist (the app's own) working after a migration runs.
 fileConfig(config.config_file_name, disable_existing_loggers=False)
 logger = logging.getLogger("alembic.env")
 
 target_db = current_app.extensions["migrate"].db
-bind_names = list(current_app.config.get("SQLALCHEMY_BINDS") or {})
 
 
-def get_engine(bind_key):
-    return target_db.engines[bind_key]
+def get_engine():
+    return target_db.engine
 
 
-def get_engine_url(bind_key):
-    return get_engine(bind_key).url.render_as_string(hide_password=False).replace("%", "%%")
+def get_engine_url():
+    return get_engine().url.render_as_string(hide_password=False).replace("%", "%%")
 
 
-for bind in bind_names:
-    context.config.set_section_option(bind, "sqlalchemy.url", get_engine_url(bind))
+config.set_main_option("sqlalchemy.url", get_engine_url())
 
 
-def get_metadata(bind):
-    return target_db.metadatas[bind]
+def get_metadata():
+    return target_db.metadata
 
 
 def run_migrations_offline():
-    """--sql mode: write each bind's SQL to <bind>.sql instead of running it."""
-    for name in bind_names:
-        url = context.config.get_section_option(name, "sqlalchemy.url")
-        logger.info("Migrating database %s", name)
-        with open(f"{name}.sql", "w") as buffer:
-            context.configure(url=url, output_buffer=buffer, target_metadata=get_metadata(name), literal_binds=True)
-            with context.begin_transaction():
-                context.run_migrations(engine_name=name)
+    """--sql mode: print the SQL instead of running it."""
+    context.configure(url=config.get_main_option("sqlalchemy.url"), target_metadata=get_metadata(), literal_binds=True)
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 def run_migrations_online():
-    # Don't write an empty revision when autogenerate finds no change. Alembic
-    # calls this once per database, so decide only after the last one: an
-    # unchanged first database must not discard changes in the second.
+    # Don't write an empty revision when autogenerate finds no change.
     def process_revision_directives(context, revision, directives):
-        if getattr(config.cmd_opts, "autogenerate", False) and directives:
+        if getattr(config.cmd_opts, "autogenerate", False):
             script = directives[0]
-            if len(script.upgrade_ops_list) >= len(bind_names) and all(
-                    ops.is_empty() for ops in script.upgrade_ops_list):
+            if script.upgrade_ops.is_empty():
                 directives[:] = []
                 logger.info("No changes in schema detected.")
 
@@ -69,36 +59,10 @@ def run_migrations_online():
     if conf_args.get("process_revision_directives") is None:
         conf_args["process_revision_directives"] = process_revision_directives
 
-    # Open a transaction on every database, run the migrations, then commit
-    # them all (or roll them all back on an error).
-    engines = {name: {"engine": get_engine(name)} for name in bind_names}
-    for rec in engines.values():
-        rec["connection"] = conn = rec["engine"].connect()
-        rec["transaction"] = conn.begin_twophase() if USE_TWOPHASE else conn.begin()
-
-    try:
-        for name, rec in engines.items():
-            logger.info("Migrating database %s", name)
-            context.configure(
-                connection=rec["connection"],
-                upgrade_token=f"{name}_upgrades",
-                downgrade_token=f"{name}_downgrades",
-                target_metadata=get_metadata(name),
-                **conf_args,
-            )
-            context.run_migrations(engine_name=name)
-        if USE_TWOPHASE:
-            for rec in engines.values():
-                rec["transaction"].prepare()
-        for rec in engines.values():
-            rec["transaction"].commit()
-    except:  # noqa: E722
-        for rec in engines.values():
-            rec["transaction"].rollback()
-        raise
-    finally:
-        for rec in engines.values():
-            rec["connection"].close()
+    with get_engine().connect() as connection:
+        context.configure(connection=connection, target_metadata=get_metadata(), **conf_args)
+        with context.begin_transaction():
+            context.run_migrations()
 
 
 if context.is_offline_mode():

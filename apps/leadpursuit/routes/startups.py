@@ -7,6 +7,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import Company
 from apps.leadpursuit.services import dedupe, startup_search
+from core import companies
 
 startups_bp = Blueprint("startups", __name__, url_prefix="/startups")
 
@@ -25,7 +26,7 @@ def index():
         rows, total = startup_search.search(q=q, where=where, max_team=max_team, since_year=since)
     except (requests.RequestException, ValueError, OSError) as exc:
         error = f"Couldn't load the YC list: {exc}"
-    added = {c.normalized_name for c in Company.query.with_entities(Company.normalized_name)}
+    added = {name for (name,) in db.session.query(Company.normalized_name).filter(Company.on_leads_board)}
     for row in rows:
         row["added"] = dedupe.normalize_company_name(row["name"]) in added
     return render_template(
@@ -45,10 +46,8 @@ def add():
     if row is None:
         flash("Couldn't find that startup in the YC list.", "error")
         return redirect(request.referrer or url_for("startups.index"))
-    company = dedupe.find_exact_company(row["name"])
-    if company is None:
-        company = Company(name=row["name"], normalized_name=dedupe.normalize_company_name(row["name"]))
-        db.session.add(company)
+    company = companies.get_or_create(row["name"])
+    company.on_leads_board = True
     company.domain = company.domain or row["domain"]
     company.careers_url = company.careers_url or row["jobs_url"]
     db.session.commit()

@@ -3,6 +3,8 @@
 flask
 flask-sqlalchemy
 flask-migrate
+# Postgres driver (the service's database since Phase 3)
+psycopg[binary]
 python-dotenv
 # AutoApply
 playwright

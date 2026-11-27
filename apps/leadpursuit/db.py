@@ -1,4 +1,2 @@
-"""LeadPursuit's tables live in emailsender.db, the "leadpursuit" bind of the shared db (see core/db.py)."""
+"""LeadPursuit's tables are in the suite's one database (see core/db.py)."""
 from core.db import db  # noqa: F401
-
-BIND = "leadpursuit"

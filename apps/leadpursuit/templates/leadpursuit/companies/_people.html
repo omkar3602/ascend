@@ -50,9 +50,11 @@
     {% else %}
     <div class="empty-block">
       <p class="muted">No one here yet. Add the recruiter, founder or engineer you're talking to.</p>
+      {% if company.on_leads_board %}
       <form method="post" action="{{ url_for('leads.remove_company', company_id=company.id) }}" data-confirm="Remove {{ company.name }}?" data-redirect="{{ url_for('leads.board') }}">
         <button class="btn-link small" type="submit">Not interested - remove {{ company.name }}</button>
       </form>
+      {% endif %}
     </div>
     {% endfor %}
   </div>

@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from pywebpush import WebPushException
 
+from tests.dbutil import fresh_url
 from app import create_app
 from apps.autoapply import config as autoapply_config
 from apps.leadpursuit import web as leadpursuit_web
@@ -22,12 +23,9 @@ SUB = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "p-key", "auth
 
 @pytest.fixture
 def app(tmp_path):
-    app = create_app({"TESTING": True, "SQLALCHEMY_BINDS": {
-        "autoapply": f"sqlite:///{tmp_path / 'jobs.db'}",
-        "leadpursuit": f"sqlite:///{tmp_path / 'emailsender.db'}",
-    }}, background=False)
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=False)
     with app.app_context():
-        db.create_all(bind_key=["autoapply", "leadpursuit"])
+        db.create_all()
         yield app
         db.session.remove()
 
@@ -38,7 +36,7 @@ def client(app):
 
 
 def _lead(name, stage, follow_up_on=None, company="Acme"):
-    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower())
+    co = Company.query.filter_by(name=company).first() or Company(name=company, normalized_name=company.lower(), on_leads_board=True)
     db.session.add(co)
     db.session.flush()
     run = SearchRun(company_id=co.id, kind="import", query_text="t", status="completed")
@@ -66,9 +64,8 @@ def test_subscribe_update_and_unsubscribe(client, app):
     assert push.PushSubscription.query.count() == 0
 
 
-def test_subscriptions_stay_in_jobs_db(app):
+def test_subscriptions_keep_their_table(app):
     assert push.PushSubscription.__table__.name == "push_subscriptions"
-    assert push.PushSubscription.__bind_key__ == "autoapply"
 
 
 def test_send_to_all_prunes_devices_that_are_gone(app, monkeypatch):
@@ -134,7 +131,7 @@ def test_a_failing_job_still_counts_as_run(app, tmp_path):
 def test_the_reminder_starts_only_in_the_service(tmp_path, monkeypatch):
     started = []
     monkeypatch.setattr(leadpursuit_web.DailyJob, "start", lambda self, app: started.append(self.name))
-    binds = {"SQLALCHEMY_BINDS": {"autoapply": f"sqlite:///{tmp_path / 'a.db'}", "leadpursuit": f"sqlite:///{tmp_path / 'l.db'}"}}
+    binds = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
     create_app(binds, apps=["leadpursuit"])
     assert started == []
     create_app(binds, background=True, apps=["leadpursuit"])

@@ -1,6 +1,7 @@
 from datetime import date, datetime, timedelta
 
-from apps.leadpursuit.db import BIND, db
+from apps.leadpursuit.db import db
+from core.models import Company, JobPosting  # noqa: F401 - shared since Phase 3; re-exported for LeadPursuit's code
 
 # SearchRun status values (a run records how a set of people arrived).
 # Kept for the existing rows; new runs are always created completed.
@@ -42,36 +43,8 @@ ACT_STAGE = "stage"  # moved to another stage
 ACTIVITY_KINDS = [(ACT_OUTREACH, "You messaged them"), (ACT_REPLY, "They messaged you"), (ACT_NOTE, "Note")]
 
 
-class Company(db.Model):
-    __tablename__ = "companies"
-    __bind_key__ = BIND
-
-    id = db.Column(db.Integer, primary_key=True)
-    # Freshened to the most recently typed spelling on each search so the UI
-    # shows what the user actually calls the company.
-    name = db.Column(db.String(255), nullable=False)
-    # The dedup key: lowercase, punctuation stripped, legal suffixes dropped.
-    normalized_name = db.Column(db.String(255), nullable=False, unique=True, index=True)
-    domain = db.Column(db.String(255), index=True)
-    careers_url = db.Column(db.Text)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = db.Column(
-        db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
-    )
-
-    runs = db.relationship(
-        "SearchRun", back_populates="company", order_by="desc(SearchRun.started_at)"
-    )
-    contacts = db.relationship("Contact", back_populates="company")
-
-    @property
-    def latest_run(self):
-        return self.runs[0] if self.runs else None
-
-
 class SearchRun(db.Model):
     __tablename__ = "search_runs"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     company_id = db.Column(
@@ -80,7 +53,7 @@ class SearchRun(db.Model):
     # How a set of contacts arrived: "import" = rows from a spreadsheet
     # (query_text holds the file name) or "added by hand" from the board.
     kind = db.Column(db.String(16), nullable=False, default="search")
-    query_text = db.Column(db.String(255), nullable=False)
+    query_text = db.Column(db.Text, nullable=False)   # the file name, for imports
     status = db.Column(db.String(24), nullable=False, default=RUN_QUEUED, index=True)
     started_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     finished_at = db.Column(db.DateTime)
@@ -95,8 +68,8 @@ class SearchRun(db.Model):
     # as completed_with_errors so it's visibly imperfect on the company page.
     step_log = db.Column(db.Text)
 
-    company = db.relationship("Company", back_populates="runs")
-    openings = db.relationship("JobOpening", back_populates="run")
+    # Adds company.runs (newest first) to the shared Company.
+    company = db.relationship(Company, backref=db.backref("runs", order_by="desc(SearchRun.started_at)"))
 
     @property
     def is_active(self):
@@ -115,7 +88,6 @@ class SearchRun(db.Model):
 
 class Contact(db.Model):
     __tablename__ = "contacts"
-    __bind_key__ = BIND
     # The same recruiter imported twice is the same row both times.
     # dedupe_key is "email:<address>".
     __table_args__ = (
@@ -129,11 +101,13 @@ class Contact(db.Model):
     first_surfaced_run_id = db.Column(
         db.Integer, db.ForeignKey("search_runs.id"), nullable=False
     )
-    dedupe_key = db.Column(db.String(320), nullable=False)
-    first_name = db.Column(db.String(120))
-    last_name = db.Column(db.String(120))
-    full_name = db.Column(db.String(255))
-    title = db.Column(db.String(255))
+    # Names, titles and keys come from spreadsheets, so they're unbounded text
+    # (Postgres enforces lengths; SQLite never did).
+    dedupe_key = db.Column(db.Text, nullable=False)
+    first_name = db.Column(db.Text)
+    last_name = db.Column(db.Text)
+    full_name = db.Column(db.Text)
+    title = db.Column(db.Text)
     # Display-only convenience link. Never automated.
     linkedin_url = db.Column(db.Text)
     email = db.Column(db.String(320), index=True)
@@ -148,7 +122,8 @@ class Contact(db.Model):
     last_contact_at = db.Column(db.DateTime)
     stage_changed_at = db.Column(db.DateTime)
 
-    company = db.relationship("Company", back_populates="contacts")
+    # Adds company.contacts to the shared Company.
+    company = db.relationship(Company, backref="contacts")
     activities = db.relationship(
         "LeadActivity", back_populates="contact", cascade="all, delete-orphan",
         order_by="desc(LeadActivity.happened_at), desc(LeadActivity.id)",
@@ -267,7 +242,6 @@ class LeadActivity(db.Model):
     sent, a note, or a stage change."""
 
     __tablename__ = "lead_activities"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     contact_id = db.Column(db.Integer, db.ForeignKey("contacts.id"), nullable=False, index=True)
@@ -284,34 +258,12 @@ class LeadActivity(db.Model):
         return VIA_LABELS.get(self.channel, "")
 
 
-class JobOpening(db.Model):
-    __tablename__ = "job_openings"
-    __bind_key__ = BIND
-
-    id = db.Column(db.Integer, primary_key=True)
-    # Null for roles the user added by hand.
-    search_run_id = db.Column(db.Integer, db.ForeignKey("search_runs.id"), index=True)
-    company_id = db.Column(
-        db.Integer, db.ForeignKey("companies.id"), nullable=False, index=True
-    )
-    source = db.Column(db.String(20), nullable=False, default="import")  # import | manual
-    title = db.Column(db.String(500), nullable=False)
-    url = db.Column(db.Text)
-    location = db.Column(db.String(255))
-    description_snippet = db.Column(db.Text)
-    source_board = db.Column(db.String(100))
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-
-    run = db.relationship("SearchRun", back_populates="openings")
-    company = db.relationship("Company")
-
-    @property
-    def is_manual(self):
-        return self.source == "manual"
-
-    @property
-    def is_import(self):
-        return self.source == "import"
+# Roles are the suite's job postings since Phase 3 (core.JobPosting): the ones
+# LeadPursuit adds have source "import" (from a spreadsheet) or "manual" (added
+# on the company page). A company's roles include every posting the suite knows
+# for it, AutoApply's too.
+JobOpening = JobPosting
+LEAD_SOURCES = ("import", "manual")
 
 
 # Discover (build plan yellow 1): each day's spreadsheet waits here for review
@@ -324,11 +276,10 @@ CANDIDATE_DISMISSED = "dismissed"
 class DiscoveryRun(db.Model):
     """One spreadsheet upload and the day its rows belong to (today by default)."""
     __tablename__ = "discovery_runs"
-    __bind_key__ = BIND
 
     id = db.Column(db.Integer, primary_key=True)
     day = db.Column(db.Date, nullable=False, index=True)
-    filename = db.Column(db.String(255), nullable=False, default="import")
+    filename = db.Column(db.Text, nullable=False, default="import")
     rows_added = db.Column(db.Integer, nullable=False, default=0)       # new candidates (re-uploads add only new rows)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
@@ -338,21 +289,21 @@ class DiscoveryRun(db.Model):
 class Candidate(db.Model):
     """One spreadsheet row waiting in Discover: Keep puts it on the board, Dismiss doesn't."""
     __tablename__ = "candidates"
-    __bind_key__ = BIND
     __table_args__ = (db.UniqueConstraint("day", "dedupe_key", name="uq_candidate_day_dedupe_key"),)
 
     id = db.Column(db.Integer, primary_key=True)
     run_id = db.Column(db.Integer, db.ForeignKey("discovery_runs.id"), nullable=False, index=True)
     day = db.Column(db.Date, nullable=False, index=True)
-    company = db.Column(db.String(255), nullable=False)
-    opening_title = db.Column(db.String(500))
+    # Spreadsheet text: unbounded (see Contact).
+    company = db.Column(db.Text, nullable=False)
+    opening_title = db.Column(db.Text)
     opening_url = db.Column(db.Text)
-    name = db.Column(db.String(255))
-    person_title = db.Column(db.String(255))
+    name = db.Column(db.Text)
+    person_title = db.Column(db.Text)
     email = db.Column(db.String(320))
     linkedin_url = db.Column(db.Text)
     # Same row on the same day = same candidate, so re-uploading a file adds only new rows.
-    dedupe_key = db.Column(db.String(1000), nullable=False)
+    dedupe_key = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(10), nullable=False, default=CANDIDATE_PENDING, index=True)
     decided_at = db.Column(db.DateTime)
     # Set by Keep: where the row landed on the board.

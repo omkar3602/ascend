@@ -38,7 +38,6 @@ class PushSubscription(db.Model):
     re-subscribing the same one updates it in place)."""
 
     __tablename__ = "push_subscriptions"
-    __bind_key__ = "autoapply"  # jobs.db, where the table has always been
 
     id = db.Column(db.Integer, primary_key=True)
     endpoint = db.Column(db.Text, unique=True, nullable=False)

@@ -17,10 +17,6 @@ INSTANCE_DIR = os.environ.get("LEADPURSUIT_INSTANCE_DIR") or os.path.join(BASE_D
 
 os.makedirs(INSTANCE_DIR, exist_ok=True)
 
-# The "leadpursuit" bind (see core/db.py). The busy timeout and SECRET_KEY are
-# set once for the whole suite in the root app.py.
-DATABASE_URI = f"sqlite:///{os.path.join(INSTANCE_DIR, 'emailsender.db')}"
-
 # A lead's follow-up date is this many days after your most recent message
 # to them. On that date a lead still under
 # Contacted moves to Follow up on its own (services/follow_ups.py).

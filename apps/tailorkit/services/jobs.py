@@ -6,8 +6,10 @@
   resume.docx  the Word original (what "Download .docx" gives you)
   resume.pdf   the one-page result, converted from that .docx
 
-No database: the folders are the history. Each job runs on its own thread;
-the page polls job.json until it's done.
+The folders are the history. Since Phase 3 each run also has a row in the
+suite's resume_versions table (core.ResumeVersion), kept in step with job.json
+by record(), so other apps can find a company's tailored resumes. Each job
+runs on its own thread; the page polls job.json until it's done.
 """
 import json
 import logging
@@ -16,10 +18,16 @@ import re
 import secrets
 import shutil
 import threading
-from datetime import datetime
+from contextlib import nullcontext
+from datetime import datetime, timezone
+
+from flask import current_app, has_app_context
 
 from apps.tailorkit import config
 from apps.tailorkit.services import library, tailor
+from core import companies
+from core.db import db
+from core.models import ResumeVersion
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +71,52 @@ def _save(job):
 def _update(job, **fields):
     job.update(fields)
     _save(job)
+    if {"status", "company", "role"} & fields.keys():
+        record(job)
+
+
+def _utc(local_iso):
+    """job.json's created_at is local time; the database keeps naive UTC."""
+    return datetime.fromisoformat(local_iso).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def record(job):
+    """Bring this run's resume_versions row in line with job.json (adding it
+    the first time). Needs an app context; never fails the run: the files are
+    what the Resume tab reads."""
+    if not has_app_context():
+        return
+    try:
+        row = ResumeVersion.query.filter_by(run_id=job["id"]).first()
+        if row is None:
+            row = ResumeVersion(run_id=job["id"], created_at=_utc(job["created_at"]))
+            db.session.add(row)
+        row.parent_run_id = job.get("parent_id")
+        row.base_label = job.get("base_label")
+        row.status = job["status"]
+        row.role = job.get("role") or None
+        company_name = job.get("company") or None
+        if company_name != row.company_name or (company_name and row.company_id is None):
+            row.company_name = company_name
+            company = companies.get_or_create(company_name) if company_name else None
+            row.company_id = company.id if company else None
+        if job.get("posting_id"):
+            row.posting_id = job["posting_id"]
+        if job["status"] in (DONE, FAILED) and row.finished_at is None:
+            row.finished_at = datetime.utcnow()
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - logged; the run carries on
+        db.session.rollback()
+        log.exception("couldn't record resume version %s", job.get("id"))
+
+
+def sync_versions():
+    """Add a resume_versions row for every run folder that lacks one (the
+    Phase 3 copy runs this once for the runs made before it). Returns how many runs it saw."""
+    found = all_jobs()
+    for job in found:
+        record(job)
+    return len(found)
 
 
 def all_jobs():
@@ -76,6 +130,9 @@ def all_jobs():
 
 def delete(job_id):
     shutil.rmtree(_dir(job_id), ignore_errors=True)
+    if has_app_context():
+        ResumeVersion.query.filter_by(run_id=job_id).delete()
+        db.session.commit()
 
 
 def download_name(job):
@@ -84,9 +141,10 @@ def download_name(job):
     return f"{who}_{where}.pdf" if where else f"{who}.pdf"
 
 
-def create(job_description, instructions, parent_id=None, email="", projects=None):
+def create(job_description, instructions, parent_id=None, email="", projects=None, posting_id=None):
     """projects: names of the base resume's projects to include; None = the
-    defaults (revisions inherit the parent's)."""
+    defaults (revisions inherit the parent's). posting_id: the suite's job
+    posting it's for, when the job came from another app."""
     job_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
     os.makedirs(_dir(job_id))
     job = {
@@ -102,13 +160,22 @@ def create(job_description, instructions, parent_id=None, email="", projects=Non
         "projects": projects,
         "company": "", "role": "", "candidate": "",
         "changes": [], "notes": [], "pages": None, "error": None,
+        "posting_id": posting_id,
     }
     _save(job)
-    threading.Thread(target=_run, args=(job_id,), daemon=True, name=f"job-{job_id}").start()
+    record(job)
+    app = current_app._get_current_object() if has_app_context() else None
+    threading.Thread(target=_run, args=(job_id, app), daemon=True, name=f"job-{job_id}").start()
     return job_id
 
 
-def _run(job_id):
+def _run(job_id, app=None):
+    # The run's own app context, so record() can write its row from this thread.
+    with app.app_context() if app is not None else nullcontext():
+        _run_job(job_id)
+
+
+def _run_job(job_id):
     job = load(job_id)
     with _slots:
         _update(job, status=RUNNING)
