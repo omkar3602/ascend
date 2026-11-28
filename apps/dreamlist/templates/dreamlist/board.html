@@ -27,21 +27,21 @@
 </p>
 {% endif %}
 <nav class="kanban-jump" aria-label="Jump to lane">
-  {% for label, lane_stages, cards in columns %}
+  {% for label, lane_stages, hint, cards in columns %}
   {% set key = lane_stages[0] %}
   <a class="dl-lane-{{ key }}" href="#dl-lane-{{ key }}"><span class="kanban-dot" aria-hidden="true"></span>{{ label }} <b>{{ cards | length }}</b></a>
   {% endfor %}
 </nav>
 
 <div class="kanban dl-board" data-current-lane="{{ current }}">
-  {% for label, lane_stages, cards in columns %}
+  {% for label, lane_stages, hint, cards in columns %}
   {% set key = lane_stages[0] %}
   <section class="kanban-col dl-lane-{{ key }}" id="dl-lane-{{ key }}" data-lane="{{ key }}" aria-labelledby="dl-title-{{ key }}">
-    <h2 class="kanban-head dl-lane-title" id="dl-title-{{ key }}">
+    <h2 class="kanban-head dl-lane-title" id="dl-title-{{ key }}" title="{{ hint }}">
       <span class="kanban-dot" aria-hidden="true"></span><span>{{ label }}</span><span class="kanban-count">{{ cards | length }}</span>
     </h2>
     <div class="kanban-cards">
-      {% for card in cards %}{% include "dreamlist/_card.html" %}{% else %}<p class="kanban-empty">No openings</p>{% endfor %}
+      {% for card in cards %}{% include "dreamlist/_card.html" %}{% else %}<p class="kanban-empty">{{ hint }}</p>{% endfor %}
     </div>
     {% if lane_stages | length > 1 %}
     <template class="dl-drop-stages">

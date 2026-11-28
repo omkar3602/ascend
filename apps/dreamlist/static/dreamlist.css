@@ -1,16 +1,4 @@
 .dl-topbar .brand { color: var(--as-app-dreamlist); }
-.dl-info { margin-top: 4px; }
-.dl-info summary {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
-  list-style: none; cursor: pointer; color: var(--as-body);
-}
-.dl-info summary::-webkit-details-marker { display: none; }
-.dl-info summary span {
-  display: grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--as-button-border);
-  border-radius: 50%; font-weight: 700;
-}
-.dl-info summary:hover, .dl-info[open] summary { color: var(--as-ink); background: var(--as-row); }
-.dl-info p { max-width: 42ch; margin: 8px 0 0; }
 .dl-board-header { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
 .dl-board-header h1 { margin: 0; }
 .dl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }

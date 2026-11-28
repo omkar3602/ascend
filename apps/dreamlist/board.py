@@ -25,19 +25,19 @@ def cards():
 
 # Lanes group the workflow for display. The exact stages still drive card actions and history.
 LANES = (
-    ("To apply", ("saved", "tailoring")),
-    ("Applied", ("applied",)),
-    ("Responses", ("assessment", "interviewing", "offer")),
-    ("Closed", ("closed",)),
+    ("To apply", ("saved", "tailoring"), "Openings to tailor or apply to."),
+    ("Applied", ("applied",), "You applied and are waiting to hear back."),
+    ("Responses", ("assessment", "interviewing", "offer"), "Assessments, interviews, and offers."),
+    ("Closed", ("closed",), "You’re no longer pursuing these openings."),
 )
-LANE_BY_STAGE = {stage: stages[0] for _, stages in LANES for stage in stages}
+LANE_BY_STAGE = {stage: stages[0] for _, stages, _ in LANES for stage in stages}
 
 
 def columns():
-    by_lane = {stages[0]: [] for _, stages in LANES}
+    by_lane = {stages[0]: [] for _, stages, _ in LANES}
     for card in cards():
         by_lane[LANE_BY_STAGE.get(card.status, "saved")].append(card)
-    return [(label, stages, by_lane[stages[0]]) for label, stages in LANES]
+    return [(label, stages, hint, by_lane[stages[0]]) for label, stages, hint in LANES]
 
 
 def add_opening(company, title, url="", location="", description="", posted_at=None):
