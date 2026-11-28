@@ -47,4 +47,4 @@ Sidebar and bottom-bar items stay neutral; only labels and headings use app colo
 - Each app has a tile in its app colour with a white line glyph (`app_logo` in `core/templates/core/macros.html`): AutoApply a cursor clicking, LeadPursuit a person with an arrow, DreamList a rocket, TailorKit a page with a pen.
 - AutoApply's glyph is the page colour, since its tile is navy in light and near-white in dark.
 - In the sidebar (navy in both themes) the tiles always use the dark-theme app colours.
-- Shown before each app's name in the sidebar, its navbar, and DreamList's page heading. The phone's bottom bar keeps its line icons.
+- Shown before each app's name in the sidebar, its navbar, DreamList's page heading and the phone's bottom bar (#60). Today keeps its house icon.

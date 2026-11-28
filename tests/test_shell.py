@@ -130,3 +130,10 @@ def test_each_app_shows_its_logo_in_the_sidebar_and_before_its_name(client, path
     head = after_sidebar[after_sidebar.index("as-with-logo"):]
     assert head.index(f"as-app-logo-{key}") < head.index("</svg>") < head.index({"autoapply": "AutoApply", "leadpursuit": "LeadPursuit",
                                                                                    "dreamlist": "DreamList", "tailorkit": "TailorKit"}[key])
+
+
+def test_the_phone_bottom_bar_uses_the_app_logos(client):
+    bar = _between(client.get("/").get_data(as_text=True), 'class="as-bottombar"')
+    for app in ("autoapply", "leadpursuit", "dreamlist", "tailorkit"):
+        assert bar.count(f"as-app-logo-{app}") == 1, app
+    assert bar.count("<svg") == 5  # Today keeps its house icon

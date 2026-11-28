@@ -66,10 +66,6 @@
 {% macro _icon(key) -%}
 {%- set paths = {
   "today": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-  "leadpursuit": '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 8M22 21c0-3-2-6-5-7"/>',
-  "dreamlist": '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
-  "tailorkit": '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
-  "autoapply": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 } -%}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ paths[key] | safe }}</svg>
 {%- endmacro %}
@@ -86,7 +82,7 @@
 {% macro bottombar(active) -%}
 <nav class="as-bottombar" aria-label="Apps">
   {%- for item in suite_nav %}
-  <a href="{{ item.url }}"{% if item.key == active %} aria-current="page"{% endif %}>{{ _icon(item.key) }}{{ item.label }}</a>
+  <a href="{{ item.url }}"{% if item.key == active %} aria-current="page"{% endif %}>{% if item.key == "today" %}{{ _icon("today") }}{% else %}{{ app_logo(item.key, 24) }}{% endif %}{{ item.label }}</a>
   {%- endfor %}
 </nav>
 {%- endmacro %}
