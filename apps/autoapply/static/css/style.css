@@ -20,8 +20,16 @@
 
 
 .brand { color: var(--as-app-autoapply); }
-/* AutoApply has many tabs: on a laptop the row wraps instead of scrolling. */
-.tabs { flex-wrap: wrap; row-gap: 6px; overflow-x: visible; }
+/* AutoApply has seven tabs: one row at every width (#89). Wrapping left a lopsided
+   two-row header on medium screens, with a tab or two stranded on the second
+   row. A narrow window scrolls the row sideways instead (no scrollbar shown),
+   and medium widths tighten the tabs so they fit more often. */
+.tabs { flex-wrap: nowrap; }
+.tab-link { flex-shrink: 0; }
+@media (max-width: 1400px) {
+  .topbar { gap: 14px; }
+  .tab-link { padding: 0 10px; }
+}
 
 .topbar-actions { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 4px; }
 
