@@ -21,7 +21,11 @@ discover_bp = Blueprint("discover", __name__, url_prefix="/discover")
 
 def _inbox():
     """The leads inbox's last check (Phase 4b), or None while it's off."""
-    return {"repo": inbox.config.LEADS_INBOX_REPO, "last": inbox.status()} if inbox.configured() else None
+    if not inbox.configured():
+        return None
+    cfg = inbox.config
+    at = f"{cfg.LEADS_INBOX_HOUR % 12 or 12}{f':{cfg.LEADS_INBOX_MINUTE:02d}' if cfg.LEADS_INBOX_MINUTE else ''} {'AM' if cfg.LEADS_INBOX_HOUR < 12 else 'PM'}"
+    return {"repo": cfg.LEADS_INBOX_REPO, "last": inbox.status(), "at": at}
 
 
 @discover_bp.route("")

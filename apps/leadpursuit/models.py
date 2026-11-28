@@ -329,7 +329,7 @@ class InboxFile(db.Model):
     imports twice, and a file Duet rewrites (a new sha) imports again; its rows
     are filed under the same day, where Discover adds only the ones it didn't
     have. A file that couldn't be read is recorded too, with the reason, so it
-    isn't retried every hour; fixing it in the repo gives it a new sha."""
+    isn't retried every day; fixing it in the repo gives it a new sha."""
     __tablename__ = "inbox_files"
     __table_args__ = (db.UniqueConstraint("path", "sha", name="uq_inbox_file_path_sha"),)
 

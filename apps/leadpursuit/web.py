@@ -11,7 +11,7 @@ from apps.leadpursuit import config
 from apps.leadpursuit.services import follow_ups, inbox
 from apps.leadpursuit.routes import PREFIX, register_blueprints
 from core import web as core_web
-from core.daily import DailyJob, IntervalJob
+from core.daily import DailyJob
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
 
@@ -37,13 +37,16 @@ def init_app(app, background):
     register_blueprints(app)
 
     if background:
+        state_file = os.path.join(config.INSTANCE_DIR, "daily_jobs.json")
         # The morning follow-up reminder, through the suite's push (core/push.py).
         DailyJob("follow-up reminder", hour=follow_ups.REMINDER_HOUR, minute=follow_ups.REMINDER_MINUTE,
-                 tz=DISPLAY_TZ, state_file=os.path.join(config.INSTANCE_DIR, "daily_jobs.json"),
-                 job=follow_ups.send_reminder).start(app)
+                 tz=DISPLAY_TZ, state_file=state_file, job=follow_ups.send_reminder).start(app)
         # Phase 4b: Claude Duet's daily file from the leads inbox repo, into Discover.
+        # Once a day after Duet's 9 AM run (#41); a Mac asleep at that time
+        # checks on waking, and every imported file is recorded, so none twice.
         if inbox.configured():
-            IntervalJob("leads inbox", minutes=config.LEADS_INBOX_EVERY_MIN, job=inbox.check).start(app)
+            DailyJob("leads inbox", hour=config.LEADS_INBOX_HOUR, minute=config.LEADS_INBOX_MINUTE,
+                     tz=DISPLAY_TZ, state_file=state_file, job=inbox.check).start(app)
         else:
             app.logger.info("[leads inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")
 
