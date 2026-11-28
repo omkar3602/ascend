@@ -137,3 +137,14 @@ def test_the_phone_bottom_bar_uses_the_app_logos(client):
     for app in ("autoapply", "leadpursuit", "dreamlist", "tailorkit"):
         assert bar.count(f"as-app-logo-{app}") == 1, app
     assert bar.count("<svg") == 5  # Today keeps its house icon
+
+
+def test_pages_start_below_the_iphone_clock(client):
+    """#61: with viewport-fit=cover the page runs under the status bar unless it pads by the safe area."""
+    assert "viewport-fit=cover" in client.get("/").get_data(as_text=True)
+    shell = client.get("/core/static/shell.css").get_data(as_text=True)
+    assert ".as-page { padding-top: env(safe-area-inset-top, 0px); }" in shell
+    leads = client.get("/leadpursuit/static/css/style.css").get_data(as_text=True)
+    assert ".drawer-bar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }" in leads
+    dream = client.get("/dreamlist/static/dreamlist.css").get_data(as_text=True)
+    assert "top: calc(80px + env(safe-area-inset-top, 0px))" in dream

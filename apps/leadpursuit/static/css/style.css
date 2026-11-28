@@ -456,6 +456,7 @@ body.drawer-open { overflow: hidden; }
   .board-header .add-menu { position: static; }
   .add-menu-panel { left: 16px; width: min(300px, calc(100% - 32px)); }
   .drawer-panel { width: 100%; border-left: none; }
+  .drawer-bar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }  /* below the iPhone's clock (#61) */
   .drawer-body { padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
 }
 
