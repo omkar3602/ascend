@@ -153,6 +153,9 @@
 /* --- frame ------------------------------------------------------------- */
 .as-frame { display: flex; min-height: 100vh; }
 .as-page { flex: 1 1 auto; min-width: 0; }
+/* On an iPhone the page runs under the clock and notch (viewport-fit=cover in
+   head()), so every page starts below them (#61). 0 on a laptop. */
+.as-page { padding-top: env(safe-area-inset-top, 0px); }
 
 /* --- sidebar (laptop) --------------------------------------------------- */
 .as-sidebar {
