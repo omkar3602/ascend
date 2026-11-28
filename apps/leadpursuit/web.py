@@ -11,6 +11,7 @@ from apps.leadpursuit import config
 from apps.leadpursuit.services import discover, follow_ups, inbox
 from apps.leadpursuit.routes import PREFIX, register_blueprints
 from core import web as core_web
+from core import github_inbox
 from core.daily import DailyJob
 
 DISPLAY_TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
@@ -63,7 +64,8 @@ def init_app(app, background):
         # Once a day after Duet's 9 AM run (#41); a Mac asleep at that time
         # checks on waking, and every imported file is recorded, so none twice.
         if inbox.configured():
-            DailyJob("leads inbox", hour=config.LEADS_INBOX_HOUR, minute=config.LEADS_INBOX_MINUTE,
+            hour, minute = github_inbox.check_time()
+            DailyJob("leads inbox", hour=hour, minute=minute,
                      tz=DISPLAY_TZ, state_file=state_file, job=inbox.check).start(app)
         else:
             app.logger.info("[leads inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")

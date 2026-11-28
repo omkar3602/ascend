@@ -11,6 +11,7 @@ import pytest
 from apps.leadpursuit import config
 from apps.leadpursuit.models import Candidate, Company, Contact, InboxFile
 from apps.leadpursuit.services import inbox
+from core import github_inbox
 from core.daily import DailyJob
 
 DAY_ROWS = [
@@ -65,10 +66,10 @@ class Response:
 @pytest.fixture
 def github(monkeypatch):
     fake = FakeGitHub()
-    monkeypatch.setattr(config, "LEADS_INBOX_REPO", "omkar/ascend-inbox")
-    monkeypatch.setattr(config, "LEADS_INBOX_TOKEN", "test-token")
+    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/ascend-inbox")       # read by core/github_inbox.py (#81)
+    monkeypatch.setenv("LEADS_INBOX_TOKEN", "test-token")
     assert config.LEADS_INBOX_DIR == "leads"   # #81: the folder is leads/ (was inbox/)
-    monkeypatch.setattr(inbox.requests, "get", fake.get)
+    monkeypatch.setattr(github_inbox.requests, "get", fake.get)
     return fake
 
 
@@ -179,7 +180,7 @@ def test_no_inbox_folder_yet_is_not_an_error(app, github, pushes):
 
 
 def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
-    monkeypatch.setattr(config, "LEADS_INBOX_TOKEN", "")
+    monkeypatch.delenv("LEADS_INBOX_TOKEN")
     assert not inbox.configured() and inbox.check() == [] and github.calls == []
     assert "dv-inbox" not in client.get("/leadpursuit/discover").get_data(as_text=True)
 
@@ -187,10 +188,11 @@ def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
 def test_the_inbox_is_read_once_a_day_after_duet(tmp_path, monkeypatch):
     """#41: once a day at 10 AM New York time (Duet runs at 9), late after a sleeping Mac, never twice a day."""
     from zoneinfo import ZoneInfo
-    from apps.leadpursuit import config as lp_config
-    assert (lp_config.LEADS_INBOX_HOUR, lp_config.LEADS_INBOX_MINUTE) == (10, 0)
-    assert lp_config._clock("10:30", (10, 0)) == (10, 30) and lp_config._clock("25:00", (10, 0)) == (10, 0)
-    assert lp_config._clock("soon", (10, 0)) == (10, 0)
+    monkeypatch.delenv("LEADS_INBOX_AT", raising=False)
+    assert github_inbox.check_time() == (10, 0) and github_inbox.check_time_label() == "10 AM"   # one setting for both inboxes (#81)
+    for value, expected in (("10:30", (10, 30)), ("25:00", (10, 0)), ("soon", (10, 0))):
+        monkeypatch.setenv("LEADS_INBOX_AT", value)
+        assert github_inbox.check_time() == expected
 
     ny = ZoneInfo("America/New_York")
     ran = []
