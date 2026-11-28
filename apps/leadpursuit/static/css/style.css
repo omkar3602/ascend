@@ -265,22 +265,6 @@ h1, h2, h3 { margin: 0; }
 /* --- v4: no-reveal recruiter table --------------------------------------- */
 
 /* --- leads board (kanban) ---------------------------------------------- */
-.content-board { max-width: none; padding-left: 24px; padding-right: 24px; }
-.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 12px; align-items: start; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
-.kanban-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); display: flex; flex-direction: column; max-height: calc(100dvh - 190px); scroll-snap-align: start; }
-.kanban-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; font-weight: 600; font-size: 14px; position: sticky; top: 0; }
-.kanban-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
-.col-reach .kanban-dot { background: var(--faint); }
-.col-contacted .kanban-dot { background: var(--as-app-tailorkit); }
-.col-interviewing .kanban-dot { background: var(--as-accent); }
-.col-closed .kanban-dot { background: var(--faint); }
-.col-follow .kanban-dot { background: var(--warn); }
-.col-replied .kanban-dot { background: var(--success); }
-.kanban-jump { display: none; }
-.kanban-count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
-.kanban-cards { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 12px; overflow-y: auto; }
-.kcard { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.3); }
-.kcard:hover { border-color: var(--border-strong); box-shadow: 0 3px 10px var(--hover); }
 .kcard-co { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; min-width: 0; }
 .kcard-co a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kcard-co .company-avatar { width: 22px; height: 22px; font-size: 11px; border-radius: 5px; }
@@ -298,7 +282,6 @@ h1, h2, h3 { margin: 0; }
 .kcard-more .email-form input { width: 100% !important; }
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
 .tag-good { background: var(--c0-bg); border-color: var(--c0-border); color: var(--success); }
-.kanban-empty { color: var(--muted); font-size: 13px; padding: 14px 6px; text-align: center; line-height: 1.4; }
 .lead-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .lead-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); }
 .lead-main { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
@@ -328,17 +311,9 @@ h1, h2, h3 { margin: 0; }
 
   .lead-card { flex-direction: column; align-items: stretch; }
   .lead-actions .btn { width: 100%; }
-  .content-board { padding-left: 0; padding-right: 0; }
   .board-header { padding: 0 16px; }
   
   
-  /* One column per screen, swipe sideways; a sliver of the next one shows. */
-  .kanban { grid-auto-columns: 86vw; padding: 0 16px 12px; scroll-padding: 0 16px; }
-  .kanban-col { max-height: none; }
-  .kanban-jump { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 12px; scrollbar-width: none; }
-  .kanban-jump::-webkit-scrollbar { display: none; }
-  .kanban-jump a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); text-decoration: none; font-size: 14px; }
-  .kanban-jump b { font-weight: 700; }
   .kcard-actions .btn, .kcard-more summary { min-height: 44px; font-size: 15px; }
 
   /* Wide tables become stacked cards instead of sideways scrolling. */
@@ -406,24 +381,16 @@ input[type="file"]::file-selector-button, .file-field::file-selector-button { fo
 /* inbox */
 
 /* kanban, Linear-style */
-.kanban-col { background: var(--surface); border-color: var(--border); }
-.kanban-head { color: var(--text); font-weight: 500; font-size: 13px; }
-.kanban-dot { width: 10px; height: 10px; background: transparent !important; border: 2px solid var(--faint); }
 .col-reach .kanban-dot { border-style: dashed; }
 .col-contacted .kanban-dot { border-color: var(--as-app-tailorkit); background: color-mix(in srgb, var(--as-app-tailorkit) 35%, transparent) !important; }
 .col-interviewing .kanban-dot { border-color: var(--as-accent); background: var(--as-accent) !important; }
 .col-closed .kanban-dot { border-color: var(--faint); background: var(--faint) !important; }
 .col-follow .kanban-dot { border-color: var(--warn); }
 .col-replied .kanban-dot { border-color: var(--success); background: var(--success) !important; }
-.kanban-count { background: none; border: none; color: var(--faint); }
-.kcard { background: var(--card); border-color: var(--hover); box-shadow: none; }
-.kcard:hover { border-color: var(--border-strong); background: var(--card); box-shadow: none; }
 .kcard-sub { color: var(--muted); }
 .kcard-co .company-avatar { width: 18px; height: 18px; font-size: 10px; border-radius: 4px; }
 .kcard-actions .btn-primary { background: var(--hover); border-color: var(--border-strong); color: var(--text); }
 .kcard-actions .btn-primary:hover, .kcard .btn:hover { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.kanban-empty { color: var(--muted); border: 1px dashed var(--border); border-radius: 8px; margin: 0 2px; }
-.kanban-jump a { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
 .tag-good { background: var(--c0-bg); border-color: var(--c0-border); color: var(--success); }
 
@@ -615,7 +582,6 @@ body.is-dragging .kanban-col { scroll-snap-align: none; }
 /* Clear all in the To reach out column header; each card's remove link reuses .btn-link like the company cards. */
 .kcard-delete { margin: 6px 0 0; }
 .kanban-clear { margin: 0 0 0 8px; }
-.kanban-head .kanban-count { margin-left: auto; }
 
 /* Discover (yellow 1), as in docs/design/mockups/*-discover-*: a table on
    laptops, a card per lead on phones. */

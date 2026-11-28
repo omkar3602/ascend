@@ -39,7 +39,7 @@ def index():
     columns = board.columns()
     current = board.LANE_BY_STAGE.get(request.args.get("stage"), "saved")
     return render_template("dreamlist/board.html", columns=columns, current=current,
-                           target_count=len(imports.targets()), inbox=_inbox(), **_context())
+                           inbox=_inbox(), **_context())
 
 
 def _inbox():

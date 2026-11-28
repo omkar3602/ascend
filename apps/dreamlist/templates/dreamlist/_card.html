@@ -1,12 +1,12 @@
 {#- One card on the board. `card` is an application with channel "manual". -#}
 {%- set p = card.posting %}
-<article class="dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
-  <div class="dl-card-head">
-    <a class="dl-company" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.company_name or (p.company.name if p.company else 'Company') }}</a>
-    {%- if card.status == 'saved' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
-    {%- if nudge_due(card) %}<span class="tag dl-tag-new">Nudge</span>{% endif %}
-  </div>
-  <div class="dl-role">{{ p.title }}</div>
+{% set company = p.company_name or (p.company.name if p.company else 'Company') %}
+<article class="kcard dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
+  <span class="dl-card-grip" aria-hidden="true"></span>
+  <a class="dl-role" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.title }}</a>
+  <div class="dl-company"><span aria-hidden="true">{{ company[0] | upper }}</span>{{ company }}</div>
+  {% if card.status == 'saved' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
+  {% if nudge_due(card) %}<span class="tag dl-tag-new">Nudge</span>{% endif %}
   <div class="dl-meta">
     {%- if card.status == 'saved' %}
       {%- set leads = leads_at(card) %}
