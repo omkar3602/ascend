@@ -208,3 +208,45 @@ def test_the_nightly_cleanup_runs_in_the_worker(app, monkeypatch, tmp_path):
     from tests.dbutil import fresh_url
     create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=True)
     assert ("dismissed cleanup", 0, 0) in started
+
+
+SEARCH = "https://www.linkedin.com/search/results/people/?keywords=Ahmed%20Allam%20Strix"
+
+
+def test_a_linkedin_link_that_comes_later_fills_the_row_and_the_lead(client, app):
+    """#78: Duet's first file had no link, its rewrite a LinkedIn search. The row and the kept lead get it, nothing is
+    duplicated, and what was already there stays."""
+    import html
+    first = row("Strix", "Ahmed Allam", "hi@usestrix.com", title="Product Engineer")
+    other = row("Henry AI", "Sammy G", "s@henry.example", "https://www.linkedin.com/in/sammy")
+    confirm(client, [first, other], day="2026-11-28")
+    ids = [str(c.id) for c in Candidate.query.order_by(Candidate.id)]
+    decide(client, "keep-selected", ids, day="2026-11-28")
+    ahmed = Contact.query.filter_by(full_name="Ahmed Allam").one()
+    assert ahmed.linkedin_url is None and ahmed.via == "email"
+    confirm(client, [{**first, "linkedin": SEARCH}, {**other, "linkedin": "https://www.linkedin.com/in/someone-else"}], day="2026-11-28")
+    assert Candidate.query.count() == 2 and Contact.query.count() == 2
+    ahmed = Contact.query.filter_by(full_name="Ahmed Allam").one()
+    assert ahmed.linkedin_url == SEARCH and ahmed.via == "both"
+    assert Candidate.query.filter_by(company="Strix").one().linkedin_url == SEARCH
+    assert Contact.query.filter_by(full_name="Sammy G").one().linkedin_url == "https://www.linkedin.com/in/sammy"   # not changed
+    for path in ("/leadpursuit", f"/leadpursuit/{ahmed.id}", f"/leadpursuit/companies/{ahmed.company_id}"):
+        assert f'href="{SEARCH}"' in html.unescape(client.get(path).get_data(as_text=True)), path
+
+
+def test_linkedin_shows_beside_an_email(client, app):
+    """#78: an email used to hide it - on a phone in Discover, and on the board when the lead's "via" is email."""
+    from apps.leadpursuit.db import db
+    confirm(client, [row("Strix", "Ahmed Allam", "hi@usestrix.com", SEARCH)], day="2026-11-28")
+    page = client.get("/leadpursuit/discover?day=2026-11-28").get_data(as_text=True)
+    reach = page[page.index('class="dv-reach"'):].split("</td>")[0]
+    assert "Email found" in reach and f'<a class="dv-chip" href="{SEARCH}"' in reach
+    css = client.get("/leadpursuit/static/css/style.css").get_data(as_text=True)
+    assert "dv-link" not in css
+    decide(client, f"keep:{Candidate.query.one().id}", day="2026-11-28")
+    contact = Contact.query.one()
+    contact.via = "email"
+    db.session.commit()
+    for path in ("/leadpursuit", f"/leadpursuit/companies/{contact.company_id}"):
+        html = client.get(path).get_data(as_text=True)
+        assert f'class="tag tag-via" href="{SEARCH}"' in html and ">Email<" in html, path

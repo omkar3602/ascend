@@ -31,17 +31,35 @@ def parse_day(value, default=None):
         return default or date.today()
 
 
+def _fill_blanks(candidate, row):
+    """A row that's already there may come back with more on it (Duet rewrote its
+    file with a LinkedIn link, #78): fill in what's blank, on the row and on the
+    lead it became. Nothing already there is changed."""
+    contact = candidate.contact
+    for field, value in (("name", row.name), ("person_title", row.person_title), ("linkedin_url", row.linkedin)):
+        if value and not getattr(candidate, field):
+            setattr(candidate, field, value)
+    if contact is not None and row.linkedin and not contact.linkedin_url:
+        contact.linkedin_url = row.linkedin
+        if contact.via == "email":
+            contact.via = "both"
+
+
 def add_rows(rows, day, filename):
-    """File good import rows under `day`. Returns (run, added, already_there)."""
+    """File good import rows under `day`. Returns (run, added, already_there).
+    A row already there adds nothing, but fills in its blanks."""
     run = DiscoveryRun(day=day, filename=(filename or "import")[:255])
     db.session.add(run)
     db.session.flush()
-    seen = {key for (key,) in db.session.query(Candidate.dedupe_key).filter(Candidate.day == day)}
+    existing = {c.dedupe_key: c for c in Candidate.query.filter(Candidate.day == day)}
+    seen = set(existing)
     added = already = 0
     for row in rows:
         key = candidate_key(row)[:1000]
         if key in seen:
             already += 1
+            if key in existing:
+                _fill_blanks(existing[key], row)
             continue
         seen.add(key)
         db.session.add(Candidate(

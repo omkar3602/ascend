@@ -94,6 +94,8 @@ def add_groups(groups, label):
                     contact.email, contact.email_source, contact.email_status = person["email"], "import", "provided"
                 if person["linkedin"] and not contact.linkedin_url:
                     contact.linkedin_url = person["linkedin"]
+                    if contact.via == "email":
+                        contact.via = "both"
             contact_ids.append(contact.id)
 
         created.append((company, contact_ids))

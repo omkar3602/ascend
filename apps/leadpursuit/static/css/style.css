@@ -557,7 +557,6 @@ a.dv-chip:hover { color: var(--as-accent-text); }
 .dv-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--as-row); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .dv-chip-good { background: var(--as-success-fill); color: var(--as-success); }
 .dv-chip-kept { background: var(--as-card); color: var(--as-accent-text); }
-.dv-link { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .dv-kept td { background: var(--as-accent-fill); }
 .dv-dismissed td { color: var(--muted); }
 .dv-dismissed .dv-co { font-weight: 600; }
@@ -579,8 +578,7 @@ a.dv-chip:hover { color: var(--as-accent-text); }
   .dv-table td { display: block; padding: 0; border: 0; background: none; }
   .dv-table .dv-pick { width: auto; grid-column: 1; grid-row: 1; align-self: center; }
   .dv-co { grid-column: 2; grid-row: 1; font: 700 18px/1.25 var(--as-font-heading); align-self: center; }
-  .dv-reach { grid-column: 3; grid-row: 1; text-align: right; align-self: center; }
-  .dv-reach .dv-link { display: none; }
+  .dv-table .dv-reach { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; align-self: center; }
   .dv-opening, .dv-contact, .dv-decision { grid-column: 1 / -1; }
   .dv-table .dv-decision { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; text-align: left; white-space: normal; }
   .dv-decision .btn { min-height: 44px; }

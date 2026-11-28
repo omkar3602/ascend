@@ -4,7 +4,7 @@
     Kept on purpose where the mockup differs: LeadPursuit's own tabs stay in its header (Phase 1b), a checkbox per
     row (build plan yellow 1), and "Open lead" instead of "Write reachout" until red 3 builds Reachout. -#}
 {% macro reach(c) -%}
-  {%- if c.email %}<span class="dv-chip dv-chip-good">Email found</span>{% if c.linkedin_url %} <a class="dv-link" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% endif %}
+  {%- if c.email %}<span class="dv-chip dv-chip-good">Email found</span>{% if c.linkedin_url %} <a class="dv-chip" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% endif %}
   {%- elif c.linkedin_url %}<a class="dv-chip" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn only ↗</a>
   {%- elif c.name %}<span class="dv-chip">Name only</span>
   {%- else %}<span class="dv-chip">Company only</span>{% endif %}
