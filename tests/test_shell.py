@@ -160,3 +160,11 @@ def test_floating_panels_close_on_an_outside_click_or_esc(client):
     assert "dreamlist.js" in client.get("/dreamlist/").get_data(as_text=True)
     leads = client.get("/leadpursuit/static/js/leads.js").get_data(as_text=True)
     assert 'var FLOATING_PANELS = ".add-menu[open], .inline-add[open]";' in leads and '"Escape"' in leads
+
+
+def test_autoapplys_tabs_stay_on_one_row(client):
+    """#89: seven tabs wrapped into a lopsided two-row header on medium screens; now one row that scrolls if it must."""
+    css = client.get("/autoapply/static/css/style.css").get_data(as_text=True)
+    assert ".tabs { flex-wrap: nowrap; }" in css and "flex-wrap: wrap; row-gap" not in css
+    js = client.get("/autoapply/static/js/app.js").get_data(as_text=True)
+    assert "tab.left - row.left" in js and "active.offsetLeft" not in js   # centred within the row, not the header
