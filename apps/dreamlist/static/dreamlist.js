@@ -19,4 +19,12 @@
   });
   document.querySelectorAll("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
   document.querySelectorAll("form[data-confirm]").forEach((f) => f.addEventListener("submit", (e) => { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); }));
+
+  // "Add an opening" closes on a click outside it, or Esc, like LeadPursuit's Add a lead (#49).
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll(".dl-add[open]").forEach((panel) => { if (!panel.contains(e.target)) panel.removeAttribute("open"); });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelectorAll(".dl-add[open]").forEach((panel) => panel.removeAttribute("open"));
+  });
 })();

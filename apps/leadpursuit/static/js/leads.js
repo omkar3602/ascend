@@ -268,8 +268,16 @@
   document.addEventListener("pointercancel", function (e) { endDrag(e, true); });
 })();
 
-// Close the "Add a lead" menu on an outside click.
+// Floating panels close on a click outside them, or Esc: the board's "Add a
+// lead" menu and, on a company page, "+ Add a person" (#49). On document, so
+// it keeps working after the live refresh swaps the people list.
+var FLOATING_PANELS = ".add-menu[open], .inline-add[open]";
 document.addEventListener("click", function (e) {
-  var menu = document.querySelector(".add-menu[open]");
-  if (menu && !menu.contains(e.target)) menu.removeAttribute("open");
+  document.querySelectorAll(FLOATING_PANELS).forEach(function (panel) {
+    if (!panel.contains(e.target)) panel.removeAttribute("open");
+  });
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key !== "Escape") return;
+  document.querySelectorAll(FLOATING_PANELS).forEach(function (panel) { panel.removeAttribute("open"); });
 });
