@@ -56,9 +56,9 @@ On import, apply auto-apply's title keywords, US-location and experience rules, 
 
 **Status:** built Nov 28 (PR #80; no migration). Duet's test file (`openings/2026-11-28.json`, 28 openings at Databricks, Google, Meta and Microsoft) parsed and imported cleanly into a throwaway database through the new code, and a second check added nothing. Duet's prompt also rules out Senior and PhD roles. The worker's side is `apps/dreamlist/inbox.py`, reading through `core/github_inbox.py` (DreamList can't import LeadPursuit's inbox), and records each file by path and sha in `instance/openings_inbox.json`. Agreed with Omkar on #40. Like Phase 4b for leads: Claude Duet saves each day's openings at your target companies, and DreamList imports them with no download or upload by you.
 
-**Duet's side.** Duet runs at 9 AM (with, or beside, its 9 AM leads task) and saves `openings/YYYY-MM-DD.json` to the private repo `omkar3602/leads-inbox`, next to the leads in `inbox/`. Duet can't reach the Mac, so your target list (names and careers pages, from `docs/inputs/targets.xlsx`) lives in Duet's prompt; when the list changes in DreamList, update the prompt too.
+**Duet's side.** Duet runs at 9 AM (with, or beside, its 9 AM leads task) and saves `openings/YYYY-MM-DD.json` to the private repo `omkar3602/ascend-inbox` (`leads-inbox` until #81), next to the leads in `leads/` (`inbox/` until #81). Duet can't reach the Mac, so your target list (names and careers pages, from `docs/inputs/targets.xlsx`) lives in Duet's prompt; when the list changes in DreamList, update the prompt too.
 
-**The file.** JSON in the leads file's shape, with Import openings' five columns:
+**The file.** JSON, with Import openings' five columns (since #81 the leads file has this same shape: `{"rows": [...]}`, short lowercase keys):
 
 ```json
 {"rows": [

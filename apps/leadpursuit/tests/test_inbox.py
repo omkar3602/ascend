@@ -1,6 +1,6 @@
 """The leads inbox (Phase 4b). Done when: a day's Duet file appears in the
 Discover queue within an hour of Duet finishing, with no download or upload by
-you. Here GitHub is a fake: the worker's hourly check lists inbox/, imports
+you. Here GitHub is a fake: the worker's daily check lists leads/, imports
 each new file into Discover (never onto the board), and records it so nothing
 imports twice."""
 import json
@@ -11,6 +11,7 @@ import pytest
 from apps.leadpursuit import config
 from apps.leadpursuit.models import Candidate, Company, Contact, InboxFile
 from apps.leadpursuit.services import inbox
+from core import github_inbox
 from core.daily import DailyJob
 
 DAY_ROWS = [
@@ -40,11 +41,12 @@ class FakeGitHub:
         assert headers["Authorization"] == "Bearer test-token" and timeout
         if self.status != 200:
             return Response(self.status, b"{}")
-        if url.endswith("/contents/inbox"):
+        if url.endswith(f"/contents/{config.LEADS_INBOX_DIR}"):
             if not self.files:
                 return Response(404, b"{}")
-            listing = [{"type": "file", "name": n, "path": f"inbox/{n}", "sha": sha} for n, (sha, _) in self.files.items()]
-            return Response(200, json.dumps(listing + [{"type": "dir", "name": "old", "path": "inbox/old", "sha": "d"}]).encode())
+            d = config.LEADS_INBOX_DIR
+            listing = [{"type": "file", "name": n, "path": f"{d}/{n}", "sha": sha} for n, (sha, _) in self.files.items()]
+            return Response(200, json.dumps(listing + [{"type": "dir", "name": "old", "path": f"{d}/old", "sha": "d"}]).encode())
         sha = url.rsplit("/", 1)[-1]
         assert headers["Accept"] == "application/vnd.github.raw"
         for blob_sha, data in self.files.values():
@@ -64,10 +66,10 @@ class Response:
 @pytest.fixture
 def github(monkeypatch):
     fake = FakeGitHub()
-    monkeypatch.setattr(config, "LEADS_INBOX_REPO", "omkar/leads-inbox")
-    monkeypatch.setattr(config, "LEADS_INBOX_TOKEN", "test-token")
-    monkeypatch.setattr(config, "LEADS_INBOX_DIR", "inbox")
-    monkeypatch.setattr(inbox.requests, "get", fake.get)
+    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/ascend-inbox")       # read by core/github_inbox.py (#81)
+    monkeypatch.setenv("LEADS_INBOX_TOKEN", "test-token")
+    assert config.LEADS_INBOX_DIR == "leads"   # #81: the folder is leads/ (was inbox/)
+    monkeypatch.setattr(github_inbox.requests, "get", fake.get)
     return fake
 
 
@@ -96,7 +98,7 @@ def test_a_days_file_lands_in_discover_not_on_the_board(app, client, github, pus
     assert Company.query.count() == 0 and Contact.query.count() == 0   # nothing on the board until you Keep
     assert pushes == [("LeadPursuit", "2 new leads from Duet are waiting in Discover.", "/leadpursuit/discover")]
     page = client.get("/leadpursuit/discover?day=2026-11-27").get_data(as_text=True)
-    assert "Versana" in page and "Cova" in page and "omkar/leads-inbox" in page and "2 new rows from 1 file(s)" in page
+    assert "Versana" in page and "Cova" in page and "omkar/ascend-inbox" in page and "2 new rows from 1 file(s)" in page
 
 
 def test_nothing_imports_twice(app, github, pushes):
@@ -128,12 +130,12 @@ def test_a_file_it_cant_read_is_recorded_once_and_you_hear_about_it(app, client,
     github.put("leads.json", DAY_ROWS)      # no day in the name
     github.put("README.md", b"# ignored")   # not a leads file
     records = inbox.check()
-    assert sorted((r.path, bool(r.error)) for r in records) == [("inbox/2026-11-27.json", True), ("inbox/leads.json", True)]
+    assert sorted((r.path, bool(r.error)) for r in records) == [("leads/2026-11-27.json", True), ("leads/leads.json", True)]
     assert "Not valid JSON" in next(r.error for r in records if r.path.endswith("27.json"))
     assert "YYYY-MM-DD" in next(r.error for r in records if r.path.endswith("leads.json"))
     assert Candidate.query.count() == 0 and inbox.check() == []          # not retried every day
     assert len(pushes) == 1 and "Couldn't read" in pushes[0][1]          # one push, not one a day
-    assert inbox.status()["ok"] is False and "inbox/2026-11-27.json" in inbox.status()["message"]   # still said
+    assert inbox.status()["ok"] is False and "leads/2026-11-27.json" in inbox.status()["message"]   # still said
     page = client.get("/leadpursuit/discover").get_data(as_text=True)
     assert "dv-inbox-bad" in page and "checked once a day at 10 AM" in page   # #41
     github.put("2026-11-27.json", DAY_ROWS, sha="fixed")                 # fixed in the repo: a new sha
@@ -178,7 +180,7 @@ def test_no_inbox_folder_yet_is_not_an_error(app, github, pushes):
 
 
 def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
-    monkeypatch.setattr(config, "LEADS_INBOX_TOKEN", "")
+    monkeypatch.delenv("LEADS_INBOX_TOKEN")
     assert not inbox.configured() and inbox.check() == [] and github.calls == []
     assert "dv-inbox" not in client.get("/leadpursuit/discover").get_data(as_text=True)
 
@@ -186,10 +188,11 @@ def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
 def test_the_inbox_is_read_once_a_day_after_duet(tmp_path, monkeypatch):
     """#41: once a day at 10 AM New York time (Duet runs at 9), late after a sleeping Mac, never twice a day."""
     from zoneinfo import ZoneInfo
-    from apps.leadpursuit import config as lp_config
-    assert (lp_config.LEADS_INBOX_HOUR, lp_config.LEADS_INBOX_MINUTE) == (10, 0)
-    assert lp_config._clock("10:30", (10, 0)) == (10, 30) and lp_config._clock("25:00", (10, 0)) == (10, 0)
-    assert lp_config._clock("soon", (10, 0)) == (10, 0)
+    monkeypatch.delenv("LEADS_INBOX_AT", raising=False)
+    assert github_inbox.check_time() == (10, 0) and github_inbox.check_time_label() == "10 AM"   # one setting for both inboxes (#81)
+    for value, expected in (("10:30", (10, 30)), ("25:00", (10, 0)), ("soon", (10, 0))):
+        monkeypatch.setenv("LEADS_INBOX_AT", value)
+        assert github_inbox.check_time() == expected
 
     ny = ZoneInfo("America/New_York")
     ran = []
@@ -205,3 +208,30 @@ def test_the_inbox_is_read_once_a_day_after_duet(tmp_path, monkeypatch):
     assert job.tick(App, datetime(2026, 11, 29, 13, 5, tzinfo=ny))       # the Mac slept through 10: runs on waking
     assert len(ran) == 2
 
+
+
+
+def test_files_moved_from_inbox_to_leads_are_not_read_again(app, client, github, pushes):
+    """#81: the folder was renamed inbox/ -> leads/. A file is known by its name and sha, so the
+    days already imported (and their dismissed leads, deleted at midnight) don't come back."""
+    from core.db import db
+    github.put("2026-11-27.json", DAY_ROWS, sha="same")
+    db.session.add(InboxFile(path="inbox/2026-11-27.json", sha="same", day=date(2026, 11, 27), rows_added=2))
+    db.session.commit()
+    assert inbox.check() == [] and Candidate.query.count() == 0 and downloads(github) == []
+    github.put("2026-11-27.json", DAY_ROWS[:1], sha="rewritten")              # Duet rewrote it: read again
+    assert [r.path for r in inbox.check()] == ["leads/2026-11-27.json"]
+
+
+def test_the_rows_shape_with_short_keys(app, client, github, pushes):
+    """#81: the leads file in DreamList's shape: {"rows": [...]} with short lowercase keys, {"rows": []} on an empty day."""
+    rows = [{"company": "Versana", "opening_title": "DevOps Engineer", "opening_link": "https://jobs.lever.co/versana/1",
+             "recruiter_name": "David Kamp", "recruiter_title": "CTO", "recruiter_email": "dkamp@versana.io",
+             "recruiter_linkedin": "https://www.linkedin.com/in/davidkamp"}]
+    github.put("2026-11-28.json", {"rows": rows})
+    github.put("2026-11-29.json", {"rows": []})
+    records = inbox.check()
+    assert [(r.path, r.rows_added, r.error) for r in records] == [("leads/2026-11-28.json", 1, None), ("leads/2026-11-29.json", 0, None)]
+    c = Candidate.query.one()
+    assert (c.company, c.opening_title, c.name, c.person_title, c.email, c.linkedin_url) == (
+        "Versana", "DevOps Engineer", "David Kamp", "CTO", "dkamp@versana.io", "https://www.linkedin.com/in/davidkamp")

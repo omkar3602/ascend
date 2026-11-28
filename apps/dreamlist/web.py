@@ -47,9 +47,7 @@ def _inbox():
     from apps.dreamlist import inbox
     if not github_inbox.configured():
         return None
-    hour, minute = github_inbox.check_time()
-    at = f"{hour % 12 or 12}{f':{minute:02d}' if minute else ''} {'AM' if hour < 12 else 'PM'}"
-    return {"repo": github_inbox.repo(), "at": at, "last": inbox.status()}
+    return {"repo": github_inbox.repo(), "at": github_inbox.check_time_label(), "last": inbox.status()}
 
 
 # --- red 1: the target list and the daily openings file ----------------------

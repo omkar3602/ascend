@@ -203,7 +203,7 @@ def test_the_nightly_cleanup_runs_in_the_worker(app, monkeypatch, tmp_path):
     from apps.leadpursuit import web as lp_web
     started = []
     monkeypatch.setattr(lp_web.DailyJob, "start", lambda self, a: started.append((self.name, self.hour, self.minute)))
-    monkeypatch.setattr(lp_web.config, "LEADS_INBOX_TOKEN", "")
+    monkeypatch.delenv("LEADS_INBOX_TOKEN", raising=False)
     from app import create_app
     from tests.dbutil import fresh_url
     create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=True)
