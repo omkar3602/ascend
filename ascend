@@ -360,13 +360,13 @@ cmd_logs() {
 # (core/backup.py: pg_dump for Postgres, an online copy for SQLite) into
 # instance/backups/, keeping the newest $BACKUPS_KEPT, then run
 # `flask db <command>` (upgrade by default). A failed backup stops it before
-# anything is migrated. Background threads stay off in this process, so it
-# never starts a second scheduler.
+# anything is migrated. Only worker.py starts background threads, so this never
+# starts a second scheduler.
 cmd_migrate() {
   require_repo
   (cd "$REPO" && "$PYTHON" -m core.backup) || die "backing up the database failed - nothing was migrated"
   [ $# -gt 0 ] || set -- upgrade
-  (cd "$REPO" && AUTOAPPLY_NO_BACKGROUND=1 "$REPO/.venv/bin/flask" --app app db "$@")
+  (cd "$REPO" && "$REPO/.venv/bin/flask" --app app db "$@")
   info "done - load the new code: ./ascend restart (or ./ascend start if it's stopped)"
 }
 

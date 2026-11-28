@@ -89,7 +89,7 @@ def test_tailorkit_has_resume_and_reachout_tabs(client):
 def test_without_the_prompt_nothing_is_written(client, lead, monkeypatch, tmp_path):
     monkeypatch.setattr(reachout, "prompt_path", lambda: str(tmp_path / "missing.md"))
     html = client.get(f"/tailorkit/reachout/?lead={lead.id}").get_data(as_text=True)
-    assert "The Reachout prompt isn't here yet" in html
+    assert "The Reachout prompt is missing" in html
     resp = client.post("/tailorkit/reachout/", data={"lead": lead.id, "job_description": JD, "channel": "linkedin", "tone": "direct"})
     assert resp.status_code == 400 and "Add the Reachout prompt first" in resp.get_data(as_text=True)
 

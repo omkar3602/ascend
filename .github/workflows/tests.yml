@@ -12,12 +12,11 @@ jobs:
     env:
       # Same as the launchd plist: LeadPursuit's follow-up dates use the local day.
       TZ: America/New_York
-      DRY_RUN: "true"
       # LibreOffice from apt, so TailorKit's PDF tests run instead of skipping.
       SOFFICE: /usr/bin/soffice
     steps:
       - uses: actions/checkout@v4
-      - name: Install LibreOffice, Carlito (metric-compatible with Calibri) and the sqlite3 CLI (./ascend migrate)
+      - name: Install LibreOffice, Carlito (metric-compatible with Calibri) and the sqlite3 CLI
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito sqlite3
@@ -48,7 +47,6 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TZ: America/New_York
-      DRY_RUN: "true"
       SOFFICE: /usr/bin/soffice
       TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/ascend_test
     steps:

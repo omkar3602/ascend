@@ -1,5 +1,5 @@
 """Phase 1d: each app's URL matches its name, old paths redirect, a light/dark
-toggle on Today, and no bell in AutoApply's header."""
+toggle (on Today then, on Settings since #52), and no bell in AutoApply's header."""
 import pytest
 
 from tests.dbutil import fresh_url

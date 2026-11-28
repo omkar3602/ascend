@@ -2,8 +2,8 @@
 
     gather candidates -> run the filter rules -> drop duplicates -> cap -> apply -> report
 
-Sources, best first: Tsenta's own feed (ordered by its match score), then Simplify
-and JobRight rows the scrapers stored (newest first). Every candidate gets a
+Sources: Tsenta's own feed, and the Simplify and JobRight rows the scrapers stored,
+all ordered newest first (best match breaks ties). Every candidate gets a
 decision row (Pass / Skip, the rule and the reason) so a run can be audited.
 
 A dry run (config.dry_run(): "Apply for real" off in Settings, the default) does everything except the final apply
@@ -12,7 +12,7 @@ spend a credit. Nothing is written to Job rows in a dry run either. An hourly dr
 also doesn't scrape Simplify and JobRight (#72); a manual one still does.
 
 Two runs can't overlap: a threading lock for this process plus an flock on a file
-for any other process (the manual `tools/auto_apply_run.py` pass).
+for any other process (the manual `apps/autoapply/tools/auto_apply_run.py` pass).
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ CAP_RESET_KEY = "auto_apply_cap_reset_since"
 
 def _cap_window_start(now_utc):
     """Start of the current daily-cap window: midnight New York, or later if the cap was reset today
-    (tools/reset_daily_cap.py). A reset only moves the start within the same day, so it expires by itself."""
+    (apps/autoapply/tools/reset_daily_cap.py). A reset only moves the start within the same day, so it expires by itself."""
     start = _today_start_utc(now_utc)
     try:
         saved = schedule_state.load(CAP_RESET_KEY)
@@ -467,7 +467,7 @@ def _run_locked(app, trigger, dry, client_factory, sync, now, notify):
     except NeedsLogin as exc:
         db.session.rollback()
         run.status = "needs_login"
-        notes.append(f"Tsenta sign-in expired - run: {exc.args[0] if exc.args else '.venv/bin/python tools/tsenta_login.py'}")
+        notes.append(f"Tsenta sign-in expired - run: {exc.args[0] if exc.args else '.venv/bin/python apps/autoapply/tools/tsenta_login.py'}")
     except Exception as exc:
         db.session.rollback()
         needs = find_needs_login(exc)

@@ -1,6 +1,6 @@
 """The structured resume every step passes around. Text fields may carry
 **bold** markup (the same as your base resumes' bolded keywords); nothing
-else - the LaTeX template escapes everything."""
+else - document.py writes everything as plain text."""
 from pydantic import BaseModel, Field
 
 SECTIONS = ("summary", "education", "skills", "experience", "projects")

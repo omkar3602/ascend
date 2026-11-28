@@ -13,7 +13,6 @@ import argparse
 import os
 import sys
 
-os.environ["AUTOAPPLY_NO_BACKGROUND"] = "1"
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")))  # the Ascend repo root
 
 from apps.autoapply import config as cfg  # noqa: E402

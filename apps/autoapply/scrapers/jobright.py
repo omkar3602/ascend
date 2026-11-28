@@ -35,7 +35,7 @@ Key structural facts this scraper relies on:
   out isn't a safe way to test that). So: for every job that's still
   undecided (`status == "new"`), we do one extra read-only navigation to its
   detail page purely to read this JSON.
-- Only jobs 0-2 days old are pulled (`common.is_recent`, parsed from the
+- Only jobs under 24 hours old are pulled (`common.is_recent`, parsed from the
   card's own "X hours/days ago" text via `_posted_label_to_seconds`) - the
   feed is ranked by match score, not recency, so every card still has to be
   scrolled past and checked rather than stopping at the first old one.
@@ -117,8 +117,7 @@ def sync_jobs(app):
 
                 # Commit per job instead of once at the end. _fetch_detail_info
                 # above drives the browser, so batching the whole feed into one
-                # transaction keeps SQLite's single write lock held for minutes
-                # and starves every other writer - the apply worker included.
+                # transaction would keep it open, holding its row locks, for minutes.
                 db.session.commit()
             return {
                 "found": len(basics),
@@ -141,7 +140,7 @@ def _collect_all_cards(page, max_rounds=40):
 
     The feed isn't sorted by recency (it's ranked by match), so we can't stop
     early once we hit an old one - every card gets scrolled past and checked,
-    only 0-2-day-old ones make it into the returned list. Returns
+    only ones under 24 hours old make it into the returned list. Returns
     (basics, too_old_count).
     """
     seen_ids = set()

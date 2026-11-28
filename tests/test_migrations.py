@@ -86,7 +86,7 @@ def test_status_says_when_the_database_is_behind(app, caplog):
 
 
 def _env(tmp_path, url):
-    return {**os.environ, "DRY_RUN": "true", "DATABASE_URL": url,
+    return {**os.environ, "DATABASE_URL": url,
             "AUTOAPPLY_INSTANCE_DIR": str(tmp_path / "autoapply"),
             "LEADPURSUIT_INSTANCE_DIR": str(tmp_path / "leadpursuit"),
             "TAILORKIT_INSTANCE_DIR": str(tmp_path / "tailorkit")}
@@ -94,7 +94,6 @@ def _env(tmp_path, url):
 
 def test_flask_db_upgrade_builds_the_schema_on_a_fresh_machine(tmp_path, url):
     env = _env(tmp_path, url)
-    env.pop("AUTOAPPLY_NO_BACKGROUND", None)  # the CLI must not start threads even without it
     done = subprocess.run([sys.executable, "-m", "flask", "--app", "app", "db", "upgrade"],
                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr

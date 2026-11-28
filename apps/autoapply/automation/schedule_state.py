@@ -1,7 +1,7 @@
 """Tiny on-disk key-value store for background scheduler "already fired"
-markers (automation/auto_apply_schedule.py; the 11 AM reminder that also used it became the 10 AM summary, #79).
+markers (automation/auto_apply_schedule.py, and the daily cap's in auto_apply_run.py).
 
-Both schedulers poll against wall-clock time and dedupe within a process
+The scheduler polls against wall-clock time and dedupes within a process
 by keeping an in-memory "last fired" marker - that fixed the original bug
 (a laptop sleep silently skipping a fire), but a plain process restart
 *after* a slot has already fired today wipes that memory and re-fires it.

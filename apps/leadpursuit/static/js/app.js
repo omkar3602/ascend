@@ -1,5 +1,5 @@
 // Shared helpers. Every URL comes from a data attribute rendered by url_for,
-// so the /mail prefix (when served behind Tailscale) is never hardcoded here.
+// so the /leadpursuit prefix is never hardcoded here.
 window.ES = (function () {
   function request(url, method, body) {
     var opts = { method: method, headers: { "X-Requested-With": "fetch", "Accept": "application/json" } };

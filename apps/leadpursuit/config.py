@@ -26,8 +26,8 @@ FOLLOW_UP_AFTER_DAYS = int(os.environ.get("FOLLOW_UP_AFTER_DAYS", "7"))
 # Phase 4b: Claude Duet saves each day's leads to a private GitHub repo as
 # leads/YYYY-MM-DD.json (inbox/ until #81; the repo was leads-inbox, now
 # ascend-inbox), and the worker checks it once a day at LEADS_INBOX_AT
-# (New York time, 9:55 by default: Duet runs at 9, the summary goes at 10). Both unset means
-# the check is off (Discover's Import a list still works). The token is a
+# (New York time, 9:55 by default: Duet runs at 9, the summary goes at 10). Unless both are
+# set, the check is off (Discover's Import a list still works). The token is a
 # fine-grained one, read-only ("Contents: Read") for that one repo; it lives
 # in .env only.
 # The repo, token and time (LEADS_INBOX_REPO, LEADS_INBOX_TOKEN, LEADS_INBOX_AT)

@@ -32,7 +32,6 @@ from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-os.environ.setdefault("AUTOAPPLY_NO_BACKGROUND", "1")
 
 from sqlalchemy import Boolean, Date, DateTime, func, insert, select, text  # noqa: E402
 

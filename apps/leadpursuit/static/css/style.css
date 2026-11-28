@@ -178,10 +178,10 @@ h1, h2, h3 { margin: 0; }
 
 .step-log { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 
-/* --- settings ------------------------------------------------------------ */
+/* --- card grid ----------------------------------------------------------- */
 .card-grid-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
-/* --- inbox ---------------------------------------------------------------- */
+/* --- lead pane ------------------------------------------------------------ */
 
 .pane { max-width: 760px; }
 
@@ -227,7 +227,7 @@ h1, h2, h3 { margin: 0; }
   
 }
 
-/* --- v2: recruiter + role selection ------------------------------------- */
+/* --- add-a-role box ----------------------------------------------------- */
 
 .add-role-box { margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--card-radius); }
 .add-role-box summary { cursor: pointer; font-weight: 600; }
@@ -261,8 +261,6 @@ h1, h2, h3 { margin: 0; }
 }
 .file-field::file-selector-button:hover { background: var(--hover); }
 .or-line { text-align: center; margin: 4px 0 10px; }
-
-/* --- v4: no-reveal recruiter table --------------------------------------- */
 
 /* --- leads board (kanban) ---------------------------------------------- */
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
@@ -319,7 +317,7 @@ h1, h2, h3 { margin: 0; }
   
 }
 
-/* --- find startups / need email ------------------------------------------ */
+/* --- add-a-person form (and the removed Find tab's filters) ------------- */
 .startup-filters { flex-wrap: wrap; }
 .startup-filters input[type="search"] { flex: 1 1 240px; }
 .startup-pitch { margin: 2px 0; }
@@ -362,14 +360,12 @@ input[type="file"]::file-selector-button, .file-field::file-selector-button { fo
 .toast { background: var(--hover); color: var(--text); border: 1px solid var(--border-strong); }
 .toast.toast-error { background: var(--error); color: var(--on-ink); }
 
-/* inbox */
-
 /* kanban, Linear-style */
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
 .tag-good { background: var(--c0-bg); border-color: var(--c0-border); color: var(--success); }
 
 
-/* --- leads board: add menu, bulk draft, review drawer ------------------- */
+/* --- leads board: the drawer -------------------------------------------- */
 
 .drawer { position: fixed; inset: 0; z-index: 60; }
 .drawer[hidden] { display: none; }
@@ -390,8 +386,6 @@ body.drawer-open { overflow: hidden; }
 
 .tag-bad { background: var(--c1-bg); border-color: var(--c1-border); color: var(--error); }
 
-
-/* --- resume library ------------------------------------------------------ */
 
 /* --- lead tracking -------------------------------------------------------- */
 .tag-via { text-decoration: none; }

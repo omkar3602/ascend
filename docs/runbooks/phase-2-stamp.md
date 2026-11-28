@@ -1,5 +1,7 @@
 # Phase 2: stamp the live databases
 
+**Done Nov 26, 2026; kept as a record.** What has changed since: one Postgres database replaced the two SQLite files (Phase 3, backups in `instance/backups/`), and `DRY_RUN` is gone (#52).
+
 After the `phase-2-migrations` PR is merged. The live `jobs.db` and `emailsender.db` already have every table, so they're **stamped** at `0001_baseline` (an `alembic_version` table is added to each, nothing else changes) rather than upgraded. A stamped copy of each was checked against the models on Nov 26: 0 differences.
 
 Run outside 6 AM to 11 PM. It takes about a minute.

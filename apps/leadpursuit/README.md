@@ -1,89 +1,35 @@
-> **Now part of Ascend** (Phase 1, Nov 2026): this app is LeadPursuit, served at `/leads` by the one app in the repo root. Start it with `./ascend` from the repo root and keep secrets in the root `.env`; run tools and tests from the repo root. Sections below about `./emailsender`, its own venv, port 8001 and URL_PREFIX describe the setup before the merge.
+# LeadPursuit
 
-# Lead Tracker
+Part of [Ascend](../../README.md): its pages are under `/leadpursuit`, and setup, `./ascend`, the phone and the one
+`.env` are described in the root README. Run tests from the repo root.
 
-A small local Flask app for tracking the people in your job search -
+It tracks the people in your job search -
 recruiters, founders and engineers you reach out to, and the ones who reach
 out to you.
 
 Every lead is a person at a company, kept on a kanban **Leads** board by
 stage, with how you're in touch (**via** LinkedIn, email, or both), who
 started it, a follow-up date, and a dated history of messages and notes.
-Everything is updated by hand - the app doesn't send, read, or write
-anything for you, and there's no AI or external account involved.
+It doesn't send, read or write messages for you, and there's no AI in it. (**Write reachout** on a lead
+opens TailorKit, which drafts one.)
 
-Standalone from auto-apply: own venv, own SQLite database, own port, own
-launchd service. Flask + Jinja + vanilla JS, dark Linear-style theme, built to
-work on a phone.
-
-## Setup
-
-**Python 3.12 from Homebrew** (auto-apply uses the Xcode system Python; this
-app keeps its own venv).
-
-```bash
-brew install python@3.12          # once
-/opt/homebrew/bin/python3.12 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env               # set SECRET_KEY to any long random string
-```
-
-Optional in `.env`: `FOLLOW_UP_AFTER_DAYS` (default 7).
-
-## Run
-
-```bash
-.venv/bin/python app.py      # http://localhost:8001 - opens on the Leads board
-```
-
-Or as a background service that survives screen lock and logout:
-
-```bash
-./emailsender start          # installs a launchd agent, wraps the app in caffeinate -s
-./emailsender status         # pid, HTTP health, phone URL
-./emailsender logs
-./emailsender restart        # picks up code and .env changes
-./emailsender stop
-```
-
-`restart` does **not** re-read `PORT`/`TZ`/`URL_PREFIX` from the plist
-(`launchctl kickstart -k` reuses the loaded job). Those need `stop` then
-`start`.
-
-## Phone access (Tailscale)
-
-auto-apply already owns the root of your tailnet URL (port 8000). This app
-mounts under a path on the same hostname:
-
-```bash
-./emailsender serve          # = tailscale serve --bg --set-path=/leads 8001
-```
-
-Then open `https://<your-mac>.<tailnet>.ts.net/leads` on your phone. The
-service runs with `URL_PREFIX=/leads` so every link carries the prefix; the
-middleware in `app.py` accepts requests whether or not Serve strips `/leads`.
-If links on the phone drop the prefix, the service was started without
-`URL_PREFIX` - `./emailsender stop && ./emailsender start`.
-
-The Mac must be awake and online (the launchd agent's `caffeinate -s` covers
-the plugged-in case; a closed lid still sleeps it). Nothing is public - only
-devices on your tailnet can reach the URL.
+`FOLLOW_UP_AFTER_DAYS` in `.env` (default 7) sets how long until a lead's follow-up date.
 
 ## How it works
 
-The navbar is **Leads · Discover**. On a phone it becomes a bottom tab bar.
+Its tabs are **Leads · Discover**, at the top on every screen (the phone's bottom bar is the suite's).
 
 ### Leads board
 
-Stages are stored on each lead and changed by hand (`routes/leads.py`,
+Stages are stored on each lead (`routes/leads.py`,
 `models.STAGES`): **To reach out → Contacted → Follow up → Replied →
-Interviewing → Closed**. Change one by dragging the card to another column
-(desktop), with the dropdown on the card (phone), or from the lead itself.
+Interviewing → Closed**. Change one by dragging the card by its six-dot handle to another column
+(mouse or touch), with the dropdown on the card, or from the lead itself.
 Every stage change is logged.
 
 A company with nobody on file yet sits under To reach out as a dashed
 company card - *Add a person* (name, email and/or LinkedIn) turns it into a
-lead, or *Not interested* removes it.
+lead, or *Not interested - remove* drops it.
 
 Tap a name to open the lead in a side drawer:
 
@@ -129,8 +75,8 @@ become the opening title and "Role" is read as the recruiter's title.
 
 The rows go straight into Discover under the day you pick (today by default),
 with no preview page: **Keep** puts a lead on the board under To reach out, and
-**Dismiss** leaves it off. People already on the board aren't duplicated, and
-re-importing the same day's file adds only new rows. The old `/import` address
+**Dismiss** leaves it off (dismissed rows are deleted at midnight). People already on the board aren't duplicated, and
+re-importing the same day's file adds only new rows. The old `/leadpursuit/import` address
 opens the panel.
 
 The board's **Add a lead** adds one person by hand, straight to the board.
@@ -138,30 +84,23 @@ The board's **Add a lead** adds one person by hand, straight to the board.
 ### Company page
 
 Reached from any company name. The people there by stage (live, like the
-board; names open the same drawer), recent activity across them, and a
-sidebar with About (editable), Roles (add one by hand), and History
-(imports, merging two records that turned out to be the same company).
+board; names open the same drawer), recent activity across them, the applications
+sent from either lane and the resumes tailored for it, and a sidebar with About
+(editable), Roles (add one by hand), and History (imports, merging two records
+that turned out to be the same company).
 
 ## Data
 
-`instance/` holds everything local (gitignored): `emailsender.db` (SQLite,
-WAL) and the YC cache.
-
-Tables: `companies`, `contacts` (the leads), `lead_activities` (each lead's
-history), `job_openings` (roles), `search_runs` (how a set of people arrived
-- an import or "added by hand"; the name is historical).
-
-At startup `db.create_all()` creates missing tables, then `db_upgrade.py`
-brings an older database up to date. It's safe to run repeatedly. Backups
-from before each big change are in `../_backups/`.
+Everything is in the suite's database, managed by the root `migrations/`: `contacts` (the leads),
+`lead_activities` (each lead's history), `search_runs` (how a set of people arrived - an import or "added
+by hand"; the name is historical), `discovery_runs` and `candidates` (Discover) and `inbox_files` (Duet's files).
+Companies and roles are the suite's shared `companies` and `job_postings`. `instance/` (gitignored) holds only
+when the daily jobs last ran and the inbox's last check.
 
 ## Tests
 
-```bash
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest
-```
+From the repo root: `.venv/bin/python -m pytest -q apps/leadpursuit/tests`
 
 No network and an isolated temporary database: the board, stages, logging,
-history editing and follow-ups, the database upgrades, spreadsheet
+history editing and follow-ups, Discover, Duet's inbox, spreadsheet
 parsing and import, and every page rendering.

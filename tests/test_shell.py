@@ -12,7 +12,7 @@ from core.db import db
 
 NAV = [("Today", "/"), ("LeadPursuit", "/leadpursuit"), ("DreamList", "/dreamlist/"), ("TailorKit", "/tailorkit/resume/"), ("AutoApply", "/autoapply/swipe")]
 
-# A page of each app, the nav item it marks, its forced theme, and its own tabs (kept at the top).
+# A page of each app, the nav item it marks, its forced theme (none since Phase 1c), and its own tabs (kept at the top).
 PAGES = [
     ("/", "/", None, []),
     ("/autoapply/swipe", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),

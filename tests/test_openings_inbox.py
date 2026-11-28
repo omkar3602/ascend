@@ -1,4 +1,4 @@
-"""Red 1b (#40), done when: a day's Duet openings appear under Saved with no download or
+"""Red 1b (#40), done when: a day's Duet openings appear under To apply with no download or
 upload by you, with no duplicates."""
 import json
 import pathlib

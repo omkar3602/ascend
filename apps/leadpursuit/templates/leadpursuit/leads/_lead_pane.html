@@ -114,7 +114,7 @@
       </div>
       <button class="btn btn-secondary" type="submit">Save details</button>
     </form>
-    <form class="lead-form" method="post" action="{{ url_for('leads.delete', contact_id=c.id) }}" data-confirm="Delete {{ c.display_name }}, their history, and any drafts to them?">
+    <form class="lead-form" method="post" action="{{ url_for('leads.delete', contact_id=c.id) }}" data-confirm="Delete {{ c.display_name }} and their history?">
       <button class="btn btn-secondary btn-danger" type="submit">Delete lead</button>
     </form>
   </details>

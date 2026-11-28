@@ -47,7 +47,7 @@ class Company(db.Model):
 class JobPosting(db.Model):
     """One job posting, wherever it came from: AutoApply's sources (Simplify,
     JobRight, the Tsenta feed, ...), LeadPursuit's spreadsheet imports and
-    hand-added roles, and later DreamList's openings. Merges AutoApply's Job
+    hand-added roles, and DreamList's openings. Merges AutoApply's Job
     posting fields with LeadPursuit's JobOpening; AutoApply's job ids are kept.
 
     A posting is only a posting. Whether anything is applying to it is in
@@ -121,7 +121,7 @@ class Application(db.Model):
     """A posting one lane is applying to. channel "auto" rows carry
     AutoApply's state for each posting it pulled (status new, queued,
     applying, applied, ...; Tsenta's ids); "manual" rows are DreamList's
-    board, from red 2. One row per posting and channel."""
+    board. One row per posting and channel."""
 
     __tablename__ = "applications"
     __table_args__ = (db.UniqueConstraint("posting_id", "channel", name="uq_application_posting_channel"),)

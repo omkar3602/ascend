@@ -2,7 +2,7 @@
 
 Tsenta's MCP endpoint takes OAuth 2.1 bearer tokens (authorization code + PKCE,
 refresh tokens, public client, dynamic registration - checked 2026-11-25), and
-offers no static API key. So: run tools/tsenta_login.py ONCE; it stores the
+offers no static API key. So: run apps/autoapply/tools/tsenta_login.py ONCE; it stores the
 tokens in instance/tsenta_oauth.json (git-ignored, mode 600). From then on this
 module refreshes access tokens by itself.
 
@@ -36,7 +36,7 @@ import httpx2
 from mcp.client.auth import OAuthClientProvider
 from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthMetadata, OAuthToken
 
-LOGIN_COMMAND = ".venv/bin/python tools/tsenta_login.py"
+LOGIN_COMMAND = ".venv/bin/python apps/autoapply/tools/tsenta_login.py"
 EXPIRY_SKEW_S = 60          # treat a token as expired a minute early
 CLIENT_NAME = "AutoApply (personal scheduler)"
 

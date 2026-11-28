@@ -1,4 +1,4 @@
-// The reminders bell, on any page: every button with class "as-notif-btn"
+// The notifications bell (on Settings): every button with class "as-notif-btn"
 // turns this device's notifications on or off. One subscription per device
 // covers every app (core/push.py).
 (function () {
@@ -24,7 +24,7 @@
   function setState(subscribed) {
     buttons.forEach((btn) => {
       btn.textContent = subscribed ? "🔔" : "🔕";
-      btn.title = subscribed ? "Reminders are on for this device - tap to turn them off" : "Turn on reminders for this device";
+      btn.title = subscribed ? "Notifications are on for this device - tap to turn them off" : "Turn on notifications for this device";
       btn.setAttribute("aria-label", btn.title);
       btn.dataset.subscribed = subscribed ? "1" : "0";
     });
@@ -62,7 +62,7 @@
       .then(() => setState(true))
       .catch((err) => {
         console.error("push subscribe failed", err);
-        alert("Couldn't turn on reminders: " + (err && err.message ? err.message : err));
+        alert("Couldn't turn on notifications: " + (err && err.message ? err.message : err));
       });
   }
 

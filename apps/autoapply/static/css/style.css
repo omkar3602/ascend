@@ -425,7 +425,7 @@
 .status-apply_failed { background: var(--as-error-fill); color: var(--as-error); }
 .history-detail { color: var(--muted); font-size: 13px; max-width: 320px; }
 
-/* Phone layout: two rows. Brand + the gear/bell on top; under them the
+/* Phone layout: two rows. Brand + the sliders icon on top; under them the
    tabs as one full-width strip that scrolls sideways. (The desktop
    .tabs flex-wrap otherwise stacks 7 tabs into a 4-row, ~150px header.) */
 @media (max-width: 640px) {

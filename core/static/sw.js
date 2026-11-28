@@ -32,7 +32,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Reminders and run summaries sent by the server (core push). The payload is
+// The 10 AM summary and the other pushes sent by the server (core/push.py). The payload is
 // JSON: {title, body, url}.
 self.addEventListener("push", (event) => {
   let data = {};

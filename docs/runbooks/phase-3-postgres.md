@@ -1,5 +1,7 @@
 # Phase 3: move the live data to Postgres
 
+**Done Nov 27, 2026; kept as a record and for the rollback.** What has changed since: `DRY_RUN` is gone (live or dry run is "Apply for real" in Settings, #52), so the `DRY_RUN` lines below no longer apply.
+
 After the `phase-3-core` PR is merged. From Phase 3 on, the code needs one database named by `DATABASE_URL`; it won't start without it. So Postgres and the copy come **before** the service restarts on the new code. The two SQLite files are only read, never changed: they stay the rollback.
 
 Run outside 6 AM to 11 PM, after that hour's pass has finished (check `./ascend logs`). It takes about 10 minutes, most of it the Postgres install.
@@ -33,7 +35,7 @@ DATABASE_URL=postgresql+psycopg://localhost/ascend
 ## 3. Build the schema and copy the data
 
 ```bash
-AUTOAPPLY_NO_BACKGROUND=1 .venv/bin/flask --app app db upgrade              # empty schema, revision 0003_one_database
+.venv/bin/flask --app app db upgrade                                         # empty schema, revision 0003_one_database
 .venv/bin/python tools/copy_to_one_database.py --dry-run                     # copies, checks every count, rolls back
 .venv/bin/python tools/copy_to_one_database.py                               # the real copy, same output
 ```

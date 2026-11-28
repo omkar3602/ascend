@@ -1,6 +1,5 @@
 """Azure OpenAI client + the structured-output helper every model call in
-this app uses (reading a base resume, tailoring, shortening). Adapted from
-leads-tracker/services/llm.py.
+this app uses (reading a base resume, tailoring, shortening, reachout drafts).
 
 Every call goes to one Azure deployment (AZURE_OPENAI_* in .env), so usage
 is billed to your Azure subscription's credits. Azure is called through its
@@ -186,7 +185,7 @@ def complete_json(system, user_content, schema_cls, max_tokens=4000, temperature
 
 
 if __name__ == "__main__":
-    # Connection check: .venv/bin/python -m services.llm
+    # Connection check, from the repo root: .venv/bin/python -m apps.tailorkit.services.llm
     from pydantic import BaseModel
 
     class _Ping(BaseModel):

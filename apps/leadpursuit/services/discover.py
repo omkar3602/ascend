@@ -1,9 +1,8 @@
 """Discover (build plan yellow 1): each day's spreadsheet becomes a review queue.
 
-/import's confirm step files the rows under a day (today by default) instead of
-putting them on the board. On the Discover tab each row is kept or dismissed:
-Keep runs the same "Add to leads" code /import always used
-(services/add_to_board.py), for that one row. Decisions are stored, so they
+The leads inbox and Import a list file the rows under a day. On the Discover tab
+each row is kept or dismissed: Keep puts it on the board
+(services/add_to_board.py). Decisions are stored, so they
 survive a reload, and re-uploading a day's file adds only rows it didn't have.
 """
 from datetime import date, datetime
@@ -94,7 +93,7 @@ def _row(candidate):
 def keep(candidates):
     """Put rows on the board under To reach out (the company, its opening and the
     person). Rows from the same upload go in together, grouped by company and
-    opening exactly as /import's confirm step grouped them."""
+    opening by import_sheet.group_rows."""
     todo = [c for c in candidates if c.status != CANDIDATE_KEPT]
     by_upload = {}
     for c in todo:

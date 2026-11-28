@@ -1,5 +1,5 @@
-/* Pages built on the design tokens alone: Today and the DreamList
-   placeholder (core/shell.html). The tokens and the sidebar / bottom bar are
+/* Pages built on the design tokens alone: Today and the Settings
+   page (core/shell.html). The tokens and the sidebar / bottom bar are
    in shell.css; this file is only loaded on these pages. */
 
 body.as-body {
@@ -41,7 +41,7 @@ h1, h2 { font-family: var(--as-font-heading); font-weight: 700; margin: 0; }
 .page-head h1 { font-size: 40px; }
 .title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .title-actions { display: flex; gap: 8px; }
-/* The reminders bell (core/static/push.js shows it once it knows the state). */
+/* The notifications bell (core/static/push.js shows it once it knows the state). */
 .bell { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--as-button-border); background: var(--as-card); font-size: 20px; cursor: pointer; }
 .bell:hover { border-color: var(--as-accent); }
 

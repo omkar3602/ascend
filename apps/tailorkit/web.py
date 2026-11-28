@@ -1,7 +1,6 @@
-"""TailorKit (Resume Tailor) inside Ascend: a job description + your
-instructions + your base resume in, a one-page tailored PDF out. Its pages are
-under /tailorkit/resume (the Resume tab; Reachout comes with red 3) and its
-static files at /tailorkit/static. See README.md; the root
+"""TailorKit inside Ascend: a job description + your instructions + your base
+resume in, a one-page tailored PDF out. Its pages are under /tailorkit/resume
+(the Resume tab) and /tailorkit/reachout (the Reachout tab), and its static files at /tailorkit/static. See README.md; the root
 app.py calls init_app()."""
 import json
 import os

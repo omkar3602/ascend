@@ -3,8 +3,8 @@ which sources feed swipe mode) - same key-value-JSON-file shape as
 automation/schedule_state.py, kept in a separate file since these aren't
 scheduler state.
 
-Read and written through routes/settings.py, which every page's gear icon
-talks to (templates/base.html) - a deliberate server-side choice over
+Read and written through routes/settings.py, which Swipe mode's sliders icon
+talks to (templates/autoapply/base.html) - a deliberate server-side choice over
 localStorage: this app is used from more than one device (laptop,
 phone over tailscale), and localStorage is per-browser, so a preference
 set on one device would never show up on the other.

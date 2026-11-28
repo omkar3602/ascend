@@ -1,19 +1,20 @@
-> **Now part of Ascend** (Phase 1, Nov 2026): this app is TailorKit, served at `/resume` by the one app in the repo root. Start it with `./ascend` from the repo root and keep secrets in the root `.env`; run tools and tests from the repo root. Sections below about `./resumetailor`, its own venv, port 8002 and URL_PREFIX describe the setup before the merge.
+# TailorKit
 
-# Resume Tailor
+Part of [Ascend](../../README.md): its pages are under `/tailorkit`, with two tabs, **Resume** and **Reachout**. Setup,
+`./ascend` and the one `.env` are described in the root README. Paths below are from this folder; run tests from
+the repo root.
 
-The third app in the job-automation suite, next to [auto-apply](../auto-apply)
-(applying) and [leads-tracker](../leads-tracker) (lead tracking). It takes your
+The Resume tab takes your
 base resume (the Software Engineer one), a job description and your own instructions, and turns
 them into a **one-page PDF** tailored to that job. Use the PDF to apply by
-hand.
+hand. The Reachout tab drafts a LinkedIn note or email to one person about one role, using only facts
+from the base resume; you send it yourself.
 
-Lightweight on purpose: no database, no background service beyond the web
-app itself. Flask, Jinja, an **Azure OpenAI** deployment for the model (billed
+It uses an **Azure OpenAI** deployment for the model (billed
 to your Azure credits), **python-docx** for the Word file and
 **LibreOffice** to turn it into the PDF. The output copies your base resume's
 layout (Calibri, centered name, uppercase section rules, right-aligned
-dates), so a tailored resume looks like your own.
+dates), so a tailored resume looks like your own. The website queues a run and the worker runs it.
 
 ## How a resume gets made
 
@@ -43,7 +44,8 @@ dates), so a tailored resume looks like your own.
 
 Each run is a folder in `instance/outputs/<id>/` holding `job.json`,
 `base.json`, `resume.json`, `resume.docx` and `resume.pdf`. The History list
-reads those folders. Downloads are named `Your_Name_Company.pdf`, and the
+reads those folders; each run also has a `resume_versions` row in the suite's database, which is the
+queue and lets other apps find it. Downloads are named `Your_Name_Company.pdf`, and the
 Word original (`Your_Name_Company.docx`) is downloadable too. The PDF is
 converted from that same .docx, so the two match.
 
@@ -57,21 +59,15 @@ call, so an edit takes effect on the next resume without a restart.
 | [`prompts/tailor.md`](prompts/tailor.md) | The main system prompt: the honesty rules, how to rework bullets, skills and bold, the one-page budget, and what to report back |
 | [`prompts/shorten.md`](prompts/shorten.md) | Trimming a draft that ran past one page |
 | [`prompts/extract.md`](prompts/extract.md) | Turning a base resume PDF's text into structured JSON, verbatim |
+| [`prompts/reachout.md`](prompts/reachout.md) | The Reachout tab's LinkedIn notes and emails |
 
 The JSON shape every call returns is in `services/schema.py`.
 
 ## Setup
 
-Needs **Python 3.12** (Homebrew) and **LibreOffice**
+Besides the suite's own setup it needs **LibreOffice**
 (`brew install --cask libreoffice`; set `SOFFICE` in `.env` if it isn't at
 `/Applications/LibreOffice.app/Contents/MacOS/soffice`).
-
-```bash
-cd resume-tailor
-/opt/homebrew/bin/python3.12 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env          # add your Azure endpoint and key
-```
 
 Its settings are in the one `.env` at the Ascend repo root: the TailorKit part of `.env.example` lists them
 (`AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY` are needed; the endpoint works with or without `/openai/v1`).
@@ -83,40 +79,23 @@ Its settings are in the one `.env` at the Ascend repo root: the TailorKit part o
 2. **Models → gpt-6.1-sol → Deploy → Global Standard.** The deployment's name
    goes in `AZURE_OPENAI_DEPLOYMENT` if you change it from `gpt-6.1-sol`.
 3. Copy the endpoint and key from the project's overview page into `.env`.
-4. Check the connection (one tiny call):
-   `.venv/bin/python -m services.llm` should print `Connected: True`.
+4. Check the connection (one tiny call), from the repo root:
+   `.venv/bin/python -m apps.tailorkit.services.llm` should print `Connected: True`.
 
 Calls use the `/openai/v1` endpoint with `max_completion_tokens`; if the
 deployment rejects `temperature` (reasoning models only take the default),
 the app drops it automatically.
-
-## Run
-
-```bash
-./resumetailor start      # launchd service on http://localhost:8002
-./resumetailor restart    # after code or .env changes
-./resumetailor status | logs | stop
-./resumetailor serve      # phone access: tailscale serve --set-path=/resume 8002
-```
-
-On the tailnet it lives at `https://<your-mac>.<tailnet>.ts.net/resume`,
-beside auto-apply at `/` and leads-tracker at `/leads`.
 
 ## Base resume
 
 There is one base resume: the Software Engineer resume, at
 `instance/base_resume/<file>.pdf`. Every tailored resume starts from it.
 The Resume tab names it under "Tailor a resume"; **Manage** there opens
-its page, which shows it and lets you replace the PDF. It's a
-copy of the one in leads-tracker's library, so replacing one doesn't replace
-the other.
+its page, which shows it and lets you replace the PDF. It's the suite's only copy.
 
 ## Tests
 
-```bash
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/pytest
-```
+From the repo root: `.venv/bin/python -m pytest -q apps/tailorkit/tests`
 
 No network and no key needed, and they use a fictional candidate in a
 temporary instance folder. The model calls are stubbed. LibreOffice PDF

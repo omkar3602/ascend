@@ -1,5 +1,5 @@
-"""Phase 1b: AutoApply's web push, shared through core/push.py, with
-LeadPursuit's morning follow-up reminder on top. One subscription per device."""
+"""Phase 1b: AutoApply's web push, shared through core/push.py, and the
+once-a-day jobs (core/daily.py). One subscription per device."""
 import os
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -124,4 +124,4 @@ def test_the_bell_is_on_settings_and_every_page_loads_it(client):
     for path in ("/", "/autoapply/swipe", "/leadpursuit", "/tailorkit/resume/", "/dreamlist/"):
         assert '<script src="/core/static/push.js"></script>' in client.get(path).get_data(as_text=True), path
     assert client.get("/core/static/push.js").status_code == 200
-    assert "as-notif-btn" not in client.get("/autoapply/swipe").get_data(as_text=True)  # Phase 1d: the bell lives on Today only
+    assert "as-notif-btn" not in client.get("/autoapply/swipe").get_data(as_text=True)  # the bell lives on Settings only

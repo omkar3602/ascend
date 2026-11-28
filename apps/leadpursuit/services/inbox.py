@@ -23,7 +23,7 @@ and the sheet's own headers ("Opening title"); headers are matched loosely.
 A file is known by its name and git sha, not its folder, so files that moved
 from inbox/ to leads/ (#81) aren't read again.
 
-An .xlsx or .csv in the folder works too (first sheet only, as on /import).
+An .xlsx or .csv in the folder works too (first sheet only, as in Import a list).
 """
 import json
 import logging
@@ -55,7 +55,7 @@ def list_files():
 
 
 def parse_json(data):
-    """The JSON rows as /import's ParsedSheet: the keys become the header row."""
+    """The JSON rows as the import's ParsedSheet: the keys become the header row."""
     try:
         doc = json.loads(data.decode("utf-8-sig"))
     except (UnicodeDecodeError, ValueError) as exc:

@@ -4,7 +4,7 @@
     AutoApply    /autoapply    apps/autoapply
     LeadPursuit  /leadpursuit  apps/leadpursuit
     TailorKit    /tailorkit    apps/tailorkit    plus its PDFs and .docx files in apps/tailorkit/instance/
-    DreamList    /dreamlist    apps/dreamlist    a placeholder page until Phase 5
+    DreamList    /dreamlist    apps/dreamlist
 
 Since Phase 3 every app shares one database, named by DATABASE_URL in .env
 (Postgres for the service, for example postgresql+psycopg://localhost/ascend).
@@ -12,9 +12,9 @@ The shared tables (companies, job postings, applications, resume versions) are
 in core/models.py.
 
 `python app.py` runs the website (launchd agent com.ascend.server). Since
-Phase 4 the background work (AutoApply's apply worker, reminder and hourly
-scheduler, LeadPursuit's morning reminder, TailorKit's tailoring runs) runs in
-a second process, `python worker.py` (com.ascend.worker), so restarting the
+Phase 4 the background work (AutoApply's apply worker and hourly scheduler,
+Duet's two inboxes, the nightly clean-up of dismissed leads, the 10 AM summary,
+TailorKit's tailoring runs) runs in a second process, `python worker.py` (com.ascend.worker), so restarting the
 website never interrupts an apply pass or a tailoring run. Both are started
 by ./ascend. Tests and tools call create_app(apps=[...]) to build only the
 app they need, with no background work.
@@ -96,9 +96,8 @@ def engine_options(url):
 def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
     """apps picks which apps to mount (all of them by default).
 
-    background=True starts every app's background work (AutoApply's apply
-    worker, reminder and hourly scheduler; LeadPursuit's morning reminder;
-    TailorKit's tailoring queue). Only worker.py does that, so the website,
+    background=True starts every app's background work (listed at the top of
+    this file). Only worker.py does that, so the website,
     tools, tests and `flask db ...` commands never start a second scheduler
     next to the running worker.
     config_overrides is applied last; tests use it to point

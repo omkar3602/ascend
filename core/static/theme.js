@@ -1,4 +1,4 @@
-// The light/dark toggle on Today. Until it's used, every page follows the
+// The light/dark toggle on Settings. Until it's used, every page follows the
 // system. Once used, the choice is saved on this device ("ascend-theme" in
 // localStorage) and every page applies it before drawing (core/macros.html).
 (function () {

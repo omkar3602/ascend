@@ -1,8 +1,8 @@
 """The leads board: everyone you're talking to, by stage.
 
-Every lead is a person at a company (a Contact). Stage, via, follow-up date
-and the activity log are all kept up to date by hand - nothing here reads
-your mail. A company with nobody on file yet waits under "To reach out" as a
+Every lead is a person at a company (a Contact). Stage, via and the activity
+log are kept up to date by hand - nothing here reads your mail. The follow-up
+date comes from the history, and a due lead moves to Follow up on its own. A company with nobody on file yet waits under "To reach out" as a
 company card until you add a person.
 """
 import hashlib

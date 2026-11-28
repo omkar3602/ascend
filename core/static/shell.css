@@ -6,7 +6,7 @@
    with its own unprefixed variables (--text, --border, --ink...) and classes.
 
    Theme: light ("Original") by default, dark ("Midnight") when the system is.
-   Today's light/dark toggle (Phase 1d, core/static/theme.js) overrides that on
+   The light/dark toggle on Settings (core/static/theme.js) overrides that on
    every page with class="as-theme-light" or "as-theme-dark" on <html>. */
 
 :root,
@@ -49,7 +49,7 @@
   --as-bar-current: #2F6FED;
 }
 
-/* Midnight: when the system is dark (unless Today's toggle chose light), and
+/* Midnight: when the system is dark (unless the toggle chose light), and
    when the toggle chose dark. Written twice because CSS can't share one block
    between a media query and a class; keep the two in step. */
 @media (prefers-color-scheme: dark) {
