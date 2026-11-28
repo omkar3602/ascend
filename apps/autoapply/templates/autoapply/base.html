@@ -12,7 +12,7 @@
   {{ shell.sidebar("autoapply") }}
   <div class="as-page">
   <header class="topbar">
-    <div class="brand">AutoApply</div>
+    <div class="brand as-with-logo">{{ shell.app_logo("autoapply", 24) }}AutoApply</div>
     <nav class="tabs">
       <a class="tab-link {% if request.blueprint == 'swipe' %}active{% endif %}"
          href="{{ url_for('swipe.swipe') }}">Swipe mode</a>

@@ -1,9 +1,10 @@
 {% extends "dreamlist/base.html" %}
+{%- import "core/macros.html" as shell with context -%}
 {% block title %}Applied by hand{% endblock %}
 {% block content %}
 <header class="dl-head">
   <div>
-    <p class="dl-eyebrow">DreamList</p>
+    <p class="dl-eyebrow as-with-logo">{{ shell.app_logo("dreamlist", 18) }}DreamList</p>
     <h1>Applied by hand</h1>
   </div>
   <div class="dl-head-actions">

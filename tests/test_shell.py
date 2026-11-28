@@ -117,3 +117,16 @@ def test_the_runs_page_has_the_mockups_summary_and_no_new_controls(client):
     assert "Hourly runs" in html and "applied today" in html and "Next run" in html and "Waiting on you" in html
     assert "Why jobs were skipped" in html
     assert "Run now" not in html and "Pause" not in html  # Phase 1c restyles; it adds no controls
+
+
+@pytest.mark.parametrize("path, key", [("/autoapply/swipe", "autoapply"), ("/leadpursuit", "leadpursuit"),
+                                       ("/dreamlist/", "dreamlist"), ("/tailorkit/resume/", "tailorkit")])
+def test_each_app_shows_its_logo_in_the_sidebar_and_before_its_name(client, path, key):
+    html = client.get(path).get_data(as_text=True)
+    sidebar = _between(html, 'class="as-sidebar"')
+    for app in ("autoapply", "leadpursuit", "dreamlist", "tailorkit"):
+        assert sidebar.count(f"as-app-logo-{app}") == 1, app
+    after_sidebar = html[html.index("</nav>", html.index('class="as-sidebar"')):]
+    head = after_sidebar[after_sidebar.index("as-with-logo"):]
+    assert head.index(f"as-app-logo-{key}") < head.index("</svg>") < head.index({"autoapply": "AutoApply", "leadpursuit": "LeadPursuit",
+                                                                                   "dreamlist": "DreamList", "tailorkit": "TailorKit"}[key])

@@ -42,3 +42,9 @@ Sidebar and bottom-bar items stay neutral; only labels and headings use app colo
 ## Logo
 - `ascend-logo.svg`: the mark for light backgrounds
 - `ascend-icon.svg`: the app icon (PWA manifest, favicon); export 192 and 512 px PNGs from it
+
+## App logos (issue #55)
+- Each app has a tile in its app colour with a white line glyph (`app_logo` in `core/templates/core/macros.html`): AutoApply a cursor clicking, LeadPursuit a person with an arrow, DreamList a rocket, TailorKit a page with a pen.
+- AutoApply's glyph is the page colour, since its tile is navy in light and near-white in dark.
+- In the sidebar (navy in both themes) the tiles always use the dark-theme app colours.
+- Shown before each app's name in the sidebar, its navbar, and DreamList's page heading. The phone's bottom bar keeps its line icons.

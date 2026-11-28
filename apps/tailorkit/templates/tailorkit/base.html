@@ -12,7 +12,7 @@
 {{ shell.sidebar("tailorkit") }}
 <div class="as-page">
 <header class="topbar">
-  <a class="brand" href="{{ url_for('tailorkit.index') }}">TailorKit</a>
+  <a class="brand as-with-logo" href="{{ url_for('tailorkit.index') }}">{{ shell.app_logo("tailorkit", 24) }}TailorKit</a>
   <nav class="tabs">
     <a class="tab-link {% if request.endpoint in ('tailorkit.index', 'tailorkit.show_job', 'tailorkit.view_pdf', 'tailorkit.library_page') %}active{% endif %}" href="{{ url_for('tailorkit.index') }}">Resume</a>
     <a class="tab-link {% if request.endpoint and request.endpoint.startswith('tailorkit.reachout') %}active{% endif %}" href="{{ url_for('tailorkit.reachout_page') }}">Reachout</a>
