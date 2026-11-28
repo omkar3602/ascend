@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, redirect, url_for
 
 from apps.leadpursuit import config
-from apps.leadpursuit.services import follow_ups, inbox
+from apps.leadpursuit.services import discover, follow_ups, inbox
 from apps.leadpursuit.routes import PREFIX, register_blueprints
 from core import web as core_web
 from core.daily import DailyJob
@@ -26,6 +26,12 @@ def board_with_slash():
     return redirect(url_for("leads.board"))
 
 
+def _delete_dismissed(app):
+    start_of_today = datetime.now(DISPLAY_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    gone = discover.delete_dismissed(start_of_today.astimezone(timezone.utc).replace(tzinfo=None))
+    app.logger.info("[dismissed cleanup] deleted %d dismissed %s", gone, "lead" if gone == 1 else "leads")
+
+
 def init_app(app, background):
     # The schema is managed by migrations/ (flask db upgrade), not at startup.
     # What LeadPursuit offers the other apps (DreamList's referral picker).
@@ -41,6 +47,11 @@ def init_app(app, background):
         # The morning follow-up reminder, through the suite's push (core/push.py).
         DailyJob("follow-up reminder", hour=follow_ups.REMINDER_HOUR, minute=follow_ups.REMINDER_MINUTE,
                  tz=DISPLAY_TZ, state_file=state_file, job=follow_ups.send_reminder).start(app)
+        # #67: after 11:59 PM, the day's dismissed leads are deleted for good.
+        # Runs at midnight (or on waking, if the Mac slept through it) and only
+        # takes rows dismissed before today began, so a late run spares today's.
+        DailyJob("dismissed cleanup", hour=0, minute=0, tz=DISPLAY_TZ, state_file=state_file,
+                 job=lambda: _delete_dismissed(app)).start(app)
         # Phase 4b: Claude Duet's daily file from the leads inbox repo, into Discover.
         # Once a day after Duet's 9 AM run (#41); a Mac asleep at that time
         # checks on waking, and every imported file is recorded, so none twice.

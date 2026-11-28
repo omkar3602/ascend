@@ -74,7 +74,7 @@ Datadog,Data Engineer,,,,,"></textarea>
       </a>
       {% endfor %}
     </nav>
-    <p class="dv-note">Keep sends a lead to the board under To reach out.</p>
+    <p class="dv-note">Keep sends a lead to the board under To reach out. Dismissed leads are deleted at midnight.</p>
   </div>
 
   <form method="post" action="{{ url_for('discover.decide') }}">
@@ -99,7 +99,7 @@ Datadog,Data Engineer,,,,,"></textarea>
             <span class="dv-chip dv-chip-kept">Kept</span>
             {% if c.contact_id %}<a class="btn btn-secondary" href="{{ url_for('leads.lead', contact_id=c.contact_id) }}">Open lead</a>{% elif c.company_id %}<a class="btn btn-secondary" href="{{ url_for('companies.detail', company_id=c.company_id) }}">Open company</a>{% endif %}
             {% else %}
-            <span class="dv-chip">Dismissed</span> <button class="dv-restore" type="submit" name="action" value="restore:{{ c.id }}">Restore</button>
+            <span class="dv-chip" title="Deleted at midnight">Dismissed</span> <button class="dv-restore" type="submit" name="action" value="restore:{{ c.id }}">Restore</button>
             {% endif %}
           </td>
         </tr>

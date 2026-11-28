@@ -100,6 +100,16 @@ def dismiss(candidate):
         candidate.decided_at = datetime.utcnow()
 
 
+def delete_dismissed(before_utc):
+    """#67: dismissed rows are kept only until the end of the day they were
+    dismissed. Deletes every row dismissed before `before_utc` (naive UTC:
+    the start of today, New York time) for good. Returns how many."""
+    gone = (Candidate.query.filter(Candidate.status == CANDIDATE_DISMISSED, Candidate.decided_at < before_utc)
+            .delete(synchronize_session=False))
+    db.session.commit()
+    return gone
+
+
 def restore(candidate):
     if candidate.status == CANDIDATE_DISMISSED:
         candidate.status = CANDIDATE_PENDING
