@@ -26,8 +26,8 @@
 #   TSENTA_MCP_TOKEN=...   optional static Tsenta token (normally the one-time
 #                          browser sign-in in apps/autoapply/instance/tsenta_oauth.json)
 #   PORT=8000              the one port (default 8000)
-# Secrets (Azure key, SECRET_KEY, RESUME_EMAILS, DATABASE_URL...) live in .env at the repo
-# root, never in the plist.
+# Secrets and settings live in .env at the repo root (.env.example lists them all),
+# never in the plist.
 #
 # The launchd plist is generated from this script's own location, so moving
 # the project directory just works - re-run `start` and it rewrites itself.
