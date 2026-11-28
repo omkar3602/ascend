@@ -10,7 +10,7 @@ in the same shape as the leads file (#81):
 Once a day (LEADS_INBOX_AT, 9:55 AM by default) the worker reads each file it
 hasn't seen, through Import openings' own code (imports.import_openings):
 target companies only, AutoApply's role rules, and no duplicates (the same
-link is the same card). New openings go under Saved. Each file is recorded by
+link is the same card). New openings go under To apply. Each file is recorded by
 path and git sha in instance/openings_inbox.json, so a file imports once; a
 rewritten file (a new sha) is read again and adds only openings not seen yet.
 """

@@ -6,12 +6,20 @@
   <title>{% block title %}DreamList{% endblock %} · Ascend</title>
   <link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('dreamlist.static', filename='dreamlist.css') }}">
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='kanban.css') }}">
 </head>
 <body>
 <div class="as-frame">
   {{ shell.sidebar("dreamlist") }}
   <div class="as-page">
-  <main class="content dl-content">
+  <header class="topbar">
+    <a class="brand as-with-logo" href="{{ url_for('dreamlist.index') }}">{{ shell.app_logo("dreamlist", 24) }}DreamList</a>
+    <nav class="tabs">
+      <a class="tab-link {% if request.endpoint != 'dreamlist.import_openings' %}active{% endif %}" href="{{ url_for('dreamlist.index') }}">Board</a>
+      <a class="tab-link {% if request.endpoint == 'dreamlist.import_openings' %}active{% endif %}" href="{{ url_for('dreamlist.import_openings') }}">Import openings</a>
+    </nav>
+  </header>
+  <main class="content dl-content {% block content_class %}{% endblock %}">
     {{ shell.off_banner("dreamlist") }}
     {% with flashes = get_flashed_messages(with_categories=true) %}{% if flashes %}
     <div class="flashes">{% for category, text in flashes %}<div class="flash flash-{{ category }}">{{ text }}</div>{% endfor %}</div>
@@ -22,6 +30,7 @@
 </div>
 {{ shell.bottombar("dreamlist") }}
 {{ shell.scripts() }}
+<script src="{{ url_for('core.static', filename='kanban.js') }}" defer></script>
 <script src="{{ url_for('dreamlist.static', filename='dreamlist.js') }}" defer></script>
 </body>
 </html>

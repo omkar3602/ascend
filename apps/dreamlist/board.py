@@ -1,5 +1,5 @@
 """The DreamList board (build plan red 2): one card per role you apply to by
-hand, from Saved to Applied and on. A card is an application with channel
+hand, from To apply to Applied and on. A card is an application with channel
 "manual" on a job posting (both core tables); every move is logged in
 application_activities."""
 from datetime import datetime, timedelta
@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from apps.dreamlist.models import (
     ACT_NOTE,
     ACT_STAGE,
+    LEGACY_STAGES,
     NUDGE_AFTER_DAYS,
     STAGE_LABELS,
     STAGES,
@@ -24,16 +25,22 @@ def cards():
             .order_by(db.func.coalesce(Application.status_changed_at, Application.created_at).desc()).all())
 
 
+def stage_of(status):
+    """The stage a status is shown as: itself, what 0007 made of it, or the first."""
+    status = LEGACY_STAGES.get(status, status)
+    return status if status in STAGE_LABELS else STAGES[0][0]
+
+
 def columns():
-    """[(stage key, label, [cards])] in board order."""
-    by_stage = {key: [] for key, _ in STAGES}
+    """{stage key: [cards]}"""
+    by_stage = {key: [] for key, _, _ in STAGES}
     for card in cards():
-        by_stage.get(card.status, by_stage["saved"]).append(card)
-    return [(key, label, by_stage[key]) for key, label in STAGES]
+        by_stage[stage_of(card.status)].append(card)
+    return by_stage
 
 
 def add_opening(company, title, url="", location="", description="", posted_at=None):
-    """A role you'll apply to by hand: a posting and its card under Saved.
+    """A role you'll apply to by hand: a posting and its card under To apply.
     Returns (card, created). The same link twice is the same card."""
     company_row = companies.get_or_create(company)
     posting = None
@@ -57,10 +64,10 @@ def add_opening(company, title, url="", location="", description="", posted_at=N
 
 def move(card, stage, reason=""):
     """Move a card to another stage, logging it. Returns True if it moved."""
-    if stage == card.status or stage not in STAGE_LABELS:
+    if stage not in STAGE_LABELS or stage == stage_of(card.status):
         return False
     now = datetime.utcnow()
-    old = STAGE_LABELS.get(card.status, card.status)
+    old = STAGE_LABELS[stage_of(card.status)]
     card.status, card.status_changed_at = stage, now
     if stage == "applied" and card.applied_at is None:
         card.applied_at = now

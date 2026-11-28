@@ -114,7 +114,7 @@ CHANNEL_MANUAL = "manual"   # DreamList: you submit it on the company's site
 # posting AutoApply is still triaging ("new") or passed on ("passed").
 SENT_STATUSES = ("queued", "applying", "applied", "apply_failed", "needs_review")
 STATUS_LABELS = {"queued": "Queued", "applying": "Applying", "applied": "Applied", "apply_failed": "Apply failed",
-                 "needs_review": "Needs you", "new": "New", "passed": "Passed"}
+                 "needs_review": "Needs you", "new": "New", "passed": "Passed", "saved": "To apply"}
 
 
 class Application(db.Model):

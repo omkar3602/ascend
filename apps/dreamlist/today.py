@@ -12,7 +12,7 @@ def summary(now_utc=None):
     cards = board.cards()
     return {
         "built": True,
-        "to_apply": sum(1 for c in cards if c.status in ("saved", "tailoring")),
+        "to_apply": sum(1 for c in cards if board.stage_of(c.status) == "saved"),
         "applied": sum(1 for c in cards if c.applied_at is not None),
         "nudges": sum(1 for c in cards if board.nudge_due(c, now_utc)),
         "url": url_for("dreamlist.index"),
