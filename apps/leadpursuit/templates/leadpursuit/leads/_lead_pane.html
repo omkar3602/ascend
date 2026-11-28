@@ -7,7 +7,7 @@
       <div>
         <div class="pane-name">{{ c.display_name }}{% if c.title %} <span class="muted">· {{ c.title }}</span>{% endif %}</div>
         <div class="muted small">
-          <a href="{{ url_for('companies.detail', company_id=c.company_id) }}">{{ c.company.name }}</a>
+          <a href="{{ with_back(url_for('companies.detail', company_id=c.company_id), url_for('leads.lead', contact_id=c.id)) }}">{{ c.company.name }}</a>
           {% if c.email %} · <a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}
           {% if c.linkedin_url %} · <a href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% endif %}
         </div>
@@ -17,7 +17,7 @@
           {% if c.follow_up_due %}<span class="tag tag-warn">follow up due</span>{% elif c.follow_up_on %}<span class="muted small">follow up {{ c.follow_up_on.strftime('%b %-d') }}</span>{% endif %}
         </div>
         {% set reachout = app_url('tailorkit.reachout_page', lead=c.id) %}
-        {% if reachout %}<a class="btn btn-secondary pane-reachout" href="{{ reachout }}">Write reachout</a>{% endif %}
+        {% if reachout %}<a class="btn btn-secondary pane-reachout" href="{{ with_back(reachout, url_for('leads.lead', contact_id=c.id)) }}">Write reachout</a>{% endif %}
       </div>
     </div>
     <form class="lead-form stage-form" method="post" action="{{ url_for('leads.set_stage', contact_id=c.id) }}">
@@ -60,7 +60,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="muted small">No openings for {{ c.company.name }} yet. <a href="{{ url_for('companies.detail', company_id=c.company_id, add_role=1) }}">Add one</a></p>
+    <p class="muted small">No openings for {{ c.company.name }} yet. <a href="{{ with_back(url_for('companies.detail', company_id=c.company_id, add_role=1), url_for('leads.lead', contact_id=c.id)) }}">Add one</a></p>
     {% endif %}
   </section>
 

@@ -2,7 +2,7 @@
 {% block title %}{{ c.display_name }} · LeadPursuit{% endblock %}
 {% block content %}
 <div class="detail-page">
-  <a class="back-link" href="{{ url_for('leads.board') }}#col-{{ c.stage }}">← Leads</a>
+  {%- set back_to, back_name = back_link(url_for('leads.board') ~ '#col-' ~ c.stage, 'Leads') %}<a class="back-link" href="{{ back_to }}">← {{ back_name }}</a>
   {% include "leadpursuit/leads/_lead_pane.html" %}
 </div>
 {% endblock %}

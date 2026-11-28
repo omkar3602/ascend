@@ -40,6 +40,12 @@ def init_app(app, background):
     # What AutoApply offers the other apps: its role rules, so DreamList's import
     # lists only roles you'd actually apply to (build plan red 1).
     core_web.provide(app, "role_skip_reason", role_skip_reason)
+    # How its job page is named in another page's "←" link (#45).
+    def _job_name(source, job_id):
+        from apps.autoapply.models import Job
+        job = Job.query.filter_by(source=source, id=job_id).first()
+        return (f"{job.title} · {job.company}" if job.company else job.title) if job else None
+    core_web.back_label(app, "jobs.detail", _job_name)
 
     # A plist without DRY_RUN=false silently stops real applying, so say which
     # mode this process is in every time it starts.

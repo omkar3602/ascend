@@ -112,6 +112,11 @@ def reachout_log(draft_id):
 
 def init_app(app, background):
     app.register_blueprint(bp)
+    # How its pages are named in another page's "←" link (#45).
+    from core import web as core_web
+    core_web.back_label(app, "tailorkit.show_job", lambda job_id: (lambda j: (j.get("role") or j.get("company") or "Resume") if j else None)(jobs.load(job_id)))
+    core_web.back_label(app, "tailorkit.reachout_page", "Reachout")
+    core_web.back_label(app, "tailorkit.index", "Resume")
     if background:
         # The worker (worker.py), never the website: a website restart leaves runs alone.
         with app.app_context():

@@ -41,6 +41,13 @@ def init_app(app, background):
     core_web.provide(app, "log_outreach", log_outreach)
     app.register_blueprint(bp)
     register_blueprints(app)
+    # How its pages are named in another page's "←" link (#45).
+    from apps.leadpursuit.db import db
+    from apps.leadpursuit.models import Company, Contact
+    core_web.back_label(app, "leads.lead", lambda contact_id: getattr(db.session.get(Contact, contact_id), "display_name", None))
+    core_web.back_label(app, "companies.detail", lambda company_id: getattr(db.session.get(Company, company_id), "name", None))
+    core_web.back_label(app, "leads.board", "Leads")
+    core_web.back_label(app, "discover.index", "Discover")
 
     if background:
         state_file = os.path.join(config.INSTANCE_DIR, "daily_jobs.json")

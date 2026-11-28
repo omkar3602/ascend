@@ -2,7 +2,7 @@
 {% block title %}{{ company.name }} · LeadPursuit{% endblock %}
 {% block content %}
 <div class="company-page">
-  <a class="back-link" href="{{ url_for('leads.board') }}">← Leads</a>
+  {%- set back_to, back_name = back_link(url_for('leads.board'), 'Leads') %}<a class="back-link" href="{{ back_to }}">← {{ back_name }}</a>
 
   <header class="company-head">
     <span class="company-avatar company-avatar-lg">{{ company.name[0] | upper }}</span>
@@ -27,7 +27,7 @@
         {% if applications %}
         <ul class="suite-list">
           {% for a in applications %}
-          {% set job_page = app_url('jobs.detail', source=a.posting.source, job_id=a.posting_id) if a.channel == 'auto' else app_url('dreamlist.card', card_id=a.id) %}
+          {% set job_page = with_back(app_url('jobs.detail', source=a.posting.source, job_id=a.posting_id) if a.channel == 'auto' else app_url('dreamlist.card', card_id=a.id)) %}
           <li>
             <div class="suite-list-main">
               {% if job_page %}<a href="{{ job_page }}">{{ a.posting.title }}</a>{% elif a.posting.url %}<a href="{{ a.posting.url }}" target="_blank" rel="noopener">{{ a.posting.title }} ↗</a>{% else %}{{ a.posting.title }}{% endif %}
@@ -48,7 +48,7 @@
         {% if resumes %}
         <ul class="suite-list">
           {% for r in resumes %}
-          {% set run_page = app_url('tailorkit.show_job', job_id=r.run_id) %}
+          {% set run_page = with_back(app_url('tailorkit.show_job', job_id=r.run_id)) %}
           <li>
             <div class="suite-list-main">
               {% if run_page %}<a href="{{ run_page }}">{{ r.role or 'Resume' }}</a>{% else %}{{ r.role or 'Resume' }}{% endif %}
