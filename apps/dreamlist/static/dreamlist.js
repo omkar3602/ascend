@@ -1,7 +1,6 @@
 // DreamList: drag a card to another stage (laptop), and selects that save on change.
 (function () {
   let dragged = null;
-  const FLOATING = ".dl-add[open], .dl-info[open]";
   document.querySelectorAll(".dl-card[draggable]").forEach((card) => {
     card.addEventListener("dragstart", (e) => { dragged = card; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
     card.addEventListener("dragend", () => { card.classList.remove("dragging"); dragged = null; });
@@ -28,11 +27,11 @@
     if (lane) lanes.scrollLeft += lane.getBoundingClientRect().left - lanes.getBoundingClientRect().left - 16;
   }
 
-  // "Add an opening" and the "i" beside Target companies close on a click outside it, or Esc, like LeadPursuit's Add a lead (#49).
+  // "Add an opening" closes on a click outside it, or Esc, like LeadPursuit's Add a lead (#49).
   document.addEventListener("click", (e) => {
-    document.querySelectorAll(FLOATING).forEach((panel) => { if (!panel.contains(e.target)) panel.removeAttribute("open"); });
+    document.querySelectorAll(".dl-add[open]").forEach((panel) => { if (!panel.contains(e.target)) panel.removeAttribute("open"); });
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") document.querySelectorAll(FLOATING).forEach((panel) => panel.removeAttribute("open"));
+    if (e.key === "Escape") document.querySelectorAll(".dl-add[open]").forEach((panel) => panel.removeAttribute("open"));
   });
 })();

@@ -156,7 +156,7 @@ def test_pages_start_below_the_iphone_clock(client):
 def test_floating_panels_close_on_an_outside_click_or_esc(client):
     """#49: DreamList's Add an opening and a company page's + Add a person close like Add a lead."""
     dream = client.get("/dreamlist/static/dreamlist.js").get_data(as_text=True)
-    assert 'const FLOATING = ".dl-add[open], .dl-info[open]";' in dream and '"Escape"' in dream
+    assert 'querySelectorAll(".dl-add[open]")' in dream and '"Escape"' in dream
     assert "dreamlist.js" in client.get("/dreamlist/").get_data(as_text=True)
     leads = client.get("/leadpursuit/static/js/leads.js").get_data(as_text=True)
     assert 'var FLOATING_PANELS = ".add-menu[open], .inline-add[open]";' in leads and '"Escape"' in leads

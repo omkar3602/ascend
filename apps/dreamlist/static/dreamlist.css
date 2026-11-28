@@ -17,16 +17,6 @@
 .dl-content-board { max-width: none; padding: 24px; }
 .dl-board-head { align-items: center; }
 .dl-board-head h1 { margin: 0; font-size: 28px; }
-.dl-targets { display: inline-flex; align-items: center; gap: 6px; }
-/* The "i" beside Target companies: what the list does. */
-.dl-info { position: relative; }
-.dl-info summary { list-style: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--as-button-border);
-  border-radius: 50%; color: var(--as-body); font: italic 700 14px/1 Georgia, serif; cursor: pointer; position: relative; }
-.dl-info summary::-webkit-details-marker { display: none; }
-.dl-info summary::after { content: ""; position: absolute; inset: -8px; }
-.dl-info summary:hover, .dl-info[open] summary { border-color: var(--as-accent); color: var(--as-accent-text); }
-.dl-info p { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(280px, calc(100vw - 32px)); margin: 0; padding: 12px 14px;
-  background: var(--as-card); border: 1px solid var(--as-border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); font-size: 14px; line-height: 1.45; color: var(--as-ink); }
 
 /* The board, after LeadPursuit's (#98): five lanes sharing the width; a narrow
    window scrolls it sideways, with no scrollbar (#46). */
@@ -81,7 +71,6 @@
   .dl-board-head .btn { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
   .topbar { gap: 10px; }
   .topbar .tab-link { padding: 0 10px; }
-  .dl-info p { position: fixed; left: 16px; right: 16px; top: auto; width: auto; margin-top: 8px; }
   .dl-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; scrollbar-width: none; }
   .dl-chips::-webkit-scrollbar { display: none; }
   .dl-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--as-button-border); border-radius: 999px;

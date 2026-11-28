@@ -5,13 +5,7 @@
 <header class="dl-head dl-board-head">
   <h1>Applied by hand</h1>
   <div class="dl-head-actions">
-    <span class="dl-targets">
-      <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
-      <details class="dl-info">
-        <summary aria-label="What the target list does" title="What the target list does">i</summary>
-        <p>{{ target_note }}</p>
-      </details>
-    </span>
+    <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
     <details class="dl-add">
       <summary class="btn btn-primary">Add an opening</summary>
       <form class="dl-add-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">

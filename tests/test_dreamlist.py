@@ -194,17 +194,16 @@ def test_five_lanes_hold_the_seven_stages(client):
 
 
 def test_the_navbar_and_the_target_list_note(client):
-    """#98: the suite's navbar with two tabs; the target-list note is behind an "i" and on the Target companies page."""
+    """#98: the suite's navbar with two tabs; the target-list note is on the Target companies page only."""
     note = "AutoApply skips every company on your target list, so everything on this board was sent by you."
     for path, active in (("/dreamlist/", "Board"), ("/dreamlist/targets", "Board"), ("/dreamlist/import", "Import openings")):
         html = client.get(path).get_data(as_text=True)
         tabs = html[html.index('<nav class="tabs">'):].split("</nav>")[0]
         assert tabs.count("<a ") == 2 and f'active" href="{"/dreamlist/import" if active != "Board" else "/dreamlist/"}">{active}<' in tabs, path
     html = client.get("/dreamlist/").get_data(as_text=True)
-    info = html[html.index('class="dl-info"'):].split("</details>")[0]
-    assert note in info and html.count(note) == 1 and "dl-banner" not in html
+    assert note not in html and "dl-info" not in html and "dl-banner" not in html
     head = html[html.index('class="dl-head-actions"'):]
-    assert head.index("Target companies") < head.index("dl-info") < head.index("Add an opening")
+    assert head.index("Target companies") < head.index("Add an opening")
     assert note in client.get("/dreamlist/targets").get_data(as_text=True)
 
 
