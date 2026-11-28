@@ -4,7 +4,7 @@ merging. Since Phase 3 it also shows what the rest of the suite knows about
 the company: every posting, the applications sent (AutoApply's and, from red 2,
 DreamList's) and the resumes TailorKit tailored for it.
 
-Companies, contacts, and openings arrive from /import, Find startups, or the
+Companies, contacts, and openings arrive from /import, Discover, or the
 leads board. This module only reads and acts on what those created.
 """
 
@@ -132,7 +132,6 @@ def people_fragment(company_id):
 @companies_bp.route("/<int:company_id>/edit", methods=["POST"])
 def edit(company_id):
     """Name, website and careers page."""
-    from apps.leadpursuit.services import startup_search
 
     company = db.session.get(Company, company_id) or abort(404)
     name = " ".join((request.form.get("name") or "").split())
@@ -149,7 +148,7 @@ def edit(company_id):
         flash(f"{clash.name} already exists - merge into it instead (under More).", "error")
         return redirect(url_for("companies.detail", company_id=company.id))
     company.name, company.normalized_name = name, normalized
-    company.domain = startup_search.domain_of(website if "://" in website else f"https://{website}") if website else None
+    company.domain = dedupe.domain_of(website if "://" in website else f"https://{website}") if website else None
     company.careers_url = careers or None
     db.session.commit()
     flash("Saved.", "info")

@@ -9,8 +9,6 @@ from core.db import db
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    from apps.leadpursuit.services import startup_search
-    monkeypatch.setattr(startup_search, "_load", lambda: [])
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
     with app.app_context():
         db.create_all()
@@ -19,7 +17,7 @@ def client(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("path", ["/", "/autoapply/swipe", "/autoapply/jobs/jobright", "/autoapply/history",
                                   "/autoapply/history/auto", "/autoapply/history/auto/runs", "/autoapply/settings",
-                                  "/leadpursuit", "/leadpursuit/discover", "/leadpursuit/import", "/leadpursuit/startups",
+                                  "/leadpursuit", "/leadpursuit/discover", "/leadpursuit/import",
                                   "/dreamlist/", "/tailorkit/resume/", "/tailorkit/resume/library",
                                   "/autoapply/static/css/style.css", "/leadpursuit/static/css/style.css", "/tailorkit/static/style.css"])
 def test_every_app_answers_at_its_name(client, path):

@@ -1,17 +1,20 @@
+from flask import redirect, url_for
+
 from apps.leadpursuit.routes.companies import companies_bp
 from apps.leadpursuit.routes.discover import discover_bp
 from apps.leadpursuit.routes.imports import imports_bp
 from apps.leadpursuit.routes.leads import leads_bp
-from apps.leadpursuit.routes.startups import startups_bp
 
 # LeadPursuit lives under /leadpursuit (Phase 1d): the board is /leadpursuit, a
-# lead is /leadpursuit/<id>, and the rest are /leadpursuit/startups,
-# /leadpursuit/companies, /leadpursuit/import and /leadpursuit/discover. The old
-# /leads paths redirect (app.py).
+# lead is /leadpursuit/<id>, and the rest are /leadpursuit/companies,
+# /leadpursuit/import and /leadpursuit/discover. The old /leads paths redirect
+# (app.py). /leadpursuit/startups, the Find tab's YC directory, was removed in
+# Phase 7 (#42); its address goes to the board so old links still land.
 PREFIX = "/leadpursuit"
 
 
 def register_blueprints(app):
     app.register_blueprint(leads_bp, url_prefix=PREFIX)
-    for bp in (startups_bp, companies_bp, imports_bp, discover_bp):
+    for bp in (companies_bp, imports_bp, discover_bp):
         app.register_blueprint(bp, url_prefix=PREFIX + bp.url_prefix)
+    app.add_url_rule(PREFIX + "/startups", "leads.find_removed", lambda: redirect(url_for("leads.board")))

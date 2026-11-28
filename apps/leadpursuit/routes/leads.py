@@ -33,7 +33,7 @@ from apps.leadpursuit.models import (
     SearchRun,
     local_date,
 )
-from apps.leadpursuit.services import follow_ups, startup_search
+from apps.leadpursuit.services import dedupe, follow_ups
 from apps.leadpursuit.services import linkedin as linkedin_links
 from core import companies
 
@@ -171,7 +171,7 @@ def _company_named(name, website=""):
     company = companies.get_or_create(name)
     company.on_leads_board = True
     if website and not company.domain:
-        company.domain = startup_search.domain_of(website if "://" in website else f"https://{website}")
+        company.domain = dedupe.domain_of(website if "://" in website else f"https://{website}")
     return company
 
 

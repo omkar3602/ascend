@@ -18,8 +18,6 @@ from tests.dbutil import fresh_url
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    from apps.leadpursuit.services import startup_search
-    monkeypatch.setattr(startup_search, "_load", lambda: [])
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
     with app.app_context():
         db.create_all()

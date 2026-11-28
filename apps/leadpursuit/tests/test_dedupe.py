@@ -21,3 +21,11 @@ def test_exact_match_ignores_spelling_noise(app):
     assert find_exact_company("stripe, inc.").name == "Stripe"
     assert find_exact_company("Shopify") is None
 
+
+
+def test_domain_of_a_website():
+    """Moved from the YC search (Phase 7, #42); the company and lead edit forms use it."""
+    from apps.leadpursuit.services.dedupe import domain_of
+    assert domain_of("https://www.Acme.io/jobs") == "acme.io"
+    assert domain_of("https://lumen.dev") == "lumen.dev"
+    assert domain_of("") is None and domain_of(None) is None
