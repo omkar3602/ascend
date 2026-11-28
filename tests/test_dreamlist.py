@@ -185,5 +185,8 @@ def test_a_specific_stage_link_selects_its_lane_and_cards_keep_their_exact_stage
     assert 'id="dl-lane-assessment" data-lane="assessment"' in html
     assert html.count('data-lane=') == 4
     assert 'Responses</span><span class="kanban-count">1</span>' in html
+    assert 'title="Assessments, interviews, and offers."' in html
+    assert '<p class="kanban-empty">You applied and are waiting to hear back.</p>' in html
+    assert '<p class="kanban-empty">Assessments, interviews, and offers.</p>' not in html
     assert '<option value="interviewing" selected>Interviewing</option>' in html
     assert card.status == "interviewing"
