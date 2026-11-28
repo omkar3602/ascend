@@ -180,3 +180,11 @@ def test_phone_shows_one_stage_at_a_time(client):
     html = client.get("/dreamlist/?stage=applied").get_data(as_text=True)
     assert 'class="dl-chip current" href="/dreamlist/?stage=applied"' in html
     assert 'class="dl-col current" data-stage="applied"' in html
+
+
+def test_the_board_has_no_scrollbar_and_its_columns_share_the_width(client):
+    css = client.get("/dreamlist/static/dreamlist.css").get_data(as_text=True)
+    board = css[css.index(".dl-board {"):css.index("}", css.index(".dl-board {"))]
+    assert "scrollbar-width: none" in board and "overflow-x: auto" in board
+    assert "minmax(150px, 1fr)" in board
+    assert ".dl-board::-webkit-scrollbar { display: none; }" in css

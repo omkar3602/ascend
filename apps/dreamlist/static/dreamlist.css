@@ -15,14 +15,19 @@
 .dl-banner { padding: 10px 14px; margin-bottom: 18px; border-radius: 10px; background: var(--as-warm-fill); border: 1px solid var(--as-warm); color: var(--as-ink); font-size: 14px; }
 
 .dl-chips { display: none; }
-.dl-board { display: grid; grid-auto-flow: column; grid-auto-columns: 260px; gap: 16px; overflow-x: auto; align-items: start; padding-bottom: 12px; }
+/* The seven columns share the width, so on a laptop they all fit. In a narrower
+   window the board still scrolls sideways (trackpad or touch), with no scrollbar. */
+.dl-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 12px; overflow-x: auto; align-items: start;
+  scrollbar-width: none; }
+.dl-board::-webkit-scrollbar { display: none; }
 .dl-col { background: var(--as-row); border-radius: 14px; padding: 12px; display: grid; gap: 10px; min-height: 80px; }
 .dl-col.drop-here { outline: 2px dashed var(--as-app-dreamlist); outline-offset: -4px; }
 .dl-col-head { margin: 0 0 2px; font: 600 14px/1.3 var(--as-font-body); color: var(--as-ink); }
 .dl-empty { padding: 14px; border: 1px dashed var(--as-button-border); border-radius: 10px; text-align: center; font-size: 13px; color: var(--as-body); }
 .dl-card { background: var(--as-card); border: 1px solid var(--as-border); border-radius: 12px; padding: 12px; display: grid; gap: 4px; cursor: grab; }
 .dl-card.dragging { opacity: .5; }
-.dl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
+.dl-company { overflow-wrap: anywhere; }
 .dl-company { font: 700 16px/1.3 var(--as-font-heading); color: var(--as-ink); text-decoration: none; }
 .dl-company:hover { color: var(--as-accent-text); }
 .dl-role { font-size: 14px; color: var(--as-ink); }
