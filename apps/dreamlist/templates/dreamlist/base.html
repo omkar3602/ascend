@@ -12,7 +12,6 @@
   {{ shell.sidebar("dreamlist") }}
   <div class="as-page">
   <main class="content dl-content">
-    {{ shell.settings_link("dl-gear") }}
     {{ shell.off_banner("dreamlist") }}
     {% with flashes = get_flashed_messages(with_categories=true) %}{% if flashes %}
     <div class="flashes">{% for category, text in flashes %}<div class="flash flash-{{ category }}">{{ text }}</div>{% endfor %}</div>

@@ -12,9 +12,6 @@
 .dl-add-form { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px;
   padding: 16px; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
 .dl-add-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--as-ink); }
-.dl-content { position: relative; }
-.dl-gear { position: absolute; top: 16px; right: 16px; }
-.dl-content > .dl-head, .dl-content > .back-link { padding-right: 48px; }
 .dl-inbox { margin: 0 0 12px; font-size: 13px; color: var(--as-body); }
 .dl-inbox-bad { color: var(--as-warm); font-weight: 600; }
 .dl-banner { padding: 10px 14px; margin-bottom: 18px; border-radius: 10px; background: var(--as-warm-fill); border: 1px solid var(--as-warm); color: var(--as-ink); font-size: 14px; }

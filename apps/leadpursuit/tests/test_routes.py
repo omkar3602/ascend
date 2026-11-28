@@ -44,7 +44,7 @@ def test_ai_drafting_settings_and_resumes_are_gone(client, app):
         # company (read from the shared resume_versions table); LeadPursuit itself
         # still keeps no resume of its own.
         page = re.sub(r'<section class="company-section" id="resumes">.*?</section>', "", page, flags=re.S)
-        page = re.sub(r'<a class="as-settings-link[^"]*"[^>]*>.*?</a>', "", page, flags=re.S)   # the suite's settings gear (#52)
+        page = re.sub(r'<a class="as-nav-link as-nav-settings"[^>]*>.*?</a>', "", page, flags=re.S)   # the suite's Settings, in the sidebar (#52)
         for gone in ("AI-draft", "Settings", "Draft ready", "resume", "OpenRouter"):
             assert gone not in page, (url, gone)
 

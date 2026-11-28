@@ -264,7 +264,7 @@
   border-radius: 10px; color: var(--as-body); text-decoration: none; }
 .as-settings-link:hover { color: var(--as-ink); background: var(--as-row); }
 .as-settings-link:focus-visible { outline: 2px solid var(--as-accent); outline-offset: 2px; }
-.topbar .as-settings-link { margin-left: auto; }
 .as-off-banner { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--as-warm-fill);
   border: 1px solid var(--as-warm); color: var(--as-ink); font-size: 14px; }
 .as-off-banner a { color: inherit; font-weight: 600; }
+.as-sidebar .as-nav-settings { margin-top: auto; }
