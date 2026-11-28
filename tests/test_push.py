@@ -135,7 +135,7 @@ def test_the_reminder_starts_only_in_the_service(tmp_path, monkeypatch):
     create_app(binds, apps=["leadpursuit"])
     assert started == []
     create_app(binds, background=True, apps=["leadpursuit"])
-    assert started == ["follow-up reminder"]
+    assert started == ["follow-up reminder", "dismissed cleanup"]   # #67: and the nightly delete of dismissed leads
 
 
 def test_the_bell_is_on_today_and_every_page_loads_it(client):

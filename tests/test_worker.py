@@ -70,7 +70,7 @@ def test_the_website_starts_no_background_work_and_the_worker_starts_all_of_it(u
     create_app({"SQLALCHEMY_DATABASE_URI": url})
     assert no_threads == []
     create_app({"SQLALCHEMY_DATABASE_URI": url}, background=True)
-    assert sorted(no_threads) == ["follow-up reminder", "start_apply_worker", "start_auto_apply_schedule",
+    assert sorted(no_threads) == ["dismissed cleanup", "follow-up reminder", "start_apply_worker", "start_auto_apply_schedule",
                                   "start_daily_reminder", "tailoring runners"]
 
 

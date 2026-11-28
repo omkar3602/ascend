@@ -175,3 +175,36 @@ def test_empty_discover_and_the_nav(client, app):
     page = client.get("/leadpursuit/discover").get_data(as_text=True)
     assert "No leads yet" in page and 'class="dv-import" id="import" open' in page   # the panel starts open
     assert 'href="/leadpursuit/discover"' in client.get("/leadpursuit").get_data(as_text=True)
+
+
+def test_dismissed_leads_are_deleted_after_the_day_they_were_dismissed(client, app):
+    """#67: after 11:59 PM, the day's dismissed leads go for good; today's, pending and kept ones stay."""
+    from datetime import datetime, timedelta
+    from apps.leadpursuit.services import discover
+
+    jane = row("Stripe", "Jane Doe", "jane@stripe.com")
+    confirm(client, [VERSANA, COVA, jane], day="2026-11-26")
+    versana, cova, stripe = (Candidate.query.filter_by(company=c).one() for c in ("Versana", "Cova", "Stripe"))
+    decide(client, f"keep:{versana.id}")
+    decide(client, f"dismiss:{cova.id}")
+    decide(client, f"dismiss:{stripe.id}")
+    midnight = datetime.utcnow() - timedelta(minutes=5)          # Cova was dismissed before the day ended...
+    Candidate.query.filter_by(id=cova.id).update({"decided_at": midnight - timedelta(hours=3)})
+    from apps.leadpursuit.db import db
+    db.session.commit()                                         # ...Stripe after it (today)
+
+    assert discover.delete_dismissed(midnight) == 1
+    assert sorted(c.company for c in Candidate.query) == ["Stripe", "Versana"]
+    assert discover.delete_dismissed(midnight) == 0             # nothing left from before
+    assert "Dismissed leads are deleted at midnight." in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+
+
+def test_the_nightly_cleanup_runs_in_the_worker(app, monkeypatch, tmp_path):
+    from apps.leadpursuit import web as lp_web
+    started = []
+    monkeypatch.setattr(lp_web.DailyJob, "start", lambda self, a: started.append((self.name, self.hour, self.minute)))
+    monkeypatch.setattr(lp_web.config, "LEADS_INBOX_TOKEN", "")
+    from app import create_app
+    from tests.dbutil import fresh_url
+    create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=True)
+    assert ("dismissed cleanup", 0, 0) in started
