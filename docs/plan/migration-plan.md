@@ -159,20 +159,20 @@ Done when: one company page shows its leads, openings, tailored resumes and appl
 
 Done when: restarting the website doesn't interrupt an apply pass or a tailoring run. (Met in `tests/test_worker.py`: a run in progress finishes while a new website app starts, and a website start leaves running runs and in-flight applies alone. A worker restart puts a half-done run back in the queue and still flags an in-flight apply for a look, never resending it. On the Mac, Nov 27, Omkar checked all three: status shows web and worker, a tailoring run and an hourly pass each finished through `./ascend restart web`.)
 
-**Phase 4b: Automatic lead intake from Claude Duet (after the merge; 1 to 2 days)** (built Nov 27 on branch `phase-4b-inbox`; live after `docs/runbooks/phase-4b-inbox.md`, which has the steps only Omkar can do)
+**Phase 4b: Automatic lead intake from Claude Duet (after the merge; 1 to 2 days)** (done Nov 27: PR #32 merged, live per `docs/runbooks/phase-4b-inbox.md`)
 
 Until then, keep the manual .xlsx import. Afterwards, Duet drops each day's file into a private GitHub repo and the suite's worker picks it up. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on your laptop is exposed.
 
 - [x] Confirm the Duet task can push to a GitHub repo; if not, use the fallback below (Nov 27: Duet committed a test file to the private `omkar3602/leads-inbox`, as Omkar; 5 rows with exactly the 7 keys, 4 with real `/in/` LinkedIn profile links, none made up; the inbox code read it from GitHub into a throwaway database's Discover queue, and a second check added nothing. Duet says the daily task can run with no approval from Omkar; the first real day, the Done when below, shows it)
-- [ ] Create a private `leads-inbox` repo; the Duet task ends by saving `inbox/YYYY-MM-DD.json` with the 7 import columns, LinkedIn links included (Omkar: runbook steps 1 and 3, with the text for the end of the Duet task. The file is a JSON list of objects keyed by the 7 column headers; an .xlsx with the same columns works too)
+- [x] Create a private `leads-inbox` repo; the Duet task ends by saving `inbox/YYYY-MM-DD.json` with the 7 import columns, LinkedIn links included (Omkar: runbook steps 1 and 3, with the text for the end of the Duet task. The file is a JSON list of objects keyed by the 7 column headers; an .xlsx with the same columns works too)
 - [x] Add an hourly worker job that lists new files in `inbox/`, runs them through the existing import code, and records each imported file so nothing imports twice (`apps/leadpursuit/services/inbox.py`, `core.daily.IntervalJob`; each file by path and git sha in `inbox_files`, migration `0006_inbox_files`; a rewritten file imports again and adds only new rows; a file it can't read gets one push and stays flagged on Discover until fixed)
 - [x] Send imported rows to LeadPursuit's Discover review queue (yellow 1), not straight onto the board (under the file's day; a push says how many are waiting; Discover shows the last check)
-- [ ] Store a fine-grained GitHub token, read-only for that one repo, in `.env` (Omkar: runbook step 4, `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN`; the check is off until both are set)
+- [x] Store a fine-grained GitHub token, read-only for that one repo, in `.env` (Omkar: runbook step 4, `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN`; the check is off until both are set)
 - [x] Keep `/import` as the manual fallback (unchanged)
 
 Fallback: expose only `/api/import` over Tailscale Funnel with a secret token, and have Duet send the file there. This makes one endpoint on your Mac public.
 
-Done when: a day's Duet file appears in the Discover queue within an hour of Duet finishing, with no download or upload by you.
+Done when: a day's Duet file appears in the Discover queue within an hour of Duet finishing, with no download or upload by you. (Met Nov 27: Duet's `inbox/2026-11-27.json` came into Discover as 7 rows for review, with the push to the phone, and Omkar confirmed it. Met in `apps/leadpursuit/tests/test_inbox.py` too.)
 
 **Phase 5: Build plan features**
 
