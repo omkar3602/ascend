@@ -181,7 +181,9 @@ Done Nov 27: yellow 1 (Nov 26), red 2 and red 1 (PRs #26, #27), red 3 with Omkar
 - [x] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look, done), then Phase 1d (names in the URLs and small fixes), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
 - Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview. Re-uploading a day's file adds only new rows
 
-**Phase 6: Login and BYOK**
+**Phase 6: Login and BYOK** (parked Nov 27)
+
+Parked Nov 27: Omkar is the only user, so Phase 7 comes first. He decides after 1 or 2 weeks of daily use whether to go on with Phase 6.
 
 - [ ] Only after the testing gate in the Build plan tab passes
 
