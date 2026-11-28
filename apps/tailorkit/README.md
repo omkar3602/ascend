@@ -73,13 +73,8 @@ cd resume-tailor
 cp .env.example .env          # add your Azure endpoint and key
 ```
 
-`.env`:
-
-| Key | |
-|---|---|
-| `AZURE_OPENAI_ENDPOINT` | required: your Foundry resource's endpoint, e.g. `https://<resource>.openai.azure.com/` (with or without `/openai/v1`) |
-| `AZURE_OPENAI_API_KEY` | required: that resource's key |
-| `AZURE_OPENAI_DEPLOYMENT` | optional: the deployment's name in Foundry, default `gpt-6.1-sol` |
+Its settings are in the one `.env` at the Ascend repo root: the TailorKit part of `.env.example` lists them
+(`AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY` are needed; the endpoint works with or without `/openai/v1`).
 
 ### Azure deployment
 

@@ -1,5 +1,6 @@
 """App configuration. Secrets live in the gitignored .env at the Ascend repo
-root; the launchd plist only carries PORT/TZ/DRY_RUN."""
+root (.env.example lists what it can hold); the launchd plist only carries PORT,
+TZ and VAPID_CONTACT_EMAIL."""
 import os
 
 from dotenv import load_dotenv
