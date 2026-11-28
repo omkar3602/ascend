@@ -66,7 +66,12 @@ TSENTA_MCP_URL = os.environ.get("TSENTA_MCP_URL", "https://api.autojobs.me/api/v
 # instance/ is git-ignored, so no token ever lands in the repo.
 TSENTA_OAUTH_FILE = os.path.join(INSTANCE_DIR, "tsenta_oauth.json")
 
-# DRY_RUN is ON unless DRY_RUN=false (or 0/no/off) is set. While it's on, nothing
-# is applied through the MCP client: the scheduler only reports what it would do,
-# and manual Apply keeps using the browser flow exactly as before.
-DRY_RUN = os.environ.get("DRY_RUN", "true").strip().lower() not in ("0", "false", "no", "off")
+# Dry run unless "Apply for real" is on in the suite's settings (core/settings.py;
+# it replaced the DRY_RUN environment variable in Phase 7, #52, and is off until
+# you turn it on). While it's a dry run, nothing is applied through the MCP
+# client: the scheduler only reports what it would do, and manual Apply keeps
+# using the browser flow exactly as before. Read on every use, so the switch
+# takes effect on the next run with no restart.
+def dry_run():
+    from core import settings
+    return not settings.get("autoapply.live")

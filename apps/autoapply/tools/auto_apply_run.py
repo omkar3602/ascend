@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Run one auto-apply pass right now, by hand.
 
-    .venv/bin/python apps/autoapply/tools/auto_apply_run.py            follows DRY_RUN (on unless you set DRY_RUN=false)
+    .venv/bin/python apps/autoapply/tools/auto_apply_run.py            follows "Apply for real" in Settings (off: a dry run)
     .venv/bin/python apps/autoapply/tools/auto_apply_run.py --no-sync  skip the Simplify/JobRight sync (use what's stored)
     .venv/bin/python apps/autoapply/tools/auto_apply_run.py --no-push  don't send the summary notification
 
@@ -29,7 +29,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     app = create_app(apps=["autoapply"], background=False)
     with app.app_context():
-        print(f"mode: {'DRY RUN (nothing will be applied)' if cfg.DRY_RUN else 'LIVE - this will apply'}")
+        print(f"mode: {'DRY RUN (nothing will be applied)' if cfg.dry_run() else 'LIVE - this will apply'}")
         run = auto_apply_run.run_once(app, trigger="manual", sync=not args.no_sync, notify=not args.no_push)
         if run is None:
             print("Another run is in progress; nothing done.")

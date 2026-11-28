@@ -54,6 +54,8 @@ def init_app(app, *, nav):
     app.jinja_env.globals["with_back"] = with_back
     app.jinja_env.globals["keep_back"] = keep_back
     app.jinja_env.globals["back_link"] = back_link
+    from core import settings
+    app.jinja_env.globals["automation_off"] = settings.off
     app.after_request(_keep_back_after_a_save)
 
     @app.context_processor

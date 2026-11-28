@@ -219,8 +219,12 @@ def start_apply_worker(app):
                 db.session.rollback()
                 app.logger.exception("[apply] could not flag interrupted jobs at startup")
 
+            from core import settings
             while True:
                 try:
+                    if not settings.get("autoapply.worker"):   # off in Settings (#52): queued applies wait
+                        time.sleep(APPLY_WORKER_POLL_INTERVAL_S)
+                        continue
                     if not _drain_once(app):
                         time.sleep(APPLY_WORKER_POLL_INTERVAL_S)
                 except Exception:

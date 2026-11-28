@@ -27,7 +27,7 @@ def test_every_app_answers_at_its_name(client, path):
 @pytest.mark.parametrize("old, new", [
     ("/swipe", "/autoapply/swipe"), ("/jobs/jobright", "/autoapply/jobs/jobright"),
     ("/history/auto/runs/12", "/autoapply/history/auto/runs/12"), ("/history/auto?status=needs_review", "/autoapply/history/auto?status=needs_review"),
-    ("/settings", "/autoapply/settings"), ("/static/js/app.js", "/autoapply/static/js/app.js"),
+    ("/static/js/app.js", "/autoapply/static/js/app.js"),
     ("/leads", "/leadpursuit"), ("/leads/", "/leadpursuit/"), ("/leads/12/pane", "/leadpursuit/12/pane"),
     ("/leads/discover?day=2026-11-26", "/leadpursuit/discover?day=2026-11-26"),
     ("/dream", "/dreamlist"), ("/dream/", "/dreamlist/"),
@@ -39,12 +39,12 @@ def test_old_paths_redirect_permanently(client, old, new):
 
 
 def test_a_post_to_an_old_path_stays_a_post(client):
-    resp = client.post("/settings", json={"keyboard_mode": True})
-    assert resp.status_code == 308 and resp.headers["Location"] == "/autoapply/settings"
+    resp = client.post("/swipe", data={"x": "1"})
+    assert resp.status_code == 308 and resp.headers["Location"] == "/autoapply/swipe"
 
 
 def test_every_moved_prefix_is_covered():
-    assert set(MOVED) == {"/swipe", "/jobs", "/history", "/settings", "/static", "/leads", "/dream", "/resume"}
+    assert set(MOVED) == {"/swipe", "/jobs", "/history", "/static", "/leads", "/dream", "/resume"}   # /settings is the suite's (#52)
 
 
 def test_the_new_homes_lead_somewhere(client):
@@ -61,9 +61,10 @@ def test_notification_links_use_the_new_paths():
     assert 'url="/leadpursuit"' in inspect.getsource(follow_ups)
 
 
-def test_the_theme_toggle_is_only_on_today_but_every_page_applies_it(client):
-    assert 'class="as-theme-toggle bell"' in client.get("/").get_data(as_text=True)
-    for path in ("/autoapply/swipe", "/leadpursuit", "/tailorkit/resume/", "/dreamlist/"):
+def test_the_theme_toggle_is_only_on_settings_but_every_page_applies_it(client):
+    """Since #52 the light/dark switch is on the settings page, not Today."""
+    assert 'class="as-theme-toggle bell"' in client.get("/settings").get_data(as_text=True)
+    for path in ("/", "/autoapply/swipe", "/leadpursuit", "/tailorkit/resume/", "/dreamlist/"):
         html = client.get(path).get_data(as_text=True)
         assert "as-theme-toggle" not in html, path
         assert 'localStorage.getItem("ascend-theme")' in html, path  # a saved choice applies before drawing

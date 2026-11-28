@@ -61,8 +61,9 @@ def start_daily_reminder(app):
             app.logger.info("[daily reminder] background thread started")
             while True:
                 try:
+                    from core import settings
                     now = datetime.now(REMINDER_TZ)
-                    if _is_due(now):
+                    if _is_due(now) and settings.get("autoapply.reminder"):   # off in Settings (#52): no push
                         _last_fired_date = now.date()
                         schedule_state.save(STATE_KEY, _last_fired_date.isoformat())
                         sent, failed, pruned = push.send_to_all(

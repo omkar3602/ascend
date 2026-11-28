@@ -29,7 +29,7 @@
       {% if request.blueprint == 'swipe' %}
       <div class="settings-wrap">
         <button id="settings-btn" class="settings-btn" type="button"
-                aria-label="Settings" aria-expanded="false" title="Keyboard mode &amp; swipe sources">⚙</button>
+                aria-label="Swipe mode options" aria-expanded="false" title="Keyboard mode &amp; swipe sources"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
         <div id="settings-panel" class="settings-panel" hidden>
           <label class="settings-option">
             <input type="checkbox" id="settings-keyboard-mode">
@@ -47,9 +47,11 @@
         </div>
       </div>
       {% endif %}
+      {{ shell.settings_link() }}
     </div>
   </header>
   <main class="content">
+    {{ shell.off_banner("autoapply") }}
     {% block content %}{% endblock %}
   </main>
   </div>

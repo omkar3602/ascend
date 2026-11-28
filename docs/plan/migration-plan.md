@@ -195,7 +195,7 @@ The items live in the repo's GitHub issues, not in this plan: [github.com/omkar3
 
 | Risk | Where it bites | Guard |
 | --- | --- | --- |
-| `DRY_RUN` silently flips | auto-apply defaults it to true; a new plist without `DRY_RUN=false` stops real applying with no error | Log the effective value at startup and in each run's push summary |
+| `DRY_RUN` silently flips (closed in Phase 7, #52: live is now "Apply for real" in Settings, kept in a file, not the plist) | auto-apply defaults it to true; a new plist without `DRY_RUN=false` stops real applying with no error | Log the effective value at startup and in each run's push summary |
 | launchd ignores env changes | leads-tracker's and resume-tailor's scripts restart with `kickstart -k` (auto-apply's already does stop then start), which doesn't re-read the plist | Use `stop` then `start` for env changes; fix this once in the merged script |
 | Lost logins and keys | `instance/tsenta_oauth.json`, `browser_profiles/`, the VAPID keys and resume-tailor's `.env` are git-ignored and won't move with the repo | Copy them by hand in Phase 1; then run `tools/tsenta_login.py --check` and a test push |
 | Double applies at cutover | Old and new services both run the hourly scheduler | Stop and uninstall the old `autoapply` agent before starting the new one |

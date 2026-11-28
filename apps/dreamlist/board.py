@@ -94,7 +94,10 @@ def add_note(card, text):
 
 
 def nudge_due(card, now=None):
-    """An Applied card that hasn't moved in NUDGE_AFTER_DAYS."""
+    """An Applied card that hasn't moved in NUDGE_AFTER_DAYS (never, with nudges off in Settings, #52)."""
+    from core import settings
+    if not settings.get("dreamlist.nudge"):
+        return False
     since = card.status_changed_at or card.applied_at or card.created_at
     return card.status == "applied" and since <= (now or datetime.utcnow()) - timedelta(days=NUDGE_AFTER_DAYS)
 

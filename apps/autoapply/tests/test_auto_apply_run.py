@@ -95,7 +95,7 @@ class FakeClient:
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     monkeypatch.setattr(run_mod, "LOCK_FILE", str(tmp_path / "lock"))
-    monkeypatch.setattr(cfg, "DRY_RUN", True)
+    monkeypatch.setattr(cfg, "dry_run", lambda: True)
     app = create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path), "TESTING": True},
                      background=False, apps=["autoapply"])
     with app.app_context():
@@ -168,7 +168,7 @@ def test_description_rules_apply_after_the_fetch(app):
 # ------------------------------------------------------------------ live
 
 def test_live_applies_records_auto_and_waits_for_the_real_outcome(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(1, 90), feed_row(2, 80)])
     sj = scraper_job(1)
     run = go(app, client)
@@ -183,7 +183,7 @@ def test_live_applies_records_auto_and_waits_for_the_real_outcome(app, monkeypat
 
 
 def test_a_failure_tsenta_reports_is_recorded_with_its_own_words(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(1)], outcome_kind="failed")
     run = go(app, client)
     assert (run.applied, run.failed) == (0, 1)
@@ -192,7 +192,7 @@ def test_a_failure_tsenta_reports_is_recorded_with_its_own_words(app, monkeypatc
 
 
 def test_an_application_waiting_on_you_is_flagged_not_failed(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(1)], outcome_kind="needs_you")
     run = go(app, client)
     assert (run.needs_you, run.failed, run.applied) == (1, 0, 0)
@@ -201,7 +201,7 @@ def test_an_application_waiting_on_you_is_flagged_not_failed(app, monkeypatch):
 
 @pytest.mark.parametrize("category", ["closed", "unsupported", "error"])
 def test_a_refused_apply_is_a_failure_and_costs_nothing_toward_the_cap(app, monkeypatch, category):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(1)], apply_category=category)
     run = go(app, client)
     assert run.failed == 1 and run.applied == 0
@@ -209,7 +209,7 @@ def test_a_refused_apply_is_a_failure_and_costs_nothing_toward_the_cap(app, monk
 
 
 def test_running_out_of_credits_stops_the_scraper_applies_too(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(1)], apply_category="out_of_balance")
     scraper_job(1)
     run = go(app, client)
@@ -233,7 +233,7 @@ def fill_runs(app, count, start=1):
 
 
 def test_a_run_applies_to_at_most_10_best_scores_first(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     assert RUN_CAP == 10
     client = FakeClient(True, rows=[feed_row(i, score=i) for i in range(1, 31)])
     run = go(app, client)
@@ -247,13 +247,13 @@ def test_a_run_applies_to_at_most_10_best_scores_first(app, monkeypatch):
 
 
 def test_a_run_that_fits_under_the_cap_reports_nothing_left_out(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     run = go(app, FakeClient(True, rows=[feed_row(i) for i in range(1, 4)]))
     assert run.capped == 0 and "not applied" not in app.pushes[-1][1]
 
 
 def test_the_daily_cap_of_60_holds_across_runs(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     clients = fill_runs(app, 6)
     assert [len(c.applied_ids) for c in clients] == [10] * 6
     assert run_mod.applications_today() == 60
@@ -263,7 +263,7 @@ def test_the_daily_cap_of_60_holds_across_runs(app, monkeypatch):
 
 
 def test_resetting_the_cap_for_today_lets_runs_apply_again_and_expires_with_the_day(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     fill_runs(app, 6)
     assert run_mod.applications_today() == 60
     blocked = FakeClient(True, rows=[feed_row(i) for i in range(2001, 2005)])
@@ -283,7 +283,7 @@ def test_resetting_the_cap_for_today_lets_runs_apply_again_and_expires_with_the_
 
 
 def test_the_last_run_before_the_cap_only_gets_what_is_left(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     fill_runs(app, 5)
     app.pushes.clear()
     last = FakeClient(True, rows=[feed_row(i) for i in range(801, 820)])
@@ -292,7 +292,7 @@ def test_the_last_run_before_the_cap_only_gets_what_is_left(app, monkeypatch):
 
 
 def test_one_notification_the_day_the_cap_is_hit(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     fill_runs(app, 5)
     assert not any("Daily cap" in p[0] for p in app.pushes)                         # 50 of 60: only run summaries
     fill_runs(app, 1, start=900)                                                    # reaches 60
@@ -302,7 +302,7 @@ def test_one_notification_the_day_the_cap_is_hit(app, monkeypatch):
 
 
 def test_the_cap_notification_comes_again_the_next_day(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     app.state[run_mod.CAP_STATE_KEY] = "2000-01-01"
     fill_runs(app, 6)
     assert sum("Daily cap reached" in p[0] for p in app.pushes) == 1
@@ -319,14 +319,14 @@ def test_dry_runs_do_not_use_up_the_daily_cap(app):
 
 
 def test_the_budget_never_exceeds_the_credits_left(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(i) for i in range(1, 11)], credits=3)
     go(app, client)
     assert len(client.applied_ids) == 3
 
 
 def test_no_credits_means_no_applies_and_a_note(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     client = FakeClient(True, rows=[feed_row(1)], credits=0)
     run = go(app, client)
     assert client.applied_ids == [] and "no applications left" in run.message
@@ -343,7 +343,7 @@ def test_newest_first_across_every_source_with_score_breaking_ties(app):
 
 
 def test_the_cap_is_spent_on_fresh_postings_not_old_high_scores(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     rows = [feed_row(i, 99, datePosted=iso(2.5)) for i in range(1, 21)] + [feed_row(100 + i, 50, datePosted=iso(0.5)) for i in range(1, 6)]
     client = FakeClient(True, rows=rows)
     go(app, client)
@@ -412,7 +412,7 @@ def test_one_application_per_company_per_day_freshest_wins(app):
 
 
 def test_the_company_limit_carries_across_runs_and_counts_needs_you_and_already_applied(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     go(app, FakeClient(True, rows=[feed_row(1, companyName="Acme"), feed_row(2, companyName="Beta")], outcome_kind="needs_you"))
     second = FakeClient(True, rows=[feed_row(3, companyName="Acme Inc"), feed_row(4, companyName="Beta LLC"), feed_row(5, companyName="Gamma")])
     run = go(app, second)
@@ -425,7 +425,7 @@ def test_the_company_limit_carries_across_runs_and_counts_needs_you_and_already_
 
 
 def test_failed_and_refused_applications_do_not_use_up_a_company(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     go(app, FakeClient(True, rows=[feed_row(1, companyName="Acme")], apply_category="error"))
     again = FakeClient(True, rows=[feed_row(2, companyName="Acme")])
     go(app, again)
@@ -434,7 +434,7 @@ def test_failed_and_refused_applications_do_not_use_up_a_company(app, monkeypatc
 
 def test_dry_runs_neither_count_toward_nor_are_blocked_by_the_company_limit(app, monkeypatch):
     go(app, FakeClient(True, rows=[feed_row(1, companyName="Acme")]))               # dry
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     live = FakeClient(True, rows=[feed_row(1, companyName="Acme")])
     go(app, live)
     assert live.applied_ids == ["t1"]
@@ -497,7 +497,7 @@ def test_a_feed_error_is_noted_and_scrapers_still_run(app):
 # ------------------------------------------------------------------ push summary
 
 def test_one_push_per_run_with_the_counts_and_skip_reasons(app, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     go(app, FakeClient(True, rows=[feed_row(1), feed_row(2, title="Chef"), feed_row(3, locations=["London, UK"])]))
     assert len(app.pushes) == 1
     title, body, url = app.pushes[0]
@@ -690,36 +690,27 @@ def test_auto_history_lists_feed_jobs_and_needs_you(app):
     assert app.test_client().get("/autoapply/history/auto?status=needs_review").status_code == 200
 
 
-def test_the_plist_carries_dry_run_and_hides_the_token(tmp_path):
+def test_the_plist_hides_the_token_and_carries_no_dry_run(tmp_path):
     import os, subprocess
     here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))  # ./ascend, the one launcher
-    # A throwaway HOME: no installed service, so no mode to keep yet.
     base = {k: v for k, v in os.environ.items() if k not in ("DRY_RUN", "TSENTA_MCP_TOKEN")}
     base["HOME"] = str(tmp_path)
-    for value, expected in ((None, "true"), ("false", "false"), ("OFF", "false"), ("maybe", "true"), ("true", "true")):
+    for value in (None, "false", "true"):   # #52: live or dry run is "Apply for real" in Settings, never the plist
         env = dict(base, **({"DRY_RUN": value} if value else {}))
         out = subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env=env).stdout
-        assert f"<key>DRY_RUN</key>\n        <string>{expected}</string>" in out, (value, out)
-        assert "TSENTA_MCP_TOKEN" not in out
+        assert "DRY_RUN" not in out and "TSENTA_MCP_TOKEN" not in out, (value, out)
     out = subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env=dict(base, TSENTA_MCP_TOKEN="s3cret")).stdout
     assert "TSENTA_MCP_TOKEN" in out and "s3cret" not in out
 
 
-def test_a_plain_restart_keeps_the_installed_mode(tmp_path):
-    """A restart without DRY_RUN once rewrote the plist as dry run and silently stopped real applying."""
-    import os, subprocess
-    here = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-    agents = tmp_path / "Library" / "LaunchAgents"
-    agents.mkdir(parents=True)
-    base = {k: v for k, v in os.environ.items() if k not in ("DRY_RUN", "TSENTA_MCP_TOKEN")}
-    base["HOME"] = str(tmp_path)
-
-    def plist(**env):
-        return subprocess.run([os.path.join(here, "ascend"), "plist"], capture_output=True, text=True, env={**base, **env}).stdout
-    live = plist(DRY_RUN="false")
-    (agents / "com.ascend.server.plist").write_text(live)         # the service is installed live
-    assert "<key>DRY_RUN</key>\n        <string>false</string>" in plist()       # no DRY_RUN: stays live
-    assert "<key>DRY_RUN</key>\n        <string>true</string>" in plist(DRY_RUN="true")   # asked: switches
-    (agents / "com.ascend.server.plist").write_text(plist(DRY_RUN="true"))
-    assert "<key>DRY_RUN</key>\n        <string>true</string>" in plist()        # and dry run stays dry run
+def test_apply_for_real_is_off_until_it_is_turned_on(monkeypatch, tmp_path):
+    """#52: the switch replaced DRY_RUN; off by default, read on every use (no restart)."""
+    from core import settings
+    monkeypatch.setenv("ASCEND_SETTINGS_FILE", str(tmp_path / "settings.json"))
+    monkeypatch.setenv("DRY_RUN", "false")                      # the old variable means nothing now
+    assert cfg.dry_run() is True
+    settings.set("autoapply.live", True)
+    assert cfg.dry_run() is False
+    settings.set("autoapply.live", False)
+    assert cfg.dry_run() is True
 

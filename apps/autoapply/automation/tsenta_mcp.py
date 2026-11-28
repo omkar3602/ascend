@@ -7,7 +7,7 @@ Synchronous on the outside (the app is Flask + threads), asynchronous inside: ea
 event-loop thread. Everything that can cost money goes through `apply_*`, which:
 
 - refuses to run unless the client was created with allow_apply=True (the
-  scheduler passes `not DRY_RUN`), and
+  scheduler passes `not cfg.dry_run()`), and
 - is never retried automatically - a retry after a timeout could submit twice, so
   an unclear result comes back as category "unknown" and is settled afterwards
   with `wait_for_outcomes` (which reads Tsenta's own record).
@@ -75,7 +75,7 @@ class NotConfigured(TsentaError):
 
 
 class ApplyBlocked(TsentaError):
-    """An apply was attempted while applying is switched off (DRY_RUN)."""
+    """An apply was attempted while applying is switched off ("Apply for real" off in Settings)."""
 
 
 # ----------------------------------------------------------------- configuration
@@ -588,7 +588,7 @@ class TsentaClient:
     # ----- applying (costs credits)
     def _require_apply(self):
         if not self.allow_apply:
-            raise ApplyBlocked("applying is switched off (DRY_RUN) - nothing was sent to Tsenta")
+            raise ApplyBlocked("applying is switched off (Apply for real is off in Settings) - nothing was sent to Tsenta")
 
     def apply_jobs(self, job_ids):
         """Apply to Tsenta feed jobs by id, in chunks of APPLY_CHUNK. Stops early when a chunk

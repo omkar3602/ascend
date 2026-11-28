@@ -6,7 +6,7 @@ Sources, best first: Tsenta's own feed (ordered by its match score), then Simpli
 and JobRight rows the scrapers stored (newest first). Every candidate gets a
 decision row (Pass / Skip, the rule and the reason) so a run can be audited.
 
-DRY_RUN (config.DRY_RUN, on by default) does everything except the final apply
+A dry run (config.dry_run(): "Apply for real" off in Settings, the default) does everything except the final apply
 call: the Tsenta client is built with allow_apply=False, so even a bug here can't
 spend a credit. Nothing is written to Job rows in a dry run either.
 
@@ -440,7 +440,7 @@ def run_once(app, *, trigger="schedule", dry_run=None, client_factory=None, sync
         app.logger.info("[auto-apply] another run is in progress - skipping this one")
         return None
     try:
-        return _run_locked(app, trigger, cfg.DRY_RUN if dry_run is None else dry_run, client_factory or _default_client, sync, now, notify)
+        return _run_locked(app, trigger, cfg.dry_run() if dry_run is None else dry_run, client_factory or _default_client, sync, now, notify)
     finally:
         lock.release()
 

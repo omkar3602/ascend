@@ -88,12 +88,12 @@ def resolve_apply_link(job_url):
 def apply_via_tsenta(job_url):
     """Where every queued apply (manual Apply / swipe right) goes. Returns (ok, message).
 
-    - While DRY_RUN is on (the default), or when there's no MCP sign-in, this is the
+    - In a dry run ("Apply for real" off in Settings, the default), or when there's no MCP sign-in, this is the
       browser flow below, exactly as it has always worked.
-    - After go-live (DRY_RUN off) with an MCP sign-in, it applies through Tsenta's
+    - With "Apply for real" on and an MCP sign-in, it applies through Tsenta's
       MCP server and waits to hear what Tsenta really did (automation/tsenta_mcp.py).
     """
-    if cfg.DRY_RUN or not tsenta_mcp.is_configured():
+    if cfg.dry_run() or not tsenta_mcp.is_configured():
         return apply_via_browser(job_url)
     from apps.autoapply.automation.tsenta_oauth import NeedsLogin
 

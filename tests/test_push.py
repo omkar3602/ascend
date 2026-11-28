@@ -138,9 +138,10 @@ def test_the_reminder_starts_only_in_the_service(tmp_path, monkeypatch):
     assert started == ["follow-up reminder", "dismissed cleanup"]   # #67: and the nightly delete of dismissed leads
 
 
-def test_the_bell_is_on_today_and_every_page_loads_it(client):
-    html = client.get("/").get_data(as_text=True)
-    assert 'class="as-notif-btn bell"' in html
+def test_the_bell_is_on_settings_and_every_page_loads_it(client):
+    """Since #52 the bell is on the settings page, not Today."""
+    assert 'class="as-notif-btn bell"' in client.get("/settings").get_data(as_text=True)
+    assert "as-notif-btn" not in client.get("/").get_data(as_text=True)
     for path in ("/", "/autoapply/swipe", "/leadpursuit", "/tailorkit/resume/", "/dreamlist/"):
         assert '<script src="/core/static/push.js"></script>' in client.get(path).get_data(as_text=True), path
     assert client.get("/core/static/push.js").status_code == 200

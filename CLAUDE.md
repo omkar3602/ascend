@@ -34,8 +34,8 @@ They were the live apps until the cutover. Read them freely; don't change them.
 
 ## Hard rules
 
-1. **Never submit a real application.** Keep `DRY_RUN=true` in any process you start. Never run an apply pass, `send-ready-applications`, or the hourly scheduler against the live Tsenta account unless Omkar says so in this session.
-2. **Live-app window.** auto-apply runs hourly 6 AM to 11 PM. Do schema changes, service restarts and cutover steps only outside that window, or with `DRY_RUN=true`.
+1. **Never submit a real application.** Never turn on "Apply for real" (Settings, `instance/settings.json`; it replaced `DRY_RUN` in #52), and keep it off in any process you start. Never run an apply pass, `send-ready-applications`, or the hourly scheduler against the live Tsenta account unless Omkar says so in this session.
+2. **Live-app window.** auto-apply runs hourly 6 AM to 11 PM. Do schema changes, service restarts and cutover steps only outside that window, or while "Apply for real" is off.
 3. **Secrets stay put.** Never print, copy into chat, commit or edit `.env`, `instance/tsenta_oauth.json`, VAPID keys or `browser_profiles/`. To move them in Phase 1, tell Omkar the exact `cp` commands and let him run them.
 4. **Live databases.** Never write to `jobs.db` or `emailsender.db` directly. Work on copies. Migrations on the live files run only after a backup and Omkar's go-ahead.
 5. **launchd.** Use `launchctl bootout`/`bootstrap` (stop, then start) for env changes. Never `kickstart -k` after editing a plist; it does not reload the env.
@@ -53,7 +53,7 @@ They were the live apps until the cutover. Read them freely; don't change them.
 
 ## Known traps (from the plan's Risks table)
 
-- `DRY_RUN` defaults to true in auto-apply. `./ascend start`/`restart` keep the installed service's mode unless `DRY_RUN=` is given (a first install starts in dry run), and every startup logs the effective value. A restart without `DRY_RUN=false` once silently stopped real applying (Nov 26); that's why.
+- AutoApply applies for real only with "Apply for real" on in Settings (`instance/settings.json`, #52); it's off by default and turning it on asks first. `DRY_RUN` is gone: `./ascend` no longer reads it or writes it into the plists, and `./ascend status` shows the switch. Before #52 a restart without `DRY_RUN=false` once silently stopped real applying (Nov 26); that's why it moved to a setting that survives restarts.
 - `mcp==2.3.0` and Playwright must install cleanly on 3.12 before auto-apply moves.
 - Company names: auto-apply's are free text; use leads-tracker's normaliser and review unmatched names.
 - All datetimes are naive UTC. Keep them that way until a later, separate migration.
