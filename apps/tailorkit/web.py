@@ -217,6 +217,7 @@ def show_job(job_id):
     version = ResumeVersion.query.filter_by(run_id=job_id).first()
     company_page = app_url("companies.detail", company_id=version.company_id) if version and version.company_id else None
     return render_template("tailorkit/job.html", job=job, history=jobs.all_jobs()[:30], has_docx=has_docx,
+                           pdf_name=jobs.download_name(job),
                            company_page=company_page)
 
 
@@ -245,7 +246,8 @@ def view_pdf(job_id):
     if job["status"] != jobs.DONE or not os.path.exists(pdf):
         abort(404)
     has_docx = os.path.exists(jobs.path(job_id, "resume.docx"))
-    return render_template("tailorkit/viewer.html", job=job, pages=pdf_pages.count(pdf), has_docx=has_docx)
+    return render_template("tailorkit/viewer.html", job=job, pages=pdf_pages.count(pdf), has_docx=has_docx,
+                           pdf_name=jobs.download_name(job))
 
 
 @bp.route("/resume/jobs/<job_id>/page-<int:number>.png")
