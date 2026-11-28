@@ -97,7 +97,9 @@ def test_a_days_file_puts_target_openings_under_saved_once(client):
     assert "0 added · 2 already there" in page
     assert Application.query.filter_by(channel="manual").count() == 2 and JobPosting.query.count() == 2
     board = client.get("/dreamlist/").get_data(as_text=True)
-    assert "Saved · 2" in board and "Target companies · 3" in board and "AutoApply skips every company" in board
+    assert 'To apply<span class="dl-count">2</span>' in board
+    assert 'Target companies<span class="dl-target-count">3</span>' in board
+    assert '<details class="dl-info">' in board and "AutoApply skips every company" in board
 
 
 def test_the_next_auto_apply_pass_skips_target_companies(app, client):

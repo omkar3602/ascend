@@ -65,7 +65,7 @@ def test_an_opening_becomes_a_card_under_saved(client):
     _add(client)   # the same link again is the same card
     assert Application.query.count() == 1 and JobPosting.query.count() == 1
     page = client.get("/dreamlist/").get_data(as_text=True)
-    assert "Hugging Face" in page and "Saved · 1" in page and "Tailor resume" in page
+    assert "Hugging Face" in page and 'To apply<span class="dl-count">1</span>' in page and "Tailor resume" in page
 
 
 def test_an_opening_needs_a_company_a_role_and_a_real_link(client):
@@ -175,16 +175,14 @@ def test_notes_and_removing_a_card(client):
     assert client.get(f"/dreamlist/cards/{card_id}").status_code == 404
 
 
-def test_phone_shows_one_stage_at_a_time(client):
+def test_a_specific_stage_link_selects_its_lane_and_cards_keep_their_exact_stage(client):
     _add(client)
-    html = client.get("/dreamlist/?stage=applied").get_data(as_text=True)
-    assert 'class="dl-chip current" href="/dreamlist/?stage=applied"' in html
-    assert 'class="dl-col current" data-stage="applied"' in html
-
-
-def test_the_board_has_no_scrollbar_and_its_columns_share_the_width(client):
-    css = client.get("/dreamlist/static/dreamlist.css").get_data(as_text=True)
-    board = css[css.index(".dl-board {"):css.index("}", css.index(".dl-board {"))]
-    assert "scrollbar-width: none" in board and "overflow-x: auto" in board
-    assert "minmax(150px, 1fr)" in board
-    assert ".dl-board::-webkit-scrollbar { display: none; }" in css
+    card = _card()
+    client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "interviewing"})
+    html = client.get("/dreamlist/?stage=interviewing").get_data(as_text=True)
+    assert 'class="dl-chip current" href="/dreamlist/?stage=assessment" aria-current="true"' in html
+    assert 'class="dl-col current" data-lane="assessment"' in html
+    assert html.count('data-lane=') == 4
+    assert 'Responses<span class="dl-count">1</span>' in html
+    assert '<option value="interviewing" selected>Interviewing</option>' in html
+    assert card.status == "interviewing"
