@@ -20,7 +20,7 @@ PAGES = [
     ("/autoapply/history/auto/runs", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
     ("/leadpursuit", "/leadpursuit", None, ["Leads", "Discover"]),
     ("/leadpursuit/discover", "/leadpursuit", None, ["Leads", "Discover"]),
-    ("/leadpursuit/import", "/leadpursuit", None, ["Leads", "Discover"]),
+    ("/leadpursuit/discover?import=1", "/leadpursuit", None, ["Leads", "Discover"]),
     ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Resume", "Reachout"]),
     ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Resume", "Reachout"]),
     ("/dreamlist/", "/dreamlist/", None, []),

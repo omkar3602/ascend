@@ -620,6 +620,16 @@ body.is-dragging .kanban-col { scroll-snap-align: none; }
    laptops, a card per lead on phones. */
 .dv-page { display: flex; flex-direction: column; gap: 20px; }
 .dv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+/* Import a list (#36): a panel on Discover, under the heading. */
+.dv-import { margin: 12px 0 16px; }
+.dv-import > summary { list-style: none; display: inline-flex; cursor: pointer; }
+.dv-import > summary::-webkit-details-marker { display: none; }
+.dv-import[open] > summary { margin-bottom: 12px; }
+.dv-import-form { max-width: 760px; }
+.dv-import-form .muted.small:first-child { margin-top: 0; }
+.dv-import-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.dv-import-row .form-field { margin: 0; }
+.dv-import .table-scroll { overflow-x: auto; }
 .dv-eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--as-app-leadpursuit); }
 .dv-title { margin: 0; font: 700 40px/1.1 var(--as-font-heading); }
 .dv-empty { color: var(--muted); }

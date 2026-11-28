@@ -1,9 +1,20 @@
-"""The Discover tab: each day's imported rows, kept onto the board or dismissed."""
+"""The Discover tab: each day's imported rows, kept onto the board or dismissed.
+
+Every batch of leads lands here: the leads inbox (Phase 4b) and Import a list,
+a panel on this page (Phase 7, #36). An import goes straight in under the day
+picked, with no preview page; Keep or Dismiss is the review. A sheet that can't
+be read, or has no usable rows, is reported before anything is filed.
+"""
+from datetime import date
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import Candidate
-from apps.leadpursuit.services import discover, inbox
+from apps.leadpursuit.services import discover, import_sheet, inbox
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+SKIPPED_SHOWN = 5
 
 discover_bp = Blueprint("discover", __name__, url_prefix="/discover")
 
@@ -16,12 +27,58 @@ def _inbox():
 @discover_bp.route("")
 def index():
     days = discover.days()
+    page = {"inbox": _inbox(), "open_import": bool(request.args.get("import")) or not days,
+            "today": date.today().isoformat()}
     if not days:
-        return render_template("leadpursuit/discover/index.html", days=[], day=None, candidates=[], inbox=_inbox())
+        return render_template("leadpursuit/discover/index.html", days=[], day=None, candidates=[], **page)
     day = discover.parse_day(request.args.get("day"), default=days[0][0])
     candidates = Candidate.query.filter(Candidate.day == day).order_by(Candidate.id).all()
-    return render_template("leadpursuit/discover/index.html", days=days, day=day, candidates=candidates,
-                           inbox=_inbox())
+    return render_template("leadpursuit/discover/index.html", days=days, day=day, candidates=candidates, **page)
+
+
+def _skipped(bad_rows):
+    shown = "; ".join(f"line {r.line}: {', '.join(r.problems)}" for r in bad_rows[:SKIPPED_SHOWN])
+    more = f" (and {len(bad_rows) - SKIPPED_SHOWN} more)" if len(bad_rows) > SKIPPED_SHOWN else ""
+    return f"Skipped {len(bad_rows)} {'row' if len(bad_rows) == 1 else 'rows'} - {shown}{more}."
+
+
+@discover_bp.route("/import", methods=["POST"])
+def import_list():
+    """Import a list: a spreadsheet or pasted CSV rows, filed under a day."""
+    retry = url_for("discover.index", **{"import": 1})
+    upload = request.files.get("sheet")
+    pasted = (request.form.get("csv_text") or "").strip()
+    if upload and upload.filename:
+        data = upload.read()
+        if len(data) > MAX_UPLOAD_BYTES:
+            flash("That file is over 5 MB - export just the recruiter sheet.", "error")
+            return redirect(retry)
+        filename, parsed = upload.filename, import_sheet.parse_upload(upload.filename, data)
+    elif pasted:
+        filename, parsed = "pasted rows", import_sheet.parse_csv_text(pasted)
+    else:
+        flash("Choose a .xlsx/.csv file or paste rows first.", "error")
+        return redirect(retry)
+
+    if parsed.errors:
+        for err in parsed.errors:
+            flash(err, "error")
+        return redirect(retry)
+    if not import_sheet.group_rows(parsed.good_rows):
+        flash("No usable rows - every row is missing a company, or has an invalid email or LinkedIn link.", "error")
+        if parsed.bad_rows:
+            flash(_skipped(parsed.bad_rows), "error")
+        return redirect(retry)
+
+    day = discover.parse_day(request.form.get("day"))
+    filename = filename[:255]
+    _, added, already = discover.add_rows(parsed.good_rows, day, filename)
+    db.session.commit()
+    parts = [f"{added} new {'row' if added == 1 else 'rows'}"] + ([f"{already} already there"] if already else [])
+    flash(f"{' · '.join(parts)} for {day:%a, %b %-d} from {filename}. Keep puts a lead on the board.", "info")
+    if parsed.bad_rows:
+        flash(_skipped(parsed.bad_rows), "error")
+    return redirect(url_for("discover.index", day=day.isoformat()))
 
 
 @discover_bp.route("/decide", methods=["POST"])

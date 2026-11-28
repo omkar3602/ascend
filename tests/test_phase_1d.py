@@ -17,7 +17,7 @@ def client(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("path", ["/", "/autoapply/swipe", "/autoapply/jobs/jobright", "/autoapply/history",
                                   "/autoapply/history/auto", "/autoapply/history/auto/runs", "/autoapply/settings",
-                                  "/leadpursuit", "/leadpursuit/discover", "/leadpursuit/import",
+                                  "/leadpursuit", "/leadpursuit/discover", "/leadpursuit/discover?import=1",
                                   "/dreamlist/", "/tailorkit/resume/", "/tailorkit/resume/library",
                                   "/autoapply/static/css/style.css", "/leadpursuit/static/css/style.css", "/tailorkit/static/style.css"])
 def test_every_app_answers_at_its_name(client, path):
