@@ -1,7 +1,8 @@
 {% extends "dreamlist/base.html" %}
 {% block title %}Applied by hand{% endblock %}
+{% block content_class %}content-board{% endblock %}
 {% block content %}
-<header class="dl-head">
+<header class="dl-board-header">
   <h1>Applied by hand</h1>
   <div class="dl-head-actions">
     <details class="dl-add">
@@ -15,6 +16,7 @@
         <button class="btn btn-primary" type="submit">Save it</button>
       </form>
     </details>
+    <a class="btn btn-secondary" href="{{ url_for('dreamlist.import_openings') }}">Import openings</a>
   </div>
 </header>
 
@@ -24,24 +26,23 @@
   {%- if inbox.last %} Last check {{ inbox.last.checked_at | dl_datetime }}: {{ inbox.last.message }}.{% else %} Not checked yet.{% endif %}
 </p>
 {% endif %}
-<nav class="dl-chips" aria-label="Board lanes">
+<nav class="kanban-jump" aria-label="Jump to lane">
   {% for label, lane_stages, cards in columns %}
   {% set key = lane_stages[0] %}
-  <a class="dl-chip{% if key == current %} current{% endif %}" href="{{ url_for('dreamlist.index', stage=key) }}"{% if key == current %} aria-current="true"{% endif %}>
-    <span>{{ label }}</span><span class="dl-count">{{ cards | length }}</span>
-  </a>
+  <a class="dl-lane-{{ key }}" href="#dl-lane-{{ key }}"><span class="kanban-dot" aria-hidden="true"></span>{{ label }} <b>{{ cards | length }}</b></a>
   {% endfor %}
 </nav>
 
-<div class="dl-board">
+<div class="kanban dl-board" data-current-lane="{{ current }}">
   {% for label, lane_stages, cards in columns %}
   {% set key = lane_stages[0] %}
-  <section class="dl-col{% if key == current %} current{% endif %}" data-lane="{{ key }}" aria-labelledby="dl-lane-{{ key }}">
-    <h2 class="dl-col-head" id="dl-lane-{{ key }}">
-      <span class="dl-dot" aria-hidden="true"></span>{{ label }}<span class="dl-count">{{ cards | length }}</span>
+  <section class="kanban-col dl-lane-{{ key }}" id="dl-lane-{{ key }}" data-lane="{{ key }}" aria-labelledby="dl-title-{{ key }}">
+    <h2 class="kanban-head dl-lane-title" id="dl-title-{{ key }}">
+      <span class="kanban-dot" aria-hidden="true"></span><span>{{ label }}</span><span class="kanban-count">{{ cards | length }}</span>
     </h2>
-    {% for card in cards %}{% include "dreamlist/_card.html" %}{% endfor %}
-    {% if not cards %}<p class="dl-empty">No openings</p>{% endif %}
+    <div class="kanban-cards">
+      {% for card in cards %}{% include "dreamlist/_card.html" %}{% else %}<p class="kanban-empty">No openings</p>{% endfor %}
+    </div>
     {% if lane_stages | length > 1 %}
     <template class="dl-drop-stages">
       {% for stage in lane_stages %}<option value="{{ stage }}">{{ stage_labels[stage] }}</option>{% endfor %}

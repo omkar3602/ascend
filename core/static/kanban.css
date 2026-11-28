@@ -1,0 +1,40 @@
+/* Board layout shared by LeadPursuit and DreamList. */
+.content.content-board { max-width: none; padding: 24px 24px 64px; }
+.kanban {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 10px;
+  overflow-x: auto; padding-bottom: 12px; align-items: start; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+}
+.kanban-col {
+  min-width: 0; display: flex; flex-direction: column; max-height: calc(100dvh - 190px);
+  scroll-snap-align: start; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 16px;
+}
+.kanban-head {
+  display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px;
+  position: sticky; top: 0; color: var(--as-ink); font: 500 13px/1.45 var(--as-font-body);
+}
+.kanban-dot { flex: none; width: 10px; height: 10px; border: 2px solid var(--as-body); border-radius: 50%; }
+.kanban-count { margin-left: auto; padding: 1px 8px; color: var(--as-body); font-size: 12px; font-weight: 600; }
+.kanban-cards { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 12px; overflow-y: auto; }
+.kanban-empty {
+  margin: 0 2px; padding: 14px 6px; color: var(--as-body); border: 1px dashed var(--as-border);
+  border-radius: 8px; text-align: center; font-size: 13px; line-height: 1.4;
+}
+.kcard {
+  background: var(--as-card); border: 1px solid var(--as-row); border-radius: 10px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+}
+.kcard:hover { border-color: var(--as-button-border); }
+.kanban-jump { display: none; }
+
+@media (max-width: 640px) {
+  .content.content-board { padding: 16px 0 48px; }
+  .kanban { grid-auto-columns: 86vw; padding: 0 16px 12px; scroll-padding: 0 16px; }
+  .kanban-col { max-height: none; }
+  .kanban-jump { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 12px; scrollbar-width: none; }
+  .kanban-jump::-webkit-scrollbar { display: none; }
+  .kanban-jump a {
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 7px 12px;
+    border: 1px solid var(--as-button-border); border-radius: 999px;
+    background: var(--as-card); color: var(--as-ink); text-decoration: none; font-size: 14px;
+  }
+}

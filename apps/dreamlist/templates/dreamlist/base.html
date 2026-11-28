@@ -5,30 +5,22 @@
   {{ shell.head() }}
   <title>{% block title %}DreamList{% endblock %} · Ascend</title>
   <link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='kanban.css') }}">
   <link rel="stylesheet" href="{{ url_for('dreamlist.static', filename='dreamlist.css') }}">
 </head>
 <body>
 <div class="as-frame">
   {{ shell.sidebar("dreamlist") }}
   <div class="as-page">
-  {% set on_board = request.endpoint in ('dreamlist.index', 'dreamlist.card') %}
   {% set on_targets = request.endpoint in ('dreamlist.targets', 'dreamlist.add_targets') %}
-  {% set on_import = request.endpoint == 'dreamlist.import_openings' %}
   <header class="topbar dl-topbar">
     <a class="brand as-with-logo" href="{{ url_for('dreamlist.index') }}">{{ shell.app_logo("dreamlist", 24) }}DreamList</a>
     <nav class="tabs" aria-label="DreamList">
-      <a class="tab-link{% if on_board %} active{% endif %}" href="{{ url_for('dreamlist.index') }}"{% if on_board %} aria-current="page"{% endif %}>Board</a>
-      <div class="dl-target-tab">
-        <a class="tab-link{% if on_targets %} active{% endif %}" href="{{ url_for('dreamlist.targets') }}"{% if on_targets %} aria-current="page"{% endif %}>Target companies{% if request.endpoint == 'dreamlist.index' %}<span class="dl-target-count">{{ target_count }}</span>{% endif %}</a>
-        <details class="dl-info">
-          <summary aria-label="How target companies work"><span aria-hidden="true">i</span></summary>
-          <p>AutoApply skips every company on your target list. Use this board to track the roles you apply to by hand.</p>
-        </details>
-      </div>
-      <a class="tab-link{% if on_import %} active{% endif %}" href="{{ url_for('dreamlist.import_openings') }}" aria-label="Import openings"{% if on_import %} aria-current="page"{% endif %}>Import<span class="dl-import-label"> openings</span></a>
+      <a class="tab-link{% if not on_targets %} active{% endif %}" href="{{ url_for('dreamlist.index') }}"{% if not on_targets %} aria-current="page"{% endif %}>Board</a>
+      <a class="tab-link{% if on_targets %} active{% endif %}" href="{{ url_for('dreamlist.targets') }}"{% if on_targets %} aria-current="page"{% endif %}>Target companies</a>
     </nav>
   </header>
-  <main class="content dl-content">
+  <main class="content {% block content_class %}{% endblock %}">
     {{ shell.off_banner("dreamlist") }}
     {% with flashes = get_flashed_messages(with_categories=true) %}{% if flashes %}
     <div class="flashes">{% for category, text in flashes %}<div class="flash flash-{{ category }}">{{ text }}</div>{% endfor %}</div>

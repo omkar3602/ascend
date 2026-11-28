@@ -5,6 +5,12 @@
     card.addEventListener("dragstart", (e) => { dragged = card; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
     card.addEventListener("dragend", () => { card.classList.remove("dragging"); dragged = null; });
   });
+  const board = document.querySelector(".dl-board");
+  if (board && !window.location.hash) {
+    const lane = document.getElementById(`dl-lane-${board.dataset.currentLane}`);
+    board.scrollLeft = lane.offsetLeft - board.firstElementChild.offsetLeft;
+  }
+
   const dialog = document.querySelector(".dl-drop-dialog");
   const stageSelect = dialog?.querySelector("select");
   let pendingCard = null;
@@ -32,9 +38,9 @@
     pendingCard = null;
   });
 
-  document.querySelectorAll(".dl-col").forEach((col) => {
+  document.querySelectorAll(".dl-board .kanban-col").forEach((col) => {
     col.addEventListener("dragover", (e) => {
-      if (!dragged || dragged.closest(".dl-col") === col) return;
+      if (!dragged || dragged.closest(".kanban-col") === col) return;
       e.preventDefault();
       col.classList.add("drop-here");
     });
@@ -44,7 +50,7 @@
     col.addEventListener("drop", (e) => {
       e.preventDefault();
       col.classList.remove("drop-here");
-      if (!dragged || dragged.closest(".dl-col") === col) return;
+      if (!dragged || dragged.closest(".kanban-col") === col) return;
       const choices = col.querySelector(".dl-drop-stages");
       if (choices) {
         pendingCard = dragged;

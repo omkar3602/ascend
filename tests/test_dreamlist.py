@@ -65,7 +65,7 @@ def test_an_opening_becomes_a_card_under_saved(client):
     _add(client)   # the same link again is the same card
     assert Application.query.count() == 1 and JobPosting.query.count() == 1
     page = client.get("/dreamlist/").get_data(as_text=True)
-    assert "Hugging Face" in page and 'To apply<span class="dl-count">1</span>' in page and "Tailor resume" in page
+    assert "Hugging Face" in page and 'To apply</span><span class="kanban-count">1</span>' in page and "Tailor resume" in page
 
 
 def test_an_opening_needs_a_company_a_role_and_a_real_link(client):
@@ -180,9 +180,10 @@ def test_a_specific_stage_link_selects_its_lane_and_cards_keep_their_exact_stage
     card = _card()
     client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "interviewing"})
     html = client.get("/dreamlist/?stage=interviewing").get_data(as_text=True)
-    assert 'class="dl-chip current" href="/dreamlist/?stage=assessment" aria-current="true"' in html
-    assert 'class="dl-col current" data-lane="assessment"' in html
+    assert 'data-current-lane="assessment"' in html
+    assert 'class="dl-lane-assessment" href="#dl-lane-assessment"' in html
+    assert 'id="dl-lane-assessment" data-lane="assessment"' in html
     assert html.count('data-lane=') == 4
-    assert 'Responses<span class="dl-count">1</span>' in html
+    assert 'Responses</span><span class="kanban-count">1</span>' in html
     assert '<option value="interviewing" selected>Interviewing</option>' in html
     assert card.status == "interviewing"

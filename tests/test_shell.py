@@ -23,9 +23,9 @@ PAGES = [
     ("/leadpursuit/discover?import=1", "/leadpursuit", None, ["Leads", "Discover"]),
     ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Resume", "Reachout"]),
     ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Resume", "Reachout"]),
-    ("/dreamlist/", "/dreamlist/", None, ["Board", "Target companies", "Import openings"]),
-    ("/dreamlist/targets", "/dreamlist/", None, ["Board", "Target companies", "Import openings"]),
-    ("/dreamlist/import", "/dreamlist/", None, ["Board", "Target companies", "Import openings"]),
+    ("/dreamlist/", "/dreamlist/", None, ["Board", "Target companies"]),
+    ("/dreamlist/targets", "/dreamlist/", None, ["Board", "Target companies"]),
+    ("/dreamlist/import", "/dreamlist/", None, ["Board", "Target companies"]),
 ]
 
 
@@ -59,7 +59,7 @@ def test_every_page_has_the_suite_nav_with_its_app_marked(client, path, current,
     for tab in app_tabs:
         assert tab in html, (path, tab)
     navs = re.findall(r'<nav class="([^"]+)"', html)
-    in_page = {"kanban-jump", "dl-chips"}  # pick a column of the same board (LeadPursuit, DreamList), not a way between pages
+    in_page = {"kanban-jump"}  # jumps within the LeadPursuit and DreamList boards
     assert [n for n in navs if n not in in_page] == ["as-sidebar"] + (["tabs"] if app_tabs else []) + ["as-bottombar"], path
 
 
