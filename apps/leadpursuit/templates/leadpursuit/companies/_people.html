@@ -31,7 +31,7 @@
         <div class="person-text">
           <a class="kcard-name" href="{{ url_for('leads.lead', contact_id=c.id) }}" data-open-pane="{{ url_for('leads.pane', contact_id=c.id) }}">{{ c.display_name }}</a>{% if c.title %} <span class="muted small">· {{ c.title }}</span>{% endif %}
           <div class="kcard-meta">
-            {% if c.via_effective in ('linkedin', 'both') %}{% if c.linkedin_url %}<a class="tag tag-via" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% else %}<span class="tag tag-via">LinkedIn</span>{% endif %}{% endif %}
+            {% if c.linkedin_url or c.via_effective in ('linkedin', 'both') %}{% if c.linkedin_url %}<a class="tag tag-via" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% else %}<span class="tag tag-via">LinkedIn</span>{% endif %}{% endif %}
             {% if c.via_effective in ('email', 'both') %}<span class="tag tag-via" title="{{ c.email or 'no email on file' }}">Email</span>{% endif %}
             {% if c.reached_out_by == 'them' %}<span class="tag">they reached out</span>{% endif %}
             {% if c.follow_up_due %}<span class="tag tag-warn">follow-up due {{ c.follow_up_on.strftime('%b %-d') }}</span>{% elif c.follow_up_on and c.stage == 'contacted' %}<span class="muted small">follow up {{ c.follow_up_on.strftime('%b %-d') }}</span>{% endif %}
