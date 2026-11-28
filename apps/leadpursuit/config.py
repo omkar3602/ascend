@@ -1,9 +1,10 @@
 """App configuration.
 
-Secrets live in the gitignored `.env` at the Ascend repo root (loaded here
-via python-dotenv), never in the launchd plist - the plist only carries
-operational vars like PORT/TZ/DRY_RUN. Read `os.environ` only after
-`load_dotenv()` has run, which is why it sits at the very top.
+Secrets live in the gitignored `.env` at the Ascend repo root (`.env.example`
+lists what it can hold; loaded here via python-dotenv), never in the launchd
+plist - the plist only carries operational vars (PORT, TZ, VAPID_CONTACT_EMAIL).
+Read `os.environ` only after `load_dotenv()` has run, which is why it sits at
+the very top.
 """
 import os
 

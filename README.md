@@ -13,7 +13,7 @@ Omkar's job-search suite: four apps in one Flask process, on one port, behind on
 - `app.py`: the one app factory. Each app's `web.py` has an `init_app()`; both SQLite files are Flask-SQLAlchemy binds (`autoapply`, `leadpursuit`) on one `db` in `core/db.py`.
 - `core/`: code every app may use: the shared `db`, migrations status, and the suite shell every page uses (`core/static/shell.css`: the design tokens and the sidebar / bottom bar, namespaced `--as-*` / `.as-*`; `core/templates/core/macros.html`: `head()`, `sidebar()`, `bottombar()`, `scripts()`), the installable app's manifest and icons (`python -m core.make_icons`), the one service worker at `/sw.js`, web push for every app (`core/push.py`, with the bell in `core/static/push.js`) and once-a-day background jobs (`core/daily.py`). **An app may import from `core`, never from another app.**
 - `ascend`: the one launchd control script (replaces `./autoapply`, `./emailsender`, `./resumetailor`).
-- `.env`: the one secrets file (see `.env.example`). `PORT` and `TZ` go in the plist via `./ascend`, not here. AutoApply's live/dry-run mode is "Apply for real" on the Settings page (`/settings`), not an environment variable.
+- `.env`: the one file for secrets and settings. `.env.example` lists everything it can hold: what each is for, which are needed, and the defaults (a test keeps the list complete). `PORT`, `TZ` and `VAPID_CONTACT_EMAIL` go in the launchd plists via `./ascend` and win over `.env`. AutoApply's live/dry-run mode is "Apply for real" on the Settings page (`/settings`), not an environment variable.
 - The plan is in `docs/plan/`; progress in `docs/PROGRESS.md`.
 
 ## Setup
