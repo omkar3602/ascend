@@ -4,12 +4,12 @@
 # (/leadpursuit), DreamList (/dreamlist) and TailorKit (/tailorkit) on one port
 # and one database (DATABASE_URL in .env), as two launchd agents: the website
 # (com.ascend.server, app.py) and the worker that runs all background work
-# (com.ascend.worker, worker.py: applies, the hourly scheduler, reminders,
-# tailoring runs). Restarting only the website never interrupts the worker.
+# (com.ascend.worker, worker.py: applies, the hourly scheduler, Duet's inboxes,
+# the 10 AM summary, tailoring runs). Restarting only the website never interrupts the worker.
 #
 #   ./ascend start      install + start both (survives screen lock / logout)
 #   ./ascend stop       stop both
-#   ./ascend restart    pick up code or .env changes in both (stop, then start; keeps the mode)
+#   ./ascend restart    pick up code or .env changes in both (stop, then start)
 #   ./ascend restart web     the website only: an apply pass or tailoring run carries on
 #   ./ascend restart worker  the worker only (a half-done tailoring run starts over)
 #   ./ascend status     running? on what PIDs? are the apps responding?
@@ -20,9 +20,9 @@
 #                       (./ascend migrate stamp <rev> marks a revision without running it;
 #                       keeps the newest $BACKUPS_KEPT backups, default 10)
 #
-# Settings read from the environment you run start/restart in:
-#   (AutoApply's live/dry-run mode is no longer here: it's "Apply for real" on
-#   the suite's Settings page, kept in instance/settings.json; off until turned on.)
+# What the suite does (every automation, and whether AutoApply applies for real)
+# is on its Settings page, not here. Read from the environment you run
+# start/restart in:
 #   TSENTA_MCP_TOKEN=...   optional static Tsenta token (normally the one-time
 #                          browser sign-in in apps/autoapply/instance/tsenta_oauth.json)
 #   PORT=8000              the one port (default 8000)
@@ -152,25 +152,81 @@ cmd_plist() {
 
 is_loaded() { launchctl print "$DOMAIN/${1:-$LABEL}" >/dev/null 2>&1; }
 
-# `bootout`/`bootstrap` are the modern form; fall back to load/unload on
-# older macOS. Never `kickstart -k`: it reuses the old plist, so PORT or
-# token changes would silently not apply.
-# do_bootstrap/do_bootout [web|worker]
 plist_of() { if [ "${1:-web}" = "worker" ]; then echo "$WORKER_PLIST"; else echo "$PLIST"; fi; }
 label_of() { if [ "${1:-web}" = "worker" ]; then echo "$WORKER_LABEL"; else echo "$LABEL"; fi; }
-do_bootstrap() { launchctl bootstrap "$DOMAIN" "$(plist_of "$1")" 2>/dev/null || launchctl load "$(plist_of "$1")"; }
-do_bootout()   { launchctl bootout "$DOMAIN/$(label_of "$1")" 2>/dev/null || launchctl unload "$(plist_of "$1")" 2>/dev/null || true; }
 
 service_pid() {
   launchctl print "$DOMAIN/$(label_of "$1")" 2>/dev/null | awk '/^\tpid = /{print $3; exit}'
 }
 
-# (Re)load one agent: write its plist, stop it if loaded, start it.
-reload_agent() {
-  local which="$1"
-  write_plist "$which"
-  if is_loaded "$(label_of "$which")"; then do_bootout "$which"; sleep 1; fi
-  do_bootstrap "$which"
+# Stop one agent and wait until launchd has really removed it. `bootout`
+# returns before that, and starting an agent launchd is still removing fails
+# with "5: Input/output error" (#83: it took more than the 1 second this used
+# to wait in 8 of 19 restarts). Returns 1 if it's still there after STOP_WAIT.
+STOP_WAIT="${ASCEND_STOP_WAIT:-30}"   # seconds
+stop_agent() {
+  local label left=$((STOP_WAIT * 5))
+  label="$(label_of "$1")"
+  is_loaded "$label" || return 0
+  launchctl bootout "$DOMAIN/$label" 2>/dev/null || true
+  while is_loaded "$label"; do
+    [ "$left" -gt 0 ] || return 1
+    left=$((left - 1))
+    sleep 0.2
+  done
+}
+
+# Start one agent, trying again if launchd refuses. Never `kickstart -k`: it
+# reuses the old plist, so PORT or token changes would silently not apply.
+# LAUNCHD_SAID is launchd's last refusal.
+START_TRIES=3
+RETRY_WAIT="${ASCEND_RETRY_WAIT:-2}"  # seconds
+LAUNCHD_SAID=""
+start_agent() {
+  local label try
+  label="$(label_of "$1")"
+  for try in $(seq 1 "$START_TRIES"); do
+    LAUNCHD_SAID="$(launchctl bootstrap "$DOMAIN" "$(plist_of "$1")" 2>&1)" && return 0
+    [ "$try" -eq "$START_TRIES" ] || { info "launchd refused to start the $1, trying again"; sleep "$RETRY_WAIT"; }
+  done
+  return 1
+}
+
+# Loaded isn't enough: one that crashes at startup is loaded with no pid.
+UP_WAIT="${ASCEND_UP_WAIT:-10}"       # seconds
+wait_until_up() {
+  local left=$((UP_WAIT * 5))
+  until [ -n "$(service_pid "$1" || true)" ]; do
+    [ "$left" -gt 0 ] || return 1
+    left=$((left - 1))
+    sleep 0.2
+  done
+}
+
+# (Re)load agents: write each plist, stop it if loaded, start it, check it's up.
+# One failing never keeps the other from starting. Ends with the status, then
+# says loudly what isn't running, and fails.
+reload_agents() {
+  local which problems=""
+  for which in "$@"; do
+    write_plist "$which"
+    if ! stop_agent "$which"; then
+      problems="$problems
+  the $which is still stopping after ${STOP_WAIT}s, so it wasn't started again"
+    elif ! start_agent "$which"; then
+      problems="$problems
+  the $which isn't running: launchd refused it $START_TRIES times (${LAUNCHD_SAID:-no reason given})"
+    fi
+  done
+  for which in "$@"; do
+    case "$problems" in *"the $which "*) continue ;; esac
+    wait_until_up "$which" || problems="$problems
+  the $which was started but isn't up - see why: ./ascend logs"
+  done
+  sleep "${ASCEND_SETTLE:-3}"
+  cmd_status
+  [ -z "$problems" ] || die "not everything is running:$problems
+  Try: ./ascend restart"
 }
 
 # The old per-app agents must be stopped and uninstalled first.
@@ -217,17 +273,19 @@ cmd_start() {
   check_old_agents_gone
   is_loaded "$LABEL" || check_port_free
   is_loaded "$LABEL" && info "already loaded - reloading to pick up any changes"
-  reload_agent web
-  reload_agent worker
-  sleep 3
-  cmd_status
+  reload_agents web worker
 }
 
+# Waits until each is really gone, so whatever comes next (a migrate, a start) is safe.
 cmd_stop() {
-  local which
+  local which stuck=""
   for which in worker web; do
-    if is_loaded "$(label_of "$which")"; then do_bootout "$which"; info "stopped the $which"; else info "the $which isn't running"; fi
+    if ! is_loaded "$(label_of "$which")"; then info "the $which isn't running"
+    elif stop_agent "$which"; then info "stopped the $which"
+    else stuck="$stuck $which"; fi
   done
+  [ -z "$stuck" ] || die "still stopping after ${STOP_WAIT}s:$stuck
+  Wait a little and run: ./ascend stop"
 }
 
 # restart [web|worker]: both by default (after pulling new code both need it).
@@ -236,13 +294,11 @@ cmd_restart() {
   require_repo
   check_old_agents_gone
   case "${1:-both}" in
-    web)    reload_agent web ;;
-    worker) reload_agent worker ;;
-    both)   reload_agent web; reload_agent worker ;;
+    web)    reload_agents web ;;
+    worker) reload_agents worker ;;
+    both)   reload_agents web worker ;;
     *)      die "restart what? web, worker, or nothing for both" ;;
   esac
-  sleep 3
-  cmd_status
 }
 
 check_http() {
@@ -266,15 +322,12 @@ cmd_status() {
     printf 'start it: ascend start\n'
     return 0
   fi
-  local mode
-  # "Apply for real" in Settings (instance/settings.json, #52); off unless it's set to true.
-  mode="$(grep -o '"autoapply.live": *true' "$REPO/instance/settings.json" 2>/dev/null || true)"
-  if [ -n "$mode" ]; then printf 'applying: \033[31mLIVE\033[0m (Apply for real is on in Settings)\n'; else printf 'applying: dry run (nothing is applied)\n'; fi
   local pid which
   for which in web worker; do
     if is_loaded "$(label_of "$which")"; then
       pid="$(service_pid "$which" || true)"
-      printf '%-9s \033[32mrunning\033[0m%s\n' "$which:" "${pid:+ (pid $pid)}"
+      if [ -n "$pid" ]; then printf '%-9s \033[32mrunning\033[0m (pid %s)\n' "$which:" "$pid"
+      else printf '%-9s \033[31mnot up\033[0m - it starts and stops; see why: ./ascend logs\n' "$which:"; fi
     else
       printf '%-9s \033[31mnot running\033[0m - start it: ascend restart %s\n' "$which:" "$which"
     fi
@@ -314,7 +367,7 @@ cmd_migrate() {
   (cd "$REPO" && "$PYTHON" -m core.backup) || die "backing up the database failed - nothing was migrated"
   [ $# -gt 0 ] || set -- upgrade
   (cd "$REPO" && AUTOAPPLY_NO_BACKGROUND=1 "$REPO/.venv/bin/flask" --app app db "$@")
-  info "done - restart to load the new code: ./ascend restart (it keeps AutoApply's mode)"
+  info "done - load the new code: ./ascend restart (or ./ascend start if it's stopped)"
 }
 
 cmd_uninstall() {

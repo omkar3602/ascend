@@ -46,12 +46,12 @@ def init_app(app, background):
         return (f"{job.title} · {job.company}" if job.company else job.title) if job else None
     core_web.back_label(app, "jobs.detail", _job_name)
 
-    # Say which mode the switch is in every time a process starts ("Apply for
-    # real" in Settings, #52; it can change later without a restart).
-    app.logger.info("[autoapply] Apply for real is %s (%s)", "off" if cfg.dry_run() else "ON",
-                    "report only, nothing is applied" if cfg.dry_run() else "LIVE: applications are submitted")
-
     if background:
+        # Say which mode the switch is in when the worker, which runs the hourly pass,
+        # starts ("Apply for real" in Settings, #52; it can change later without a
+        # restart). Not in the website, a migrate or a tool: they never run a pass.
+        app.logger.info("[autoapply] Apply for real is %s (%s)", "off" if cfg.dry_run() else "ON",
+                        "report only, nothing is applied" if cfg.dry_run() else "LIVE: applications are submitted")
         start_apply_worker(app)
         # Back on (Stage 5, 2026-11-25); it applies for real only with "Apply for real" on in Settings (#52).
         start_auto_apply_schedule(app)
