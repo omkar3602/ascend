@@ -1,15 +1,14 @@
 name: tests
 
 on:
-  # Pushes to master (each merge), and every pull request (each push to its
-  # branch reruns it). A push to a branch with no PR runs nothing.
-  push:
-    branches: [master]
+  # Every pull request (each push to its branch reruns it). It tests the branch
+  # merged into master, so nothing runs again after the merge (#72).
   pull_request:
 
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    timeout-minutes: 15   # usually 2 to 3; a hung run once used GitHub's full 6 hours (#72)
     env:
       # Same as the launchd plist: LeadPursuit's follow-up dates use the local day.
       TZ: America/New_York
@@ -37,6 +36,7 @@ jobs:
   # The same suite on Postgres, the service's database since Phase 3.
   pytest-postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17

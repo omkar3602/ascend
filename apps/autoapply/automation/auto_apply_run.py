@@ -8,7 +8,8 @@ decision row (Pass / Skip, the rule and the reason) so a run can be audited.
 
 A dry run (config.dry_run(): "Apply for real" off in Settings, the default) does everything except the final apply
 call: the Tsenta client is built with allow_apply=False, so even a bug here can't
-spend a credit. Nothing is written to Job rows in a dry run either.
+spend a credit. Nothing is written to Job rows in a dry run either. An hourly dry run
+also doesn't scrape Simplify and JobRight (#72); a manual one still does.
 
 Two runs can't overlap: a threading lock for this process plus an flock on a file
 for any other process (the manual `tools/auto_apply_run.py` pass).
@@ -453,7 +454,9 @@ def _run_locked(app, trigger, dry, client_factory, sync, now, notify):
     notes = []
     skipped = Counter()
     try:
-        if sync:
+        if sync and dry and trigger == "schedule":          # nothing will be applied, so don't scrape for it (#72)
+            notes.append("dry run: Simplify and JobRight not scraped")
+        elif sync:
             from apps.autoapply.automation.tasks import run_sync_sync
             for source in SCRAPER_SOURCES:
                 try:

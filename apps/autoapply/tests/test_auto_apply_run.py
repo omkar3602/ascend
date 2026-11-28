@@ -368,6 +368,16 @@ def test_postings_over_3_hours_old_are_skipped_whatever_their_score(app):
     assert "over the 3h limit" in AutoApplyDecision.query.filter_by(tsenta_job_id="t1").one().reason
 
 
+def test_the_6_am_run_looks_only_at_the_past_3_hours(app):
+    """The first run after the night doesn't catch up on it (#72)."""
+    six = datetime(2026, 11, 28, 6, 0, tzinfo=sched.SCHEDULE_TZ)
+    assert sched.SCHEDULE_HOURS[0] == 6
+    at = lambda h, m: datetime(2026, 11, 28, h, m, tzinfo=sched.SCHEDULE_TZ).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    run = go(app, FakeClient(True, rows=[feed_row(1, datePosted=at(0, 30)), feed_row(2, datePosted=at(2, 55)), feed_row(3, datePosted=at(3, 5))]), now=six)
+    verdicts = {d.tsenta_job_id: d.verdict for d in AutoApplyDecision.query.filter_by(run_id=run.id)}
+    assert verdicts == {"t1": "skip", "t2": "skip", "t3": "pass"}
+
+
 def test_jobs_with_no_known_age_go_last(app):
     scraper_job(1, posted_label=None, raw_json=json.dumps({}), source="jobright")
     run = go(app, FakeClient(True, rows=[feed_row(1)]))
@@ -480,8 +490,24 @@ def test_one_scraper_failing_to_sync_does_not_stop_the_run(app, monkeypatch):
             raise RuntimeError("github is down")
 
     monkeypatch.setattr(tasks, "run_sync_sync", fake_sync)
-    run = go(app, FakeClient(True, rows=[feed_row(1)]), sync=True)
+    run = go(app, FakeClient(True, rows=[feed_row(1)]), sync=True, dry_run=False)
     assert run.status == "done" and run.passed == 1 and "simplify sync failed" in run.message
+
+
+@pytest.mark.parametrize("trigger, dry, scraped", [
+    ("schedule", True, []),                                   # the hourly run, "Apply for real" off (#72)
+    ("schedule", False, ["simplify", "jobright"]),
+    ("manual", True, ["simplify", "jobright"]),               # by hand: --no-sync is there to skip it
+])
+def test_the_hourly_run_does_not_scrape_in_a_dry_run(app, monkeypatch, trigger, dry, scraped):
+    import apps.autoapply.automation.tasks as tasks
+    calls = []
+    monkeypatch.setattr(tasks, "run_sync_sync", lambda app_, source: calls.append(source))
+    run = go(app, FakeClient(True, rows=[feed_row(1)]), sync=True, trigger=trigger, dry_run=dry)
+    assert calls == scraped
+    assert run.status == "done" and run.passed == 1           # Tsenta's feed is read either way
+    assert len(app.pushes) == 1                               # and the run still reports
+    assert ("not scraped" in (run.message or "")) is (not scraped)
 
 
 def test_a_feed_error_is_noted_and_scrapers_still_run(app):

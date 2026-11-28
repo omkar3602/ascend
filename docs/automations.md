@@ -14,7 +14,11 @@ Reviewed Nov 28, 2026, for issue #72. Everything that runs by itself, how often,
 | 6 | Full tests on every PR and again on every merge? | 1,044 billed minutes in 3 days (GitHub's free plan for private repos allows 2,000 a month; your plan wasn't readable from here). About 363 of them were one master run on Nov 28 that hung until GitHub's 6-hour limit. | Give both jobs a 15-minute limit, so a hang can't cost 6 hours. Drop the run after a merge if minutes run short: a PR's run already tests it merged into master. |  keep only the PR merge and drop the run after the merge. For the PR merge, give it a 15-minute limit. |
 | 7 | Anything else to remove? | Everything else below is quick, used, or only runs while a page is open. | Keep. | Keep |
 
-Decisions 1, 2 and 6 need a small code change each; none needs a migration.
+Done in the same PR (Omkar's decisions, Nov 28):
+
+- **3:** the 6 AM run already looked only at the past 3 hours, like every run (`filters.MAX_AGE`); a test now holds it to that. Jobs posted between about 11 PM and 3 AM are never picked up.
+- **4:** in dry run the hourly run no longer scrapes Simplify and JobRight. It still reads Tsenta's feed and reports, with its push. Swipe mode gets new Simplify and JobRight jobs only from the Sync Jobs buttons until "Hourly run applies for real" is on.
+- **6:** tests run on pull requests only, with a 15-minute limit on each job.
 
 ## On a clock
 
@@ -22,7 +26,7 @@ All of these run in the worker (`com.ascend.worker`). Each clock checks every mi
 
 | Automation | When | What it does | Notifies you | Off switch | Verdict |
 |---|---|---|---|---|---|
-| **AutoApply: hourly apply run** | Every hour, 6 AM to 11 PM, every day (18 a day) | Scrapes Simplify and JobRight, reads Tsenta's feed, updates earlier applications from Tsenta, runs the rules, applies (or only reports, in dry run), deletes decisions older than 14 days. Up to 10 applications a run, 60 a day, one per company a day | After every run, and once when the daily cap is reached | Settings: Hourly apply run; Hourly run applies for real | Decide (1 to 4) |
+| **AutoApply: hourly apply run** | Every hour, 6 AM to 11 PM, every day (18 a day) | Scrapes Simplify and JobRight (only when applying for real), reads Tsenta's feed, updates earlier applications from Tsenta, runs the rules, applies (or only reports, in dry run), deletes decisions older than 14 days. Up to 10 applications a run, 60 a day, one per company a day | After every run, and once when the daily cap is reached | Settings: Hourly apply run; Hourly run applies for real | Keep; no scraping in dry run |
 | **LeadPursuit: Duet's leads** | 9:55 AM | Imports new files from the inbox repo's `leads/` into Discover | Only for a file it can't read | Settings: Duet's leads at 9:55 AM | Keep |
 | **DreamList: Duet's openings** | 9:55 AM | Imports new files from `openings/` under To apply | Only for a file it can't read | Settings: Duet's openings at 9:55 AM | Keep |
 | **Today: daily summary** | 10 AM | Checks both inboxes again, then sends one push of what's waiting in the apps; nothing if nothing is waiting | Once a day at most | Settings: 10 AM daily summary | Keep |
@@ -59,7 +63,7 @@ The worker's main thread also wakes every 5 seconds to see whether it was told t
 | **Duet: daily openings** | 9 AM; first scheduled run Nov 29 (the only file so far was the Nov 28 test) | Saves `openings/YYYY-MM-DD.json` to `ascend-inbox` | Duet | Keep |
 | **launchd: website and worker** | At login, and within about 30 seconds if one stops | Keeps `com.ascend.server` and `com.ascend.worker` running. Both hold the Mac awake while it's on power (`caffeinate -s`) | `./ascend stop` / `uninstall` | Keep |
 | **Homebrew: PostgreSQL 17** | At login | The database | `brew services` | Keep |
-| **GitHub Actions: tests** | Every push to a PR, and every merge to master (not on a schedule) | All tests twice: SQLite and Postgres | `.github/workflows/tests.yml` | Decide (6) |
+| **GitHub Actions: tests** | Every push to a PR (not on a schedule); 15 minutes at most | All tests twice: SQLite and Postgres | `.github/workflows/tests.yml` | Keep, PRs only |
 
 There is no cron job, no timed launchd agent and no scheduled GitHub workflow for Ascend. The old agents (`com.autoapply.server`, `com.emailsender.server`, `com.resumetailor.server`) are gone, so nothing runs twice. Duet's times are from its commits and the plan; its own schedule can't be read from the Mac.
 
