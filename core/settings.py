@@ -21,32 +21,60 @@ _lock = threading.Lock()
 
 
 class Switch:
-    def __init__(self, key, app, label, help, default=True, danger=False):
+    """label: the switch's name. help: what it runs and when, what "off" does and doesn't
+    stop, and where its effect shows (#87). when_off: a few words for the "Off in Settings"
+    lines on each app and on Today."""
+    def __init__(self, key, app, label, help, when_off, default=True, danger=False):
         self.key, self.app, self.label, self.help = key, app, label, help
-        self.default, self.danger = default, danger
+        self.when_off, self.default, self.danger = when_off, default, danger
 
 
 # In the order the settings page shows them.
 SWITCHES = [
-    Switch("autoapply.schedule", "autoapply", "Hourly apply pass",
-           "Every hour from 6 AM to 11 PM, AutoApply finds new jobs and applies to the ones that pass its rules."),
-    Switch("autoapply.worker", "autoapply", "Apply worker",
-           "Sends the jobs you apply to from Swipe mode. Off: they wait in the queue."),
-    Switch("autoapply.reminder", "autoapply", "Daily reminder",
-           "The 11 AM push about jobs waiting on you."),
-    Switch("autoapply.live", "autoapply", "Apply for real",
-           "Off: AutoApply only reports what it would apply to. On: it submits real applications through Tsenta.",
-           default=False, danger=True),
-    Switch("leadpursuit.reminder", "leadpursuit", "Follow-up reminder",
-           "The 9 AM push about leads due a follow-up."),
-    Switch("leadpursuit.auto_followup", "leadpursuit", "Move leads to Follow up on their own",
-           "On a lead's follow-up date it moves from Contacted to Follow up. Off: it stays until you move it."),
-    Switch("leadpursuit.inbox", "leadpursuit", "Leads inbox from Duet",
-           "The 10 AM check that brings Duet's daily leads into Discover."),
+    Switch("autoapply.schedule", "autoapply", "Hourly apply run",
+           "Every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed and the job boards for jobs posted "
+           "in the last 3 hours and runs them through its rules. Whether it then applies is the Apply for real "
+           "switch below. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
+           "Turned back on within the hour, that hour still runs.",
+           "no hourly runs"),
+    Switch("autoapply.worker", "autoapply", "Send the jobs you pick",
+           "Sends the jobs you swipe right on in Swipe mode, or Apply to in a source tab, to Tsenta, one at a time, "
+           "oldest first. These are always real applications, whatever Apply for real says. Off: they wait in the "
+           "queue, and go out when this is back on.",
+           "jobs you pick wait in the queue"),
+    Switch("autoapply.reminder", "autoapply", "11 AM swipe reminder",
+           "A push at 11 AM saying new listings are waiting in Swipe mode. Off: no push; turned back on later "
+           "that day, it comes then.",
+           "no 11 AM reminder"),
+    Switch("autoapply.live", "autoapply", "Hourly run applies for real",
+           "Off (dry run): the hourly run only reports what it would apply to; nothing is submitted. On: it "
+           "submits real applications through Tsenta to the jobs that pass its rules, up to 60 a day. This switch "
+           "doesn't cover the jobs you pick in Swipe mode: those are always sent (see the switch above).",
+           "the hourly run doesn't apply", default=False, danger=True),
+    Switch("leadpursuit.reminder", "leadpursuit", "9 AM follow-up reminder",
+           "A push at 9 AM naming the leads due a follow-up today; none when no one is due. Off: no push. "
+           "Turned back on after 9 AM, it comes the next morning.",
+           "no 9 AM follow-up reminder"),
+    Switch("leadpursuit.auto_followup", "leadpursuit", "Move due leads to Follow up",
+           "On a lead's follow-up date, a lead under Contacted moves to Follow up, with a line in its history. "
+           "It happens while the Leads board or a company page is open. Off: due leads stay under Contacted "
+           "until you move them; their follow-up dates still show.",
+           "due leads stay under Contacted"),
+    Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 10 AM",
+           "At 10 AM, the leads Duet saved that morning come into Discover, with a push. Nothing goes on the "
+           "board until you Keep it. Off: the 10 AM check is skipped; Discover's Import a list still works. "
+           "Turned back on after 10 AM, the next check is the next morning, and it catches up on any days missed.",
+           "Duet's leads aren't imported"),
     Switch("dreamlist.nudge", "dreamlist", "Nudge on Applied cards",
-           "Applied cards with no reply in 14 days get a Nudge tag, and Today counts them."),
-    Switch("dreamlist.inbox", "dreamlist", "Openings inbox from Duet",
-           "The 10 AM check that brings Duet's daily openings in under Saved."),
+           "An Applied card with no change in 14 days gets a Nudge tag, and Today counts the nudges due. "
+           "Off: no tags and no count; the cards themselves don't change.",
+           "no nudges on Applied cards"),
+    Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 10 AM",
+           "At 10 AM, the openings Duet found at your target companies come in under Saved, with a push "
+           "(target companies only, no duplicates). Off: the 10 AM check is skipped; Import openings still "
+           "works. Turned back on after 10 AM, the next check is the next morning, and it catches up on any "
+           "days missed.",
+           "Duet's openings aren't imported"),
 ]
 BY_KEY = {s.key: s for s in SWITCHES}
 APP_LABELS = {"autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList"}

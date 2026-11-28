@@ -2,7 +2,8 @@
 {% block title %}Settings · Ascend{% endblock %}
 {% block content %}
 <header class="page-head">
-  <p class="eyebrow"><a href="{{ url_for('today.index') }}">← Today</a></p>
+  {%- set back_to, _ = back_link(url_for('today.index'), "Back") %}
+  <p class="eyebrow"><a href="{{ back_to }}">← Back</a></p>
   <h1>Settings</h1>
 </header>
 
@@ -27,7 +28,7 @@
     {% for s in switches %}
     <label class="setting{% if s.danger %} setting-danger{% endif %}" for="sw-{{ s.key }}">
       <span class="setting-text">
-        <span class="setting-label">{{ s.label }}{% if s.danger %} <span class="setting-state" data-state-for="{{ s.key }}">{{ 'LIVE' if values[s.key] else 'Dry run' }}</span>{% endif %}</span>
+        <span class="setting-label">{{ s.label }}{% if s.danger %} <span class="setting-state" data-state-for="{{ s.key }}">{{ 'LIVE: applying' if values[s.key] else 'Dry run: report only' }}</span>{% endif %}</span>
         <span class="setting-help">{{ s.help }}</span>
       </span>
       <input class="switch" type="checkbox" role="switch" id="sw-{{ s.key }}" data-key="{{ s.key }}"
@@ -38,7 +39,7 @@
 </section>
 {% endfor %}
 
-<p class="footnote">Switches take effect on the next check, within about a minute, with no restart. AutoApply's swipe-mode options stay on Swipe mode.</p>
+<p class="footnote">Each switch saves when you flip it and takes effect on the next check, within about a minute, with no restart. Swipe mode's own options (keyboard mode, which sources it shows) are on Swipe mode, under its sliders icon.</p>
 <p class="settings-note" id="settings-note" role="status" hidden></p>
 
 <script>
@@ -47,7 +48,7 @@
     box.addEventListener("change", function () {
       var on = box.checked, note = document.getElementById("settings-note");
       if (on && box.hasAttribute("data-danger") &&
-          !window.confirm("This will submit real applications through Tsenta. Turn on Apply for real?")) {
+          !window.confirm("From the next hourly run, AutoApply will submit real applications through Tsenta to the jobs that pass its rules, up to 60 a day. Turn this on?")) {
         box.checked = false;
         return;
       }
@@ -58,7 +59,7 @@
         .then(function (data) {
           box.checked = data.on;
           var state = document.querySelector('[data-state-for="' + data.key + '"]');
-          if (state) state.textContent = data.on ? "LIVE" : "Dry run";
+          if (state) state.textContent = data.on ? "LIVE: applying" : "Dry run: report only";
           note.hidden = true;
         })
         .catch(function () {
