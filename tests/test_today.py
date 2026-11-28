@@ -182,3 +182,23 @@ def test_today_shows_only_the_apps_that_are_mounted():
     html = app.test_client().get("/").get_data(as_text=True)
     assert "Tailor a resume" in html and "to review" not in html and "applied today" not in html
     assert 'href="/tailorkit/resume/"' in html and 'href="/leadpursuit"' not in html
+
+
+def test_up_next_is_one_table_per_app_without_an_app_column(client):
+    from today import by_app
+
+    rows = [("Review new leads", "2 waiting in Discover", "leadpursuit", "LeadPursuit", "/a"),
+            ("Answer Tsenta's questions", "1 application waiting on you", "autoapply", "AutoApply", "/b"),
+            ("Follow up", "Dee Due, Globex", "leadpursuit", "LeadPursuit", "/c")]
+    assert by_app(rows) == [
+        ("leadpursuit", "LeadPursuit", [("Review new leads", "2 waiting in Discover", "/a"), ("Follow up", "Dee Due, Globex", "/c")]),
+        ("autoapply", "AutoApply", [("Answer Tsenta's questions", "1 application waiting on you", "/b")]),
+    ]
+
+    due = _lead("Dee Due", "contacted", follow_up_on=date.today() - timedelta(days=1))
+    assert due
+    html = client.get("/").get_data(as_text=True)
+    section = html[html.index('id="up-next"'):html.index("</section>", html.index('id="up-next"'))]
+    assert "<th>App</th>" not in section
+    assert section.count('class="up-next-app app-leadpursuit">LeadPursuit</h3>') == 1
+    assert "Dee Due" in section
