@@ -230,6 +230,9 @@
 .as-bottombar a[aria-current="page"] { color: var(--as-bar-current); font-weight: 600; }
 .as-bottombar svg { width: 22px; height: 22px; flex: none; }
 .as-bottombar .as-app-logo { width: 24px; height: 24px; }
+/* One colour in the bottom bar (#63): each logo takes the item's colour, like
+   Today's icon, so the current app is the one that lights up. */
+.as-bottombar .as-app-logo { --logo-tile: currentColor; --logo-glyph: var(--as-bar-bg); }
 
 @media (max-width: 899px) {
   .as-sidebar { display: none; }
