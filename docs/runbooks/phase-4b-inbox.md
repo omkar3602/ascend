@@ -84,4 +84,4 @@ The repo `leads-inbox` became **`ascend-inbox`** and its `inbox/` folder became 
 
 ## DreamList's openings (Red 1b, #40)
 
-The same repo and token also carry Duet's daily openings: `openings/YYYY-MM-DD.json`, saved at 9 AM and read by the worker's 9:55 AM check into DreamList under Saved. Nothing new to set up: `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN` already turn it on. The worker log says `[openings inbox] ...` for each file, and DreamList's board shows the last check. The file's format is in `docs/plan/build-plan.md` (Red 1b).
+The same repo and token also carry Duet's daily openings: `openings/YYYY-MM-DD.json`, saved at 9 AM and read by the worker's 9:55 AM check into DreamList under To apply. Nothing new to set up: `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN` already turn it on. The worker log says `[openings inbox] ...` for each file, and DreamList’s board displays any import error. The file's format is in `docs/plan/build-plan.md` (Red 1b).

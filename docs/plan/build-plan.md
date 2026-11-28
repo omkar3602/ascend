@@ -25,7 +25,7 @@ leads-tracker already covers most of yellow 1. `/import` reads the NYC Startup L
 
 ## Red 1: Openings import (Excel) for your target companies
 
-**Status:** done Nov 27 (PR #27, migration `0005_targets` live). Omkar checked it live: the 20 target companies uploaded, a test openings file put its target-company roles under Saved with the skips listed, and a second import added nothing. DreamList's Target companies page takes the list as an .xlsx (company, careers_url, notes; first sheet; re-uploading updates) or one at a time, and shows each careers page's ATS. Import openings takes a day's .xlsx (company, role, location, link, date posted; first sheet) and puts each new opening at a target company under Saved; rows for other companies, and roles AutoApply's title, US-location or experience rules would pass on (AutoApply offers them as `role_skip_reason`), are skipped with the reason; importing the same file again adds nothing. The list is a flag on the suite's companies (`is_target`, migration `0005_targets`), so AutoApply's new `target-company` rule reads it straight from core at the start of every pass and logs each skip in the run's decisions. A posting's `created_at` is its first-seen date and `closed_at` is set while its card is Closed. Not built: the scraper (later, per below), and the Discover tie-in (yellow 1's "openings from DreamList's imported files"). Done when: met in `tests/test_red1_openings.py` and confirmed on the Mac on Nov 27.
+**Status:** done Nov 27 (PR #27, migration `0005_targets` live). Omkar checked it live: the 20 target companies uploaded, a test openings file put its target-company roles under Saved with the skips listed, and a second import added nothing. DreamList's Target companies page takes the list as an .xlsx (company, careers_url, notes; first sheet; re-uploading updates) or one at a time, and shows each careers page's ATS. Import openings takes a day's .xlsx (company, role, location, link, date posted; first sheet) and puts each new opening at a target company under To apply; rows for other companies, and roles AutoApply's title, US-location or experience rules would pass on (AutoApply offers them as `role_skip_reason`), are skipped with the reason; importing the same file again adds nothing. The list is a flag on the suite's companies (`is_target`, migration `0005_targets`), so AutoApply's new `target-company` rule reads it straight from core at the start of every pass and logs each skip in the run's decisions. A posting's `created_at` is its first-seen date and `closed_at` is set while its card is Closed. Not built: the scraper (later, per below), and the Discover tie-in (yellow 1's "openings from DreamList's imported files"). Done when: met in `tests/test_red1_openings.py` and confirmed on the Mac on Nov 27.
 
 For now there's no scraper. Claude Duet, or you, makes a dated .xlsx of openings at a short list of companies you apply to by hand, mostly big tech (one row per opening: company, role, location, link, date posted), and DreamList imports it the same way LeadPursuit's /import works. Those openings go only to DreamList. Automation never touches these companies; it keeps applying hourly to everything else.
 
@@ -50,7 +50,7 @@ For now there's no scraper. Claude Duet, or you, makes a dated .xlsx of openings
 
 On import, apply auto-apply's title keywords, US-location and experience rules, so the list only shows roles you'd actually apply to.
 
-**Done when:** a day's .xlsx puts its target-company openings under Saved, with no duplicates on re-import, and the next auto-apply run logs those companies as skipped.
+**Done when:** a day's .xlsx puts its target-company openings under To apply, with no duplicates on re-import, and the next auto-apply run logs those companies as skipped.
 
 ### Red 1b: Duet adds openings each day (Phase 7, #40)
 
@@ -74,11 +74,11 @@ On import, apply auto-apply's title keywords, US-location and experience rules, 
 - `date_posted`: `YYYY-MM-DD`, blank if the careers page doesn't show it.
 - Every opening currently listed that fits your roles, not just new ones: DreamList adds only those it hasn't seen (by link), so re-listing is harmless and a missed day loses nothing. A day with none is `{"rows": []}`, so you can tell Duet ran.
 
-**The worker's side.** The same daily check as the leads inbox, at 9:55 AM New York time (`LEADS_INBOX_AT`; 10 AM until #79), with the same read-only token: it lists `openings/`, imports each new file through Import openings' code (`apps/dreamlist/imports.py`: target companies only, AutoApply's role rules, no duplicates), and records each file by path and git sha so nothing imports twice; a rewritten file imports again and adds only new openings. A Mac asleep at 10 checks on waking. New openings go under Saved, with a push when they arrive. A file it can't read gets one push and stays flagged until fixed. DreamList's board shows the last check, like Discover's inbox line.
+**The worker's side.** The same daily check as the leads inbox, at 9:55 AM New York time (`LEADS_INBOX_AT`; 10 AM until #79), with the same read-only token: it lists `openings/`, imports each new file through Import openings' code (`apps/dreamlist/imports.py`: target companies only, AutoApply's role rules, no duplicates), and records each file by path and git sha so nothing imports twice; a rewritten file imports again and adds only new openings. A Mac asleep at 10 checks on waking. New openings go under To apply, with a push when they arrive. A file it can't read gets one push and stays flagged until fixed. DreamList’s board flags failed imports.
 
 **Order:** this entry; then Duet's side is tested (one real `openings/` file, parsed by the import code without saving anything); then the code. One PR, which closes #40.
 
-**Done when:** a day's Duet openings appear under Saved with no download or upload by you, with no duplicates.
+**Done when:** a day's Duet openings appear under To apply with no download or upload by you, with no duplicates.
 
 ## Red 2: DreamList, the Manual Application Tracker
 
@@ -91,21 +91,21 @@ DreamList is a separate fourth app for applications you submit yourself to your 
 |  | Leads board (exists) | DreamList board (to build) |
 | --- | --- | --- |
 | Card | A person at a company | One role you are applying to by hand |
-| Stages | To reach out, Contacted, Follow up, Replied, Interviewing, Closed | Saved, Tailoring, Applied, Assessment, Interviewing, Offer, Closed |
+| Stages | To reach out, Contacted, Follow up, Replied, Interviewing, Closed | To apply, Applied, Responses, Closed |
 | History | `lead_activities` | `application_activities`, same shape |
 | Follow-up | 7 days after your last message | Optional nudge if Applied hasn't moved in 14 days |
 | Links | Company, openings | Company, the opening, the tailored resume, a referral lead |
 
 **One card's path:**
 
-1. A new opening from red 1, or one you paste in, becomes a card under Saved.
-2. "Tailor resume" opens TailorKit's Resume tab with the job description filled in; the card moves to Tailoring and keeps a link to that run.
+1. A new opening from red 1, or one you paste in, becomes a card under To apply.
+2. "Tailor resume" opens TailorKit's Resume tab with the job description filled in; the card stays in To apply and keeps a link to that run.
 3. After you submit on the company's site, "I applied" moves it to Applied and records the date.
-4. You drag it through Assessment, Interviewing, Offer or Closed; every move is logged.
+4. You move it to Responses when you hear back, or Closed when you’re done; every move is logged.
 
 **Data:** a `ManualApplication` table (company, opening, stage, applied date, resume run id, optional referral contact) and an activity table modelled on `LeadActivity`. After the merge, both lanes become one `Application` table with `channel` set to manual or auto. That lets you compare response rates for manual and automated applications side by side.
 
-**Done when:** a target-company opening goes from Saved to Applied with its tailored resume attached, and its card links to that company's contacts in LeadPursuit.
+**Done when:** a target-company opening goes from To apply to Applied with its tailored resume attached, and its card links to that company's contacts in LeadPursuit.
 
 ## Red 3: TailorKit with two tabs, Resume and Reachout
 

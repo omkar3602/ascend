@@ -11,10 +11,6 @@
     board.scrollLeft = lane.offsetLeft - board.firstElementChild.offsetLeft;
   }
 
-  const dialog = document.querySelector(".dl-drop-dialog");
-  const stageSelect = dialog?.querySelector("select");
-  let pendingCard = null;
-
   async function moveCard(card, stage) {
     const error = document.querySelector(".dl-move-error");
     error.hidden = true;
@@ -36,11 +32,6 @@
     error.hidden = false;
   }
 
-  dialog?.addEventListener("close", () => {
-    if (dialog.returnValue === "move") moveCard(pendingCard, stageSelect.value);
-    pendingCard = null;
-  });
-
   document.querySelectorAll(".dl-board .kanban-col").forEach((col) => {
     col.addEventListener("dragover", (e) => {
       if (!dragged || dragged.closest(".kanban-col") === col) return;
@@ -54,29 +45,16 @@
       e.preventDefault();
       col.classList.remove("drop-here");
       if (!dragged || dragged.closest(".kanban-col") === col) return;
-      chooseStage(dragged, col);
+      moveCard(dragged, col.dataset.lane);
     });
   });
 
-  function chooseStage(card, lane) {
-    const choices = lane.querySelector(".dl-drop-stages");
-    if (!choices) {
-      moveCard(card, lane.dataset.lane);
-      return;
-    }
-    pendingCard = card;
-    stageSelect.replaceChildren(new Option("Choose a stage", ""), choices.content.cloneNode(true));
-    stageSelect.value = "";
-    dialog.returnValue = "";
-    dialog.showModal();
-  }
-
   document.querySelectorAll("[data-lane-select]").forEach((select) => {
     select.addEventListener("change", () => {
-      const lane = document.getElementById(`dl-lane-${select.value}`);
+      const stage = select.value;
       const card = select.closest(".dl-card");
       select.value = card.closest(".kanban-col").dataset.lane;
-      chooseStage(card, lane);
+      moveCard(card, stage);
     });
   });
 

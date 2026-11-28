@@ -13,26 +13,18 @@
 .dl-add-form { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px;
   padding: 16px; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
 .dl-add-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--as-ink); }
-.dl-inbox { margin: 0 0 12px; font-size: 13px; color: var(--as-body); }
-.dl-inbox-bad { color: var(--as-warm); font-weight: 600; }
-.dl-lane-saved .kanban-dot { border-style: dashed; }
+.dl-inbox-bad { margin: 0 0 12px; font-size: 13px; color: var(--as-warm); font-weight: 600; }
+.dl-lane-to_apply .kanban-dot { border-style: dashed; }
 .dl-lane-applied .kanban-dot {
   border-color: var(--as-app-tailorkit); background: color-mix(in srgb, var(--as-app-tailorkit) 35%, transparent);
 }
-.dl-lane-assessment .kanban-dot { border-color: var(--as-accent); background: var(--as-accent); }
+.dl-lane-responses .kanban-dot { border-color: var(--as-accent); background: var(--as-accent); }
 .dl-lane-closed .kanban-dot { background: var(--as-body); }
 .dl-lane-title { margin: 0; }
 .dl-board .drop-here { border-color: var(--as-accent); background: var(--as-row); }
 .dl-card { position: relative; min-width: 0; overflow-wrap: anywhere; cursor: grab; }
 .dl-card-stage { margin: 6px 0 0; }
 .dl-card-stage select { padding: 4px 6px; font-size: 12px; }
-.dl-drop-dialog {
-  width: min(340px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--as-border); border-radius: 14px;
-  background: var(--as-card); color: var(--as-ink);
-}
-.dl-drop-dialog::backdrop { background: rgba(0, 0, 0, .45); }
-.dl-drop-dialog form { display: grid; gap: 10px; }
-.dl-drop-dialog h2 { margin: 0; font-size: 20px; }
 .dl-move-error { margin-top: 12px; }
 .dl-card.dragging { opacity: .35; }
 .dl-card-grip {
@@ -75,7 +67,7 @@
   .dl-topbar .tab-link { padding: 6px 10px; font-size: 14px; }
   .dl-board-header { gap: 10px; padding-inline: 16px; }
   .dl-board-header h1 { width: 100%; font-size: 22px; }
-  .content-board > :is(.dl-inbox, .as-off-banner, .flashes, .dl-move-error) { margin-inline: 16px; }
+  .content-board > :is(.dl-inbox-bad, .as-off-banner, .flashes, .dl-move-error) { margin-inline: 16px; }
   .dl-card-stage select { font-size: 16px; }
   .dl-actions .btn { font-size: 15px; }
 }

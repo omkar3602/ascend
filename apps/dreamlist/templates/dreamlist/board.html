@@ -20,22 +20,17 @@
   </div>
 </header>
 
-{% if inbox %}
-<p class="dl-inbox{% if inbox.last and not inbox.last.ok %} dl-inbox-bad{% endif %}">
-  Duet's openings come in by themselves from <strong>{{ inbox.repo }}</strong>, checked once a day at {{ inbox.at }}.
-  {%- if inbox.last %} Last check {{ inbox.last.checked_at | dl_datetime }}: {{ inbox.last.message }}.{% else %} Not checked yet.{% endif %}
-</p>
+{% if inbox_error %}
+<p class="dl-inbox-bad">Duet openings import: {{ inbox_error }}.</p>
 {% endif %}
 <nav class="kanban-jump" aria-label="Jump to lane">
-  {% for label, lane_stages, hint, cards in columns %}
-  {% set key = lane_stages[0] %}
+  {% for key, label, hint, cards in columns %}
   <a class="dl-lane-{{ key }}" href="#dl-lane-{{ key }}"><span class="kanban-dot" aria-hidden="true"></span>{{ label }} <b>{{ cards | length }}</b></a>
   {% endfor %}
 </nav>
 
 <div class="kanban dl-board" data-current-lane="{{ current }}">
-  {% for label, lane_stages, hint, cards in columns %}
-  {% set key = lane_stages[0] %}
+  {% for key, label, hint, cards in columns %}
   <section class="kanban-col dl-lane-{{ key }}" id="dl-lane-{{ key }}" data-lane="{{ key }}" aria-labelledby="dl-title-{{ key }}">
     <h2 class="kanban-head dl-lane-title" id="dl-title-{{ key }}" title="{{ hint }}">
       <span class="kanban-dot" aria-hidden="true"></span><span>{{ label }}</span><span class="kanban-count">{{ cards | length }}</span>
@@ -43,25 +38,9 @@
     <div class="kanban-cards">
       {% for card in cards %}{% include "dreamlist/_card.html" %}{% else %}<p class="kanban-empty">{{ hint }}</p>{% endfor %}
     </div>
-    {% if lane_stages | length > 1 %}
-    <template class="dl-drop-stages">
-      {% for stage in lane_stages %}<option value="{{ stage }}">{{ stage_labels[stage] }}</option>{% endfor %}
-    </template>
-    {% endif %}
   </section>
   {% endfor %}
 </div>
 
-<dialog class="dl-drop-dialog" aria-labelledby="dl-drop-title">
-  <form method="dialog">
-    <h2 id="dl-drop-title">Move opening</h2>
-    <label for="dl-drop-stage">Stage</label>
-    <select id="dl-drop-stage" required></select>
-    <div class="dl-inline">
-      <button class="btn btn-primary" type="submit" value="move">Move</button>
-      <button class="btn btn-secondary" type="submit" value="cancel" formnovalidate>Cancel</button>
-    </div>
-  </form>
-</dialog>
 <p class="flash flash-error dl-move-error" role="alert" hidden>Couldn’t move the opening. Try again.</p>
 {% endblock %}

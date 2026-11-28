@@ -1,4 +1,4 @@
-"""Red 1b (#40), done when: a day's Duet openings appear under Saved with no download or
+"""Red 1b (#40), done when: a day's Duet openings appear under To apply with no download or
 upload by you, with no duplicates."""
 import json
 import pathlib
@@ -70,10 +70,10 @@ def pushes(monkeypatch):
 
 
 def saved():
-    return sorted((a.posting.company_name, a.posting.title) for a in Application.query.filter_by(channel="manual", status="saved"))
+    return sorted((a.posting.company_name, a.posting.title) for a in Application.query.filter_by(channel="manual", status="to_apply"))
 
 
-def test_a_days_openings_land_under_saved_once(app, repo, pushes):
+def test_a_days_openings_land_under_to_apply_once(app, repo, pushes):
     repo.put("2026-11-28.json", DAY, sha="a1")
     inbox.check()
     assert saved() == [("Databricks", "Software Engineer, Web Products"), ("Meta", "Data Engineer")]   # Stripe isn't a target
@@ -87,7 +87,9 @@ def test_a_days_openings_land_under_saved_once(app, repo, pushes):
     repo.put("2026-11-29.json", DAY, sha="b1")                                        # the next day lists them again
     inbox.check()
     assert len(saved()) == 3 and pushes == []                                       # no duplicates
-    assert "Duet's openings come in by themselves" in app.test_client().get("/dreamlist/").get_data(as_text=True)
+    html = app.test_client().get("/dreamlist/").get_data(as_text=True)
+    assert "dl-inbox" not in html
+    assert "checked once a day" not in html
 
 
 def test_a_broken_file_is_flagged_until_fixed(app, repo, pushes):

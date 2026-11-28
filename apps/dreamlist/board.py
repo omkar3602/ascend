@@ -1,5 +1,5 @@
 """The DreamList board (build plan red 2): one card per role you apply to by
-hand, from Saved to Applied and on. A card is an application with channel
+hand, from To apply to Applied and on. A card is an application with channel
 "manual" on a job posting (both core tables); every move is logged in
 application_activities."""
 from datetime import datetime, timedelta
@@ -9,7 +9,9 @@ from apps.dreamlist.models import (
     ACT_STAGE,
     NUDGE_AFTER_DAYS,
     STAGE_LABELS,
+    STAGES,
     ApplicationActivity,
+    canonical_stage,
 )
 from core import companies
 from core.db import db
@@ -23,25 +25,15 @@ def cards():
             .order_by(db.func.coalesce(Application.status_changed_at, Application.created_at).desc()).all())
 
 
-# Lanes group the workflow for display. The exact stages still drive card actions and history.
-LANES = (
-    ("To apply", ("saved", "tailoring"), "Openings to tailor or apply to."),
-    ("Applied", ("applied",), "You applied and are waiting to hear back."),
-    ("Responses", ("assessment", "interviewing", "offer"), "Assessments, interviews, and offers."),
-    ("Closed", ("closed",), "You’re no longer pursuing these openings."),
-)
-LANE_BY_STAGE = {stage: stages[0] for _, stages, _ in LANES for stage in stages}
-
-
 def columns():
-    by_lane = {stages[0]: [] for _, stages, _ in LANES}
+    by_stage = {key: [] for key, _, _ in STAGES}
     for card in cards():
-        by_lane[LANE_BY_STAGE.get(card.status, "saved")].append(card)
-    return [(label, stages, hint, by_lane[stages[0]]) for label, stages, hint in LANES]
+        by_stage.get(canonical_stage(card.status), by_stage["to_apply"]).append(card)
+    return [(key, label, hint, by_stage[key]) for key, label, hint in STAGES]
 
 
 def add_opening(company, title, url="", location="", description="", posted_at=None):
-    """A role you'll apply to by hand: a posting and its card under Saved.
+    """A role you'll apply to by hand: a posting and its card under To apply.
     Returns (card, created). The same link twice is the same card."""
     company_row = companies.get_or_create(company)
     posting = None
@@ -57,18 +49,19 @@ def add_opening(company, title, url="", location="", description="", posted_at=N
     if card is not None:
         return card, False
     now = datetime.utcnow()
-    card = Application(posting_id=posting.id, channel=CHANNEL_MANUAL, status="saved", status_changed_at=now)
+    card = Application(posting_id=posting.id, channel=CHANNEL_MANUAL, status="to_apply", status_changed_at=now)
     db.session.add(card)
-    card.activities.append(ApplicationActivity(kind=ACT_STAGE, happened_at=now, text="Saved"))
+    card.activities.append(ApplicationActivity(kind=ACT_STAGE, happened_at=now, text=STAGE_LABELS[card.status]))
     return card, True
 
 
 def move(card, stage, reason=""):
     """Move a card to another stage, logging it. Returns True if it moved."""
-    if stage == card.status or stage not in STAGE_LABELS:
+    previous = canonical_stage(card.status)
+    if stage == previous or stage not in STAGE_LABELS:
         return False
     now = datetime.utcnow()
-    old = STAGE_LABELS.get(card.status, card.status)
+    old = STAGE_LABELS.get(previous, previous)
     card.status, card.status_changed_at = stage, now
     if stage == "applied" and card.applied_at is None:
         card.applied_at = now

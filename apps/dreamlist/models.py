@@ -7,17 +7,27 @@ from datetime import datetime
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application  # noqa: F401 - re-exported for DreamList's code
 
-# The board's stages, in order (build plan red 2).
-STAGES = [
-    ("saved", "Saved"),
-    ("tailoring", "Tailoring"),
-    ("applied", "Applied"),
-    ("assessment", "Assessment"),
-    ("interviewing", "Interviewing"),
-    ("offer", "Offer"),
-    ("closed", "Closed"),
-]
-STAGE_LABELS = dict(STAGES)
+# DreamList's four stages, in board order.
+STAGES = (
+    ("to_apply", "To apply", "Openings to tailor or apply to."),
+    ("applied", "Applied", "You applied and are waiting to hear back."),
+    ("responses", "Responses", "You heard back from the company."),
+    ("closed", "Closed", "You’re no longer pursuing these openings."),
+)
+STAGE_LABELS = {key: label for key, label, _ in STAGES}
+LEGACY_STAGES = {
+    "saved": "to_apply",
+    "tailoring": "to_apply",
+    "assessment": "responses",
+    "interviewing": "responses",
+    "offer": "responses",
+}
+
+
+def canonical_stage(stage):
+    return LEGACY_STAGES.get(stage, stage)
+
+
 NUDGE_AFTER_DAYS = 14          # an Applied card that hasn't moved in this long gets a nudge tag
 
 # ApplicationActivity.kind

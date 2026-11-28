@@ -1,42 +1,38 @@
 {#- One card on the board. `card` is an application with channel "manual". -#}
 {%- set p = card.posting %}
-{%- set current_lane = lane_stages[0] %}
+{%- set stage = canonical_stage(card.status) %}
 {% set company = p.company_name or (p.company.name if p.company else 'Company') %}
 <article class="kcard dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
   <span class="dl-card-grip" aria-hidden="true"></span>
   <a class="dl-role" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.title }}</a>
   <div class="dl-company"><span aria-hidden="true">{{ company[0] | upper }}</span>{{ company }}</div>
-  {% if card.status == 'saved' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
+  {% if stage == 'to_apply' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
   {% if nudge_due(card) %}<span class="tag dl-tag-new">Nudge</span>{% endif %}
   <div class="dl-meta">
-    {%- if card.status == 'saved' %}
+    {%- if stage == 'to_apply' %}
       {%- set leads = leads_at(card) %}
-      {%- if card.referral_name %}Referral: {{ card.referral_name }}
+      {%- set resume = latest_resume(card) %}
+      {%- if resume %}Resume ready {{ resume.created_at | dl_date }}
+      {%- elif card.referral_name %}Referral: {{ card.referral_name }}
       {%- elif leads is none %}Saved {{ card.created_at | dl_date }}
       {%- elif leads %}{{ leads | length }} {{ 'contact' if leads | length == 1 else 'contacts' }} in LeadPursuit
       {%- else %}No contacts yet{% endif %}
-    {%- elif card.status == 'tailoring' %}
-      {%- set r = latest_resume(card) %}
-      Tailoring · {% if r %}Resume ready {{ r.created_at | dl_date }}{% else %}Resume run in TailorKit{% endif %}
-    {%- elif card.status == 'applied' %}
+    {%- elif stage == 'applied' %}
       Applied {{ card.applied_at | dl_date }}{% if nudges_on %} · {% if nudge_due(card) %}no reply in {{ nudge_days }} days{% else %}nudge after {{ nudge_days }} days{% endif %}{% endif %}
     {%- else %}
-      {% if lane_stages | length > 1 %}{{ stage_labels[card.status] }} · {% endif %}Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
+      Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
     {%- endif %}
   </div>
   <div class="dl-card-stage">
     <select aria-label="Lane for {{ p.title }}" data-lane-select>
-      {% for lane_label, choices, hint in lanes %}
-      {% set key = choices[0] %}
-      <option value="{{ key }}"{% if key == current_lane %} selected{% endif %}>{{ lane_label }}</option>
+      {% for key, label, hint in stages %}
+      <option value="{{ key }}"{% if key == stage %} selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
   </div>
-  {%- if card.status in ('saved', 'tailoring') %}
+  {%- if stage == 'to_apply' %}
   <div class="dl-actions">
-    {%- if card.status == 'saved' %}
     <form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-primary" type="submit">Tailor resume</button></form>
-    {%- endif %}
     <form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>
   </div>
   {%- endif %}

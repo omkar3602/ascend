@@ -5,7 +5,7 @@ applications with channel "manual" (core/models.py); see board.py."""
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
 from apps.dreamlist import board, imports
-from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS
+from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS, STAGES, canonical_stage
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application
 from core import settings
@@ -28,7 +28,7 @@ def _wants_json():
 
 def _context():
     from datetime import datetime
-    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "lanes": board.LANES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
+    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "canonical_stage": canonical_stage, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
             "nudge_due": board.nudge_due, "latest_resume": board.latest_resume,
             "leads_at": lambda card: ask("leads_at_company", card.posting.company_id, default=None)
             if card.posting.company_id else []}
@@ -37,18 +37,20 @@ def _context():
 @bp.route("/")
 def index():
     columns = board.columns()
-    current = board.LANE_BY_STAGE.get(request.args.get("stage"), "saved")
+    stage = canonical_stage(request.args.get("stage"))
+    current = stage if stage in STAGE_LABELS else "to_apply"
     return render_template("dreamlist/board.html", columns=columns, current=current,
-                           inbox=_inbox(), **_context())
+                           inbox_error=_inbox_error(), **_context())
 
 
-def _inbox():
-    """Duet's daily openings (Red 1b): where they come from and the last check, or None while it's off."""
+def _inbox_error():
+    """Flag a failed openings import on the board."""
     from core import github_inbox
     from apps.dreamlist import inbox
-    if not github_inbox.configured():
-        return None
-    return {"repo": github_inbox.repo(), "at": github_inbox.check_time_label(), "last": inbox.status()}
+
+    last_check = inbox.status() if github_inbox.configured() else None
+    if last_check and not last_check["ok"]:
+        return last_check["message"]
 
 
 # --- red 1: the target list and the daily openings file ----------------------
@@ -147,6 +149,7 @@ def card(card_id):
 def set_stage(card_id):
     card = _card_or_404(card_id)
     stage = request.form.get("stage") or (request.get_json(silent=True) or {}).get("stage")
+    stage = canonical_stage(stage) if isinstance(stage, str) else None
     if stage not in STAGE_LABELS:
         return (jsonify({"ok": False, "message": "Unknown stage."}), 400) if _wants_json() else abort(400)
     if stage == "applied":
@@ -161,15 +164,12 @@ def set_stage(card_id):
 
 @bp.route("/cards/<int:card_id>/tailor", methods=["POST"])
 def tailor(card_id):
-    """Tailor resume: the card moves to Tailoring and TailorKit opens with the job filled in."""
+    """Open TailorKit with the job filled in."""
     card = _card_or_404(card_id)
     target = app_url("tailorkit.index", posting=card.posting_id)
     if target is None:
         flash("TailorKit isn't running.", "error")
         return redirect(url_for("dreamlist.card", card_id=card.id))
-    if card.status == "saved":
-        board.move(card, "tailoring")
-        db.session.commit()
     return redirect(target)
 
 
@@ -244,15 +244,6 @@ def init_app(app, background):
 
         label = ats.board_name(url)
         return "own careers site" if label == ats.UNKNOWN else label
-
-    @app.template_filter("dl_datetime")
-    def dl_datetime(value):
-        from datetime import timezone
-        from zoneinfo import ZoneInfo
-
-        if value is None:
-            return ""
-        return value.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("America/New_York")).strftime("%b %-d, %-I:%M %p")
 
     @app.template_filter("dl_date")
     def dl_date(value):

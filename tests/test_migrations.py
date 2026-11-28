@@ -5,6 +5,7 @@ import logging
 import os
 import subprocess
 import sys
+from datetime import datetime
 
 import flask_migrate
 import pytest
@@ -13,8 +14,10 @@ from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine, inspect
 
 from app import ROOT, create_app
+from apps.dreamlist.models import ApplicationActivity
 from core import migrations
 from core.db import db
+from core.models import Application, JobPosting
 from tests.dbutil import fresh_url
 
 AUTOAPPLY_TABLES = {"push_subscriptions", "auto_apply_runs", "auto_apply_decisions"}
@@ -55,6 +58,39 @@ def test_upgrade_builds_the_whole_schema(app, url):
     assert _tables(url) == ALL_TABLES | {"alembic_version"}
 
 
+def test_dreamlist_upgrade_consolidates_only_manual_statuses(app):
+    statuses = {
+        "saved": "to_apply",
+        "tailoring": "to_apply",
+        "applied": "applied",
+        "assessment": "responses",
+        "interviewing": "responses",
+        "offer": "responses",
+        "closed": "closed",
+    }
+    changed_at = datetime(2026, 11, 27, 12)
+    with app.app_context():
+        flask_migrate.upgrade(revision="0006_inbox_files")
+        for status in statuses:
+            posting = JobPosting(source="dreamlist", title=status)
+            manual = Application(posting=posting, channel="manual", status=status, status_changed_at=changed_at)
+            manual.activities.append(ApplicationActivity(kind="stage", text=status))
+            automatic = Application(posting=posting, channel="auto", status=status)
+            db.session.add_all([manual, automatic])
+        db.session.commit()
+        flask_migrate.upgrade()
+        db.session.expire_all()
+
+        for card in Application.query.all():
+            original = card.posting.title
+            if card.channel == "manual":
+                assert card.status == statuses[original]
+                assert card.status_changed_at == changed_at
+                assert [activity.text for activity in card.activities] == [original]
+            else:
+                assert card.status == original
+
+
 def test_migrations_match_the_models_exactly(app):
     """A model change without a migration fails here."""
     with app.app_context():
@@ -76,7 +112,7 @@ def test_downgrade_to_nothing_and_back(app, url):
 def test_status_says_when_the_database_is_behind(app, caplog):
     caplog.set_level(logging.WARNING)
     current, head = migrations.status(app)
-    assert current is None and head == "0006_inbox_files"
+    assert current is None and head == "0007_dreamlist_lanes"
     assert migrations.warn_if_behind(app) is True
     assert "run ./ascend migrate" in caplog.text
     caplog.clear()

@@ -5,7 +5,7 @@
                      the companies instead of duplicating them.
   openings           columns company, role, location, link, date posted: one
                      row per opening at a target company, from Claude Duet or
-                     you. Each new one becomes a card under Saved.
+                     you. Each new one becomes a card under To apply.
 
 Openings only ever go to DreamList, and only for companies on the target list.
 AutoApply's title, US-location and experience rules (which AutoApply offers
@@ -147,7 +147,7 @@ def _posted(value):
 
 
 def import_openings(filename, data):
-    """A day's openings at your target companies -> cards under Saved. Returns a Report; the caller commits."""
+    """A day's openings at your target companies -> cards under To apply. Returns a Report; the caller commits."""
     header, rows = read_rows(filename, data)
     cols = _pick(header, OPENING_COLUMNS, required=("company", "role"))
     report = Report()

@@ -1,5 +1,5 @@
 """DreamList's target list and openings import (build plan red 1). Done when:
-a day's .xlsx puts its target-company openings under Saved, with no
+a day's .xlsx puts its target-company openings under To apply, with no
 duplicates on re-import, and the next auto-apply run logs those companies as
 skipped."""
 import io
@@ -82,14 +82,14 @@ def test_targets_by_hand_and_removed(client):
     assert not companies.find("Anthropic").is_target
 
 
-def test_a_days_file_puts_target_openings_under_saved_once(client):
+def test_a_days_file_puts_target_openings_under_to_apply_once(client):
     upload(client, "/dreamlist/targets", TARGETS)
     page = upload(client, "/dreamlist/import", OPENINGS, extra_sheet=[["company", "role"], ["Google", "Old role"]]).get_data(as_text=True)
     assert "2 added" in page and "3 skipped" in page
     assert "not on your target list" in page and "Staff" in page and "non-US location" in page
     cards = Application.query.filter_by(channel="manual").all()
     assert sorted(c.posting.title for c in cards) == ["Software Engineer III", "Software Engineer, Payments"]
-    assert all(c.status == "saved" for c in cards)
+    assert all(c.status == "to_apply" for c in cards)
     google_role = JobPosting.query.filter_by(title="Software Engineer III").one()
     assert google_role.posted_at == datetime(2026, 11, 26) and google_role.company_id == companies.find("Google").id
     assert "Old role" not in page   # only the first sheet is read
@@ -129,7 +129,7 @@ def test_closing_a_card_dates_the_opening(client):
     card = Application.query.filter_by(channel="manual").first()
     client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "closed"})
     assert db.session.get(JobPosting, card.posting_id).closed_at is not None
-    client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "saved"})
+    client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "to_apply"})
     assert db.session.get(JobPosting, card.posting_id).closed_at is None
 
 

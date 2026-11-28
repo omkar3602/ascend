@@ -1,5 +1,5 @@
 """DreamList's board (build plan red 2), with the apps it links to (suite-level, so it may use them all). Done when: a target-company opening
-goes from Saved to Applied with its tailored resume attached, and its card
+goes from To apply to Applied with its tailored resume attached, and its card
 links to that company's contacts in LeadPursuit."""
 from datetime import datetime, timedelta
 
@@ -55,13 +55,13 @@ def _lead_at(company_name, name="Denis Yarats"):
     return contact
 
 
-def test_an_opening_becomes_a_card_under_saved(client):
+def test_an_opening_becomes_a_card_under_to_apply(client):
     resp = _add(client)
     assert resp.status_code == 302
     card = _card()
-    assert card.status == "saved" and card.posting.source == "dreamlist" and card.posting.description == JD.strip()
+    assert card.status == "to_apply" and card.posting.source == "dreamlist" and card.posting.description == JD.strip()
     assert card.posting.company.normalized_name == "hugging face" and not card.posting.company.on_leads_board
-    assert [a.text for a in card.activities] == ["Saved"]
+    assert [a.text for a in card.activities] == ["To apply"]
     _add(client)   # the same link again is the same card
     assert Application.query.count() == 1 and JobPosting.query.count() == 1
     page = client.get("/dreamlist/").get_data(as_text=True)
@@ -85,10 +85,10 @@ def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(cli
     _add(client)
     card = _card()
 
-    # 1. Tailor resume: the card moves to Tailoring and TailorKit opens with the job filled in.
+    # 1. Tailor resume: the card stays in To apply and TailorKit opens with the job filled in.
     resp = client.post(f"/dreamlist/cards/{card.id}/tailor")
     assert resp.headers["Location"] == f"/tailorkit/resume/?posting={card.posting_id}"
-    assert _card().status == "tailoring"
+    assert _card().status == "to_apply"
     form = client.get(resp.headers["Location"]).get_data(as_text=True)
     assert f'name="posting_id" value="{card.posting_id}"' in form and "Build the systems that keep bots out." in form
     # TailorKit's run for that posting (made by TailorKit's worker in the service).
@@ -102,7 +102,7 @@ def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(cli
     card = _card()
     assert card.status == "applied" and card.applied_at is not None
     assert card.resume_version.run_id == "20261127-090000-abcd"
-    assert "Tailoring → Applied (tailored resume attached)" in [a.text for a in card.activities]
+    assert "To apply → Applied (tailored resume attached)" in [a.text for a in card.activities]
 
     # 3. The card links to the company's contacts in LeadPursuit, and you can mark the referral.
     page = client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
@@ -137,12 +137,12 @@ def test_tailorkit_ties_the_run_to_the_posting(client, app, monkeypatch):
 def test_every_move_is_logged_and_the_board_takes_drags(client):
     _add(client)
     card_id = _card().id
-    for stage in ("applied", "assessment", "interviewing"):
+    for stage in ("applied", "responses", "closed"):
         resp = client.post(f"/dreamlist/cards/{card_id}/stage", data={"stage": stage}, headers={"X-Requested-With": "fetch"})
         assert resp.get_json() == {"ok": True, "stage": stage}
     assert client.post(f"/dreamlist/cards/{card_id}/stage", data={"stage": "hired"}, headers={"X-Requested-With": "fetch"}).status_code == 400
     texts = [a.text for a in ApplicationActivity.query.order_by(ApplicationActivity.id)]
-    assert texts == ["Saved", "Saved → Applied", "Applied → Assessment", "Assessment → Interviewing"]
+    assert texts == ["To apply", "To apply → Applied", "Applied → Responses", "Responses → Closed"]
     assert _card().applied_at is not None   # dated even when dragged straight to Applied
 
 
@@ -175,27 +175,27 @@ def test_notes_and_removing_a_card(client):
     assert client.get(f"/dreamlist/cards/{card_id}").status_code == 404
 
 
-def test_a_specific_stage_link_selects_its_lane_and_cards_keep_their_exact_stage(client):
+def test_board_and_card_menus_match_and_old_stage_links_still_open_the_lane(client):
     _add(client)
     card = _card()
-    client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "interviewing"})
+    client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "responses"})
     html = client.get("/dreamlist/?stage=interviewing").get_data(as_text=True)
-    assert 'data-current-lane="assessment"' in html
-    assert 'class="dl-lane-assessment" href="#dl-lane-assessment"' in html
-    assert 'id="dl-lane-assessment" data-lane="assessment"' in html
+    assert 'data-current-lane="responses"' in html
+    assert 'class="dl-lane-responses" href="#dl-lane-responses"' in html
+    assert 'id="dl-lane-responses" data-lane="responses"' in html
     assert html.count('data-lane=') == 4
     assert 'Responses</span><span class="kanban-count">1</span>' in html
-    assert 'title="Assessments, interviews, and offers."' in html
+    assert 'title="You heard back from the company."' in html
     assert '<p class="kanban-empty">You applied and are waiting to hear back.</p>' in html
-    assert '<p class="kanban-empty">Assessments, interviews, and offers.</p>' not in html
+    assert '<p class="kanban-empty">You heard back from the company.</p>' not in html
+
     menu = html.split('data-lane-select>', 1)[1].split('</select>', 1)[0]
-    assert menu.count("<option ") == 4
-    assert '<option value="saved">To apply</option>' in menu
-    assert '<option value="applied">Applied</option>' in menu
-    assert '<option value="assessment" selected>Responses</option>' in menu
-    assert '<option value="closed">Closed</option>' in menu
-    assert "Interviewing · Since" in html
     detail = client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
-    assert '<optgroup label="Responses">' in detail
-    assert '<option value="interviewing" selected>Interviewing</option>' in detail
-    assert card.status == "interviewing"
+    detail_menu = detail.split('aria-label="Stage" data-autosubmit>', 1)[1].split('</select>', 1)[0]
+    for choices in (menu, detail_menu):
+        assert choices.count("<option ") == 4
+        assert '<option value="to_apply">To apply</option>' in choices
+        assert '<option value="applied">Applied</option>' in choices
+        assert '<option value="responses" selected>Responses</option>' in choices
+        assert '<option value="closed">Closed</option>' in choices
+    assert card.status == "responses"

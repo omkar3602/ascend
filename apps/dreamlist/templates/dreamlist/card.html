@@ -2,18 +2,19 @@
 {% block title %}{{ card.posting.title }}{% endblock %}
 {% block content %}
 {%- set p = card.posting %}
+{%- set stage = canonical_stage(card.status) %}
 {%- set company_page = with_back(app_url('companies.detail', company_id=p.company_id)) if p.company_id else None %}
 {%- set leads = leads_at(card) %}
-{%- set back_to, back_name = back_link(url_for('dreamlist.index', stage=card.status), 'DreamList') %}<a class="back-link" href="{{ back_to }}">← {{ back_name }}</a>
+{%- set back_to, back_name = back_link(url_for('dreamlist.index', stage=stage), 'DreamList') %}<a class="back-link" href="{{ back_to }}">← {{ back_name }}</a>
 <header class="dl-head">
   <div>
     <p class="dl-eyebrow">{% if company_page %}<a href="{{ company_page }}">{{ p.company_name }}</a>{% else %}{{ p.company_name }}{% endif %}</p>
     <h1>{{ p.title }}</h1>
-    <p class="muted small">{{ stage_labels.get(card.status, card.status) }}{% if p.location %} · {{ p.location }}{% endif %}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}{% if nudge_due(card) %} · <span class="dl-warn">no reply in {{ nudge_days }} days: worth a nudge</span>{% endif %}</p>
+    <p class="muted small">{{ stage_labels.get(stage, stage) }}{% if p.location %} · {{ p.location }}{% endif %}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}{% if nudge_due(card) %} · <span class="dl-warn">no reply in {{ nudge_days }} days: worth a nudge</span>{% endif %}</p>
   </div>
   <div class="dl-head-actions">
-    {% if card.status == 'saved' %}<form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-primary" type="submit">Tailor resume</button></form>{% endif %}
-    {% if card.status in ('saved', 'tailoring') %}<form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><input type="hidden" name="next" value="{{ url_for('dreamlist.card', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>{% endif %}
+    {% if stage == 'to_apply' %}<form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-primary" type="submit">Tailor resume</button></form>{% endif %}
+    {% if stage == 'to_apply' %}<form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><input type="hidden" name="next" value="{{ url_for('dreamlist.card', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>{% endif %}
   </div>
 </header>
 
@@ -23,10 +24,8 @@
     <form method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}" class="dl-inline">
       <input type="hidden" name="next" value="{{ url_for('dreamlist.card', card_id=card.id) }}">
       <select name="stage" aria-label="Stage" data-autosubmit>
-        {% for lane_label, choices, hint in lanes %}
-        <optgroup label="{{ lane_label }}">
-          {% for stage in choices %}<option value="{{ stage }}"{% if stage == card.status %} selected{% endif %}>{{ stage_labels[stage] }}</option>{% endfor %}
-        </optgroup>
+        {% for key, label, hint in stages %}
+        <option value="{{ key }}"{% if key == stage %} selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
       <button class="btn btn-secondary" type="submit">Move</button>

@@ -69,7 +69,7 @@ def test_pages_reached_from_the_company_page_go_back_to_it(app, acme, card):
     job = Job.query.filter_by(title="Backend Engineer").one()
     assert back_of(get(app, f"/autoapply/jobs/simplify/{job.id}")) == ("/autoapply/jobs/simplify", "Back")
     assert back_of(get(app, f"/autoapply/jobs/simplify/{job.id}", company)) == (company, "Acme")
-    assert back_of(get(app, f"/dreamlist/cards/{card.id}")) == ("/dreamlist/?stage=saved", "DreamList")
+    assert back_of(get(app, f"/dreamlist/cards/{card.id}")) == ("/dreamlist/?stage=to_apply", "DreamList")
     assert back_of(get(app, f"/dreamlist/cards/{card.id}", company)) == (company, "Acme")
     # ...and the company page's own links carry it.
     html = get(app, company)
