@@ -1,2 +1,3 @@
 -r requirements.txt
 pytest
+pytest-xdist==3.6.1   # pytest -n auto: the suite in parallel (#91)

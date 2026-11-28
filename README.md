@@ -51,10 +51,19 @@ Both databases are managed by `migrations/` (Flask-Migrate, one revision chain w
 
 A test fails if a model changes without a migration (`tests/test_migrations.py`).
 
+## Preview
+
+```bash
+.venv/bin/python tools/preview.py          # http://127.0.0.1:8799, a throwaway copy with sample data in every app
+```
+
+For checking UI changes in a browser. It has its own temporary database and settings file ("Apply for real" off), runs no background jobs, sends no pushes, never reads the GitHub inbox or the live data, and picks up template edits on reload. `--empty` starts it with no sample data; `--port` picks another port.
+
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q -n auto      # the whole suite, in parallel (pytest-xdist; about 45 s on the Mac)
+.venv/bin/python -m pytest -q tests/test_settings.py   # just the tests for what you're changing
 ```
 
-Runs every app's tests (`apps/*/tests`). The root `conftest.py` points every app's instance folder and the Settings file at a temp folder (so "Apply for real" is off), so tests never touch live data. CI runs the same on Python 3.12 with LibreOffice installed.
+Runs every app's tests (`apps/*/tests`). Each parallel worker gets its own temp folders. The Postgres CI job runs one at a time, since it shares one test database. The root `conftest.py` points every app's instance folder and the Settings file at a temp folder (so "Apply for real" is off), so tests never touch live data. CI runs the same on Python 3.12 with LibreOffice installed.
