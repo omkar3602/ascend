@@ -2,9 +2,9 @@
 
     python worker.py        (launchd agent com.ascend.worker, started by ./ascend)
 
-It runs AutoApply's apply worker, daily reminder and hourly scheduler,
-LeadPursuit's 9 AM follow-up reminder and TailorKit's tailoring queue, and
-serves no pages. The website (app.py) only writes rows (a queued job, a queued
+It runs AutoApply's apply worker and hourly scheduler, Duet's two inboxes, the
+nightly clean-up of dismissed leads, the 10 AM summary and TailorKit's tailoring
+queue, and serves no pages. The website (app.py) only writes rows (a queued job, a queued
 tailoring run) and this process picks them up, so restarting the website never
 interrupts an apply pass or a tailoring run. The queues are database rows, no
 Redis: AutoApply's jobs with status "queued", TailorKit's resume_versions with

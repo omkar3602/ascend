@@ -35,17 +35,17 @@ cp .env.example .env    # then fill it in
 ./ascend logs
 ```
 
-`start` refuses to run while any of the old `com.autoapply.server`, `com.emailsender.server` or `com.resumetailor.server` agents is loaded, so the hourly scheduler never runs twice. Every start logs the effective `DRY_RUN`.
+`start` refuses to run while any of the old `com.autoapply.server`, `com.emailsender.server` or `com.resumetailor.server` agents is loaded, so the hourly scheduler never runs twice. `start`, `restart` and `stop` wait until launchd has really removed the old agent; `start` and `restart` try again if launchd refuses, and fail with an error naming anything that isn't running (#83).
 
 AutoApply's tools run from the repo root, e.g. `.venv/bin/python apps/autoapply/tools/tsenta_login.py --check`.
 
 ## Database changes
 
-Both databases are managed by `migrations/` (Flask-Migrate, one revision chain with an upgrade per database). The app never creates or changes tables at startup; it logs a warning when a database is behind the code.
+The database is managed by `migrations/` (Flask-Migrate). The app never creates or changes tables at startup; it logs a warning when the database is behind the code.
 
 ```bash
 .venv/bin/flask --app app db migrate -m "what changed"   # write a revision from the models; review it
-./ascend migrate                                          # live: back up both databases (keeps the newest 10 of each), then upgrade
+./ascend migrate                                          # live: back up the database (keeps the newest 10), then upgrade
 ./ascend restart                                          # load the new code
 ```
 

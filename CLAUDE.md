@@ -53,7 +53,7 @@ They were the live apps until the cutover. Read them freely; don't change them.
 
 ## Known traps (from the plan's Risks table)
 
-- AutoApply applies for real only with "Apply for real" on in Settings (`instance/settings.json`, #52); it's off by default and turning it on asks first. `DRY_RUN` is gone: `./ascend` no longer reads it or writes it into the plists, and `./ascend status` shows the switch. Before #52 a restart without `DRY_RUN=false` once silently stopped real applying (Nov 26); that's why it moved to a setting that survives restarts.
+- AutoApply applies for real only with "Apply for real" on in Settings (`instance/settings.json`, #52); it's off by default and turning it on asks first. `DRY_RUN` is gone: `./ascend` no longer reads it or writes it into the plists, and its output says nothing about it (Settings and Today show the mode; the worker logs it when it starts). Before #52 a restart without `DRY_RUN=false` once silently stopped real applying (Nov 26); that's why it moved to a setting that survives restarts.
 - `mcp==2.3.0` and Playwright must install cleanly on 3.12 before auto-apply moves.
 - Company names: auto-apply's are free text; use leads-tracker's normaliser and review unmatched names.
 - All datetimes are naive UTC. Keep them that way until a later, separate migration.
