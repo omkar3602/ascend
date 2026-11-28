@@ -255,7 +255,7 @@ def _work(job):
     else:
         entry = library.current()
         if entry is None:
-            raise RuntimeError("There's no base resume - add it on the Base resume page.")
+            raise RuntimeError("There's no base resume - add it from the Resume tab (Base resume: Add it).")
         _update(job, step="Reading your base resume" if not entry.is_read else "Loading your base resume")
         base, current = tailor.with_projects(library.structured(entry), job.get("projects")), None
     # The chosen email goes into this run's copy of the base, so every

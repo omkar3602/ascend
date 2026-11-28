@@ -37,6 +37,10 @@
 .spinner { width: 16px; height: 16px; border: 2px solid var(--as-border); border-top-color: var(--as-accent); border-radius: 50%; animation: spin 0.8s linear infinite; flex-shrink: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* The base resume line on the Resume page, and the way back from its page. */
+.base-line { margin: -4px 0 14px; color: var(--as-body); }
+.back-line { margin: 0 0 10px; }
+
 /* Base resume. Tables scroll sideways inside their box on a phone instead of squashing. */
 .table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .table th, .table td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--as-row); vertical-align: middle; }
