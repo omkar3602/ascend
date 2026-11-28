@@ -189,6 +189,7 @@
   font: 400 15px/1.2 var(--as-font-body);
   text-decoration: none;
 }
+.as-sidebar .as-nav-link { gap: 10px; }
 .as-sidebar .as-nav-link:hover { color: #FFFFFF; }
 .as-sidebar .as-nav-link[aria-current="page"] { background: var(--as-side-current); color: #FFFFFF; font-weight: 600; }
 .as-sidebar .as-nav-link:focus-visible,
@@ -232,3 +233,21 @@
   /* Room for the bar at the bottom of every page. */
   .as-page { padding-bottom: calc(var(--as-bar-height) + env(safe-area-inset-bottom)); }
 }
+
+/* --- app logos (issue #55) ---------------------------------------------- */
+.as-app-logo { flex: none; display: inline-block; vertical-align: middle; }
+.as-app-logo-tile { fill: var(--logo-tile); }
+.as-app-logo-glyph { stroke: var(--logo-glyph, #FFFFFF); }
+.as-app-logo-autoapply { --logo-tile: var(--as-app-autoapply); --logo-glyph: var(--as-page); }
+.as-app-logo-leadpursuit { --logo-tile: var(--as-app-leadpursuit); }
+.as-app-logo-dreamlist { --logo-tile: var(--as-app-dreamlist); }
+.as-app-logo-tailorkit { --logo-tile: var(--as-app-tailorkit); }
+/* The sidebar is navy in both themes, so its logos always use the dark-theme colours. */
+.as-sidebar .as-app-logo-autoapply { --logo-tile: #F2F4F7; --logo-glyph: var(--as-side-bg); }
+.as-sidebar .as-app-logo-leadpursuit { --logo-tile: #7AA2FF; }
+.as-sidebar .as-app-logo-dreamlist { --logo-tile: #F08A4B; }
+.as-sidebar .as-app-logo-tailorkit { --logo-tile: #A78BFA; }
+.as-nav-today { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; }
+.as-nav-today svg { width: 19px; height: 19px; }
+/* A logo before an app's name in its navbar or page heading. */
+.as-with-logo { display: inline-flex; align-items: center; gap: 8px; }
