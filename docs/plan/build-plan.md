@@ -52,6 +52,34 @@ On import, apply auto-apply's title keywords, US-location and experience rules, 
 
 **Done when:** a day's .xlsx puts its target-company openings under Saved, with no duplicates on re-import, and the next auto-apply run logs those companies as skipped.
 
+### Red 1b: Duet adds openings each day (Phase 7, #40)
+
+**Status:** planned Nov 28, agreed with Omkar on #40. Like Phase 4b for leads: Claude Duet saves each day's openings at your target companies, and DreamList imports them with no download or upload by you.
+
+**Duet's side.** Duet runs at 9 AM (with, or beside, its 9 AM leads task) and saves `openings/YYYY-MM-DD.json` to the private repo `omkar3602/leads-inbox`, next to the leads in `inbox/`. Duet can't reach the Mac, so your target list (names and careers pages, from `docs/inputs/targets.xlsx`) lives in Duet's prompt; when the list changes in DreamList, update the prompt too.
+
+**The file.** JSON in the leads file's shape, with Import openings' five columns:
+
+```json
+{"rows": [
+  {"company": "Stripe", "role": "Software Engineer, Backend", "location": "New York, NY",
+   "link": "https://stripe.com/jobs/listing/software-engineer-backend/6543210", "date_posted": "2026-11-27"}
+]}
+```
+
+- `company` (required): spelled as on the target list; other companies are skipped.
+- `role` (required): the posting's title.
+- `location`: city and state, or Remote; AutoApply's US-location rule still applies.
+- `link`: the posting's own page, not a search page. The same link twice is the same card, so this is what stops duplicates.
+- `date_posted`: `YYYY-MM-DD`, blank if the careers page doesn't show it.
+- Every opening currently listed that fits your roles, not just new ones: DreamList adds only those it hasn't seen (by link), so re-listing is harmless and a missed day loses nothing. A day with none is `{"rows": []}`, so you can tell Duet ran.
+
+**The worker's side.** The same daily check as the leads inbox, at 10 AM New York time (`LEADS_INBOX_AT`), with the same read-only token: it lists `openings/`, imports each new file through Import openings' code (`apps/dreamlist/imports.py`: target companies only, AutoApply's role rules, no duplicates), and records each file by path and git sha so nothing imports twice; a rewritten file imports again and adds only new openings. A Mac asleep at 10 checks on waking. New openings go under Saved, with a push when they arrive. A file it can't read gets one push and stays flagged until fixed. DreamList's board shows the last check, like Discover's inbox line.
+
+**Order:** this entry; then Duet's side is tested (one real `openings/` file, parsed by the import code without saving anything); then the code. One PR, which closes #40.
+
+**Done when:** a day's Duet openings appear under Saved with no download or upload by you, with no duplicates.
+
 ## Red 2: DreamList, the Manual Application Tracker
 
 **Status:** done Nov 27 (PR #26, migration `0004_dreamlist` live). Omkar checked it live: a target-company opening went from Saved through Tailor resume to Applied with its resume attached, and its card listed the company's LeadPursuit contacts. The board at `/dreamlist` follows the mockup: stages as columns on the laptop (drag a card to move it), one stage at a time behind chips on the phone. Built after Phase 3, so a card is the suite's application with channel "manual" on a job posting (no separate `ManualApplication` table), with when you applied, the tailored resume you sent, a referral and notes; `application_activities` (migration `0004_dreamlist`) logs every move. "Tailor resume" opens TailorKit with the posting's description filled in and ties the run to the posting; "I applied" attaches the newest finished resume. The card page lists the company's LeadPursuit contacts (LeadPursuit offers them through `core.web.provide`, so neither app imports the other), and LeadPursuit's company page links back to the card. An Applied card gets a nudge tag after 14 quiet days; Today counts roles to apply to, applications sent and nudges due. Openings are added by hand until red 1's import and target list; the "AutoApply skips your target list" banner comes with red 1's guard. Done when: met in `tests/test_dreamlist.py` and confirmed on the Mac on Nov 27.
