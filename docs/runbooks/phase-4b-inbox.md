@@ -1,6 +1,6 @@
 # Phase 4b: the leads inbox
 
-After the `phase-4b-inbox` PR is merged. From then on Claude Duet saves each day's leads to a private GitHub repo, and the worker imports them into LeadPursuit's Discover queue once a day at 10 AM New York time, after Duet's 9 AM run (since Phase 7, #41; `LEADS_INBOX_AT=HH:MM` in `.env` moves it). You don't download or upload anything. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on the laptop is exposed. Discover's Import a list stays as the manual fallback.
+After the `phase-4b-inbox` PR is merged. From then on Claude Duet saves each day's leads to a private GitHub repo, and the worker imports them into LeadPursuit's Discover queue once a day at 9:55 AM New York time, after Duet's 9 AM run and before the 10 AM summary (since Phase 7, #41 and #79; `LEADS_INBOX_AT=HH:MM` in `.env` moves it). You don't download or upload anything. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on the laptop is exposed. Discover's Import a list stays as the manual fallback.
 
 ## 1. The repo (once)
 
@@ -49,7 +49,7 @@ git checkout master && git pull
 grep "leads inbox" /tmp/ascend-worker.err.log | tail -3
 ```
 
-The worker's log says `[leads inbox] background thread started` (or `off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN` if `.env` doesn't have both). It checks once a day at 10 AM; if the Mac was asleep then, it checks on waking, and a worker started after 10 checks right away unless it already did that day. `LEADS_INBOX_EVERY_MIN` is no longer read.
+The worker's log says `[leads inbox] background thread started` (or `off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN` if `.env` doesn't have both). It checks once a day at 9:55 AM; if the Mac was asleep then, it checks on waking, and a worker started after 9:55 checks right away unless it already did that day. `LEADS_INBOX_EVERY_MIN` is no longer read.
 
 ## The check (Done when)
 
@@ -84,4 +84,4 @@ The repo `leads-inbox` became **`ascend-inbox`** and its `inbox/` folder became 
 
 ## DreamList's openings (Red 1b, #40)
 
-The same repo and token also carry Duet's daily openings: `openings/YYYY-MM-DD.json`, saved at 9 AM and read by the worker's 10 AM check into DreamList under Saved. Nothing new to set up: `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN` already turn it on. The worker log says `[openings inbox] ...` for each file, and DreamList's board shows the last check. The file's format is in `docs/plan/build-plan.md` (Red 1b).
+The same repo and token also carry Duet's daily openings: `openings/YYYY-MM-DD.json`, saved at 9 AM and read by the worker's 9:55 AM check into DreamList under Saved. Nothing new to set up: `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN` already turn it on. The worker log says `[openings inbox] ...` for each file, and DreamList's board shows the last check. The file's format is in `docs/plan/build-plan.md` (Red 1b).

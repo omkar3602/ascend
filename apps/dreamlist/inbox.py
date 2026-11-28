@@ -7,7 +7,7 @@ in the same shape as the leads file (#81):
                "location": "San Francisco, CA", "link": "https://...",
                "date_posted": "2026-11-27"}]}
 
-Once a day (LEADS_INBOX_AT, 10 AM by default) the worker reads each file it
+Once a day (LEADS_INBOX_AT, 9:55 AM by default) the worker reads each file it
 hasn't seen, through Import openings' own code (imports.import_openings):
 target companies only, AutoApply's role rules, and no duplicates (the same
 link is the same card). New openings go under Saved. Each file is recorded by
@@ -127,12 +127,9 @@ def check(notify=True):
     if still_broken:
         message += f"; couldn't read {', '.join(still_broken)}"
     _finish(state, ok=not still_broken, message=message)
-    if notify and (added or broken_now):
+    if notify and broken_now:   # new openings are in the 10 AM summary (#79); a file it can't read still pushes
         from core import push
-        body = f"{added} new {'opening' if added == 1 else 'openings'} from Duet under Saved." if added else ""
-        if broken_now:
-            body = (body + " " if body else "") + f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}."
-        push.send_to_all("DreamList", body, "/dreamlist/")
+        push.send_to_all("DreamList", f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}.", "/dreamlist/")
     return done
 
 

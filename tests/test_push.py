@@ -84,27 +84,6 @@ def test_send_to_all_prunes_devices_that_are_gone(app, monkeypatch):
     assert push.PushSubscription.query.count() == 2
 
 
-def test_follow_up_reminder_names_who_is_due(app, monkeypatch):
-    sent = []
-    monkeypatch.setattr(push, "send_to_all", lambda title, body, url="/": sent.append((title, body, url)))
-    today = date(2026, 11, 27)
-    assert follow_ups.send_reminder(today) == 0 and sent == []  # no one due: no push at all
-    _lead("Dee Due", "contacted", follow_up_on=today - timedelta(days=1), company="Globex")
-    _lead("Fay Follow", "follow")
-    _lead("Nat NotYet", "contacted", follow_up_on=today + timedelta(days=3))
-    assert follow_ups.send_reminder(today) == 2
-    assert sent == [("2 follow-ups due today", "Dee Due (Globex), Fay Follow (Acme)", "/leadpursuit")]
-
-
-def test_the_reminder_shortens_a_long_list(app, monkeypatch):
-    sent = []
-    monkeypatch.setattr(push, "send_to_all", lambda title, body, url="/": sent.append(body))
-    for n in range(5):
-        _lead(f"Lead {n}", "follow")
-    follow_ups.send_reminder(date(2026, 11, 27))
-    assert sent == ["Lead 0 (Acme), Lead 1 (Acme), Lead 2 (Acme) and 2 more"]
-
-
 def test_a_daily_job_runs_once_a_day_even_across_restarts(app, tmp_path):
     runs = []
     state = str(tmp_path / "daily_jobs.json")
@@ -128,14 +107,14 @@ def test_a_failing_job_still_counts_as_run(app, tmp_path):
     assert job.last_run() == date(2026, 11, 27)  # no retry storm for the rest of the day
 
 
-def test_the_reminder_starts_only_in_the_service(tmp_path, monkeypatch):
+def test_the_daily_jobs_start_only_in_the_service(tmp_path, monkeypatch):
     started = []
     monkeypatch.setattr(leadpursuit_web.DailyJob, "start", lambda self, app: started.append(self.name))
     binds = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
     create_app(binds, apps=["leadpursuit"])
     assert started == []
     create_app(binds, background=True, apps=["leadpursuit"])
-    assert started == ["follow-up reminder", "dismissed cleanup"]   # #67: and the nightly delete of dismissed leads
+    assert started == ["daily summary", "dismissed cleanup"]   # #79: the 10 AM summary replaced the 9 AM reminder; #67
 
 
 def test_the_bell_is_on_settings_and_every_page_loads_it(client):

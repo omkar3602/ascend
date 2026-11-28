@@ -10,7 +10,6 @@ from flask import Blueprint, redirect, url_for
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation.auto_apply_schedule import start_auto_apply_schedule
-from apps.autoapply.automation.reminders import start_daily_reminder
 from apps.autoapply.automation.tasks import start_apply_worker
 from apps.autoapply.routes import register_blueprints
 from apps.autoapply.scrapers import SOURCES
@@ -54,7 +53,6 @@ def init_app(app, background):
 
     if background:
         start_apply_worker(app)
-        start_daily_reminder(app)
         # Back on (Stage 5, 2026-11-25); it applies for real only with "Apply for real" on in Settings (#52).
         start_auto_apply_schedule(app)
 

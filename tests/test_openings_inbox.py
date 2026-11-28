@@ -77,16 +77,16 @@ def test_a_days_openings_land_under_saved_once(app, repo, pushes):
     repo.put("2026-11-28.json", DAY, sha="a1")
     inbox.check()
     assert saved() == [("Databricks", "Software Engineer, Web Products"), ("Meta", "Data Engineer")]   # Stripe isn't a target
-    assert pushes == [("DreamList", "2 new openings from Duet under Saved.", "/dreamlist/")]
+    assert pushes == []   # #79: new openings are in the 10 AM summary, not a push of their own
     assert inbox.status()["ok"] and inbox.status()["message"] == "2 new openings from 1 file(s)"
 
-    assert inbox.check() == [] and len(saved()) == 2 and len(pushes) == 1          # the same file: read once
+    assert inbox.check() == [] and len(saved()) == 2                               # the same file: read once
     more = {"rows": DAY["rows"] + [{"company": "Meta", "role": "Software Engineer", "location": "Bellevue, WA",
                                     "link": "https://www.metacareers.com/profile/job_details/4/", "date_posted": ""}]}
     repo.put("2026-11-28.json", more, sha="a2")                                       # Duet rewrote it
     repo.put("2026-11-29.json", DAY, sha="b1")                                        # the next day lists them again
     inbox.check()
-    assert len(saved()) == 3 and pushes[-1][1] == "1 new opening from Duet under Saved."   # no duplicates
+    assert len(saved()) == 3 and pushes == []                                       # no duplicates
     assert "Duet's openings come in by themselves" in app.test_client().get("/dreamlist/").get_data(as_text=True)
 
 
@@ -118,7 +118,7 @@ def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
     from core.daily import DailyJob
     started = []
     # No real background work in a test: stub every starter, as tests/test_worker.py does.
-    for name in ("start_apply_worker", "start_daily_reminder", "start_auto_apply_schedule"):
+    for name in ("start_apply_worker", "start_auto_apply_schedule"):
         monkeypatch.setattr(autoapply_web, name, lambda app, name=name: started.append(name))
     monkeypatch.setattr(tailor_jobs, "start_runners", lambda app: started.append("tailoring runners"))
     monkeypatch.setattr(DailyJob, "start", lambda self, app: started.append((self.name, self.hour, self.minute)))
@@ -126,13 +126,13 @@ def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
     monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
     url = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
     create_app(url)
-    assert ("openings inbox", 10, 0) not in started                                    # never the website
+    assert ("openings inbox", 9, 55) not in started                                    # never the website
     create_app(url, background=True)
-    assert ("openings inbox", 10, 0) in started
+    assert ("openings inbox", 9, 55) in started
     monkeypatch.setenv("LEADS_INBOX_AT", "10:30")
     assert github_inbox.check_time() == (10, 30)
     monkeypatch.setenv("LEADS_INBOX_AT", "soon")
-    assert github_inbox.check_time() == (10, 0)
+    assert github_inbox.check_time() == (9, 55)
 
 
 

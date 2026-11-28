@@ -31,6 +31,13 @@ class Switch:
 
 # In the order the settings page shows them.
 SWITCHES = [
+    Switch("today.summary", "today", "10 AM daily summary",
+           "One push at 10 AM with what's waiting across the apps.",
+           "At 10 AM, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
+           "due, new leads to review, roles to apply to, nudges due, applications needing your answers and jobs "
+           "to swipe. Apps with nothing waiting are left out, and on a day with nothing at all there's no push. "
+           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next morning.",
+           "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
            "Every hour, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
            "Every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed and the job boards for jobs posted "
@@ -44,49 +51,40 @@ SWITCHES = [
            "oldest first. These are always real applications, whatever Apply for real says. Off: they wait in the "
            "queue, and go out when this is back on.",
            "jobs you pick wait in the queue"),
-    Switch("autoapply.reminder", "autoapply", "11 AM swipe reminder",
-           "A push at 11 AM when new listings are waiting.",
-           "A push at 11 AM saying new listings are waiting in Swipe mode. Off: no push; turned back on later "
-           "that day, it comes then.",
-           "no 11 AM reminder"),
     Switch("autoapply.live", "autoapply", "Hourly run applies for real",
            "On: the hourly run submits. Swipe mode is sent either way.",
            "Off (dry run): the hourly run only reports what it would apply to; nothing is submitted. On: it "
            "submits real applications through Tsenta to the jobs that pass its rules, up to 60 a day. This switch "
            "doesn't cover the jobs you pick in Swipe mode: those are always sent (see the switch above).",
            "the hourly run doesn't apply", default=False, danger=True),
-    Switch("leadpursuit.reminder", "leadpursuit", "9 AM follow-up reminder",
-           "A push at 9 AM naming the leads due a follow-up.",
-           "A push at 9 AM naming the leads due a follow-up today; none when no one is due. Off: no push. "
-           "Turned back on after 9 AM, it comes the next morning.",
-           "no 9 AM follow-up reminder"),
     Switch("leadpursuit.auto_followup", "leadpursuit", "Move due leads to Follow up",
            "Contacted leads move to Follow up on their follow-up date.",
            "On a lead's follow-up date, a lead under Contacted moves to Follow up, with a line in its history. "
            "It happens while the Leads board or a company page is open. Off: due leads stay under Contacted "
            "until you move them; their follow-up dates still show.",
            "due leads stay under Contacted"),
-    Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 10 AM",
+    Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 9:55 AM",
            "Brings Duet's daily leads into Discover.",
-           "At 10 AM, the leads Duet saved that morning come into Discover, with a push. Nothing goes on the "
-           "board until you Keep it. Off: the 10 AM check is skipped; Discover's Import a list still works. "
-           "Turned back on after 10 AM, the next check is the next morning, and it catches up on any days missed.",
+           "At 9:55 AM, the leads Duet saved that morning come into Discover, and the 10 AM summary counts "
+           "them. Nothing goes on the board until you Keep it. Off: the 9:55 check is skipped; Discover's Import "
+           "a list still works. Turned back on after 9:55, the next check is the next morning, and it catches up "
+           "on any days missed.",
            "Duet's leads aren't imported"),
     Switch("dreamlist.nudge", "dreamlist", "Nudge on Applied cards",
            "Tags Applied cards with no change in 14 days.",
            "An Applied card with no change in 14 days gets a Nudge tag, and Today counts the nudges due. "
            "Off: no tags and no count; the cards themselves don't change.",
            "no nudges on Applied cards"),
-    Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 10 AM",
+    Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 9:55 AM",
            "Brings Duet's daily openings in under Saved.",
-           "At 10 AM, the openings Duet found at your target companies come in under Saved, with a push "
-           "(target companies only, no duplicates). Off: the 10 AM check is skipped; Import openings still "
-           "works. Turned back on after 10 AM, the next check is the next morning, and it catches up on any "
-           "days missed.",
+           "At 9:55 AM, the openings Duet found at your target companies come in under Saved (target companies "
+           "only, no duplicates), and the 10 AM summary counts them. Off: the 9:55 check is skipped; Import "
+           "openings still works. Turned back on after 9:55, the next check is the next morning, and it catches "
+           "up on any days missed.",
            "Duet's openings aren't imported"),
 ]
 BY_KEY = {s.key: s for s in SWITCHES}
-APP_LABELS = {"autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList"}
+APP_LABELS = {"today": "Today", "autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList"}
 
 
 def path():

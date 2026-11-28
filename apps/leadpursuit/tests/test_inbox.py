@@ -96,7 +96,7 @@ def test_a_days_file_lands_in_discover_not_on_the_board(app, client, github, pus
             versana.linkedin_url) == ("DevOps Engineer", "https://jobs.lever.co/versana/1", "David Kamp", "CTO",
                                       "dkamp@versana.io", "https://www.linkedin.com/in/davidkamp")
     assert Company.query.count() == 0 and Contact.query.count() == 0   # nothing on the board until you Keep
-    assert pushes == [("LeadPursuit", "2 new leads from Duet are waiting in Discover.", "/leadpursuit/discover")]
+    assert pushes == []   # #79: new leads are in the 10 AM summary, not a push of their own
     page = client.get("/leadpursuit/discover?day=2026-11-27").get_data(as_text=True)
     assert "Versana" in page and "Cova" in page and "omkar/ascend-inbox" in page and "2 new rows from 1 file(s)" in page
 
@@ -106,7 +106,7 @@ def test_nothing_imports_twice(app, github, pushes):
     inbox.check()
     assert inbox.check() == [] and inbox.check() == []
     assert len(downloads(github)) == 1 and Candidate.query.count() == 2 and InboxFile.query.count() == 1
-    assert len(pushes) == 1 and inbox.status()["message"] == "No new files"
+    assert pushes == [] and inbox.status()["message"] == "No new files"
 
 
 def test_a_file_duet_rewrites_adds_only_its_new_rows(app, github, pushes):
@@ -137,7 +137,7 @@ def test_a_file_it_cant_read_is_recorded_once_and_you_hear_about_it(app, client,
     assert len(pushes) == 1 and "Couldn't read" in pushes[0][1]          # one push, not one a day
     assert inbox.status()["ok"] is False and "leads/2026-11-27.json" in inbox.status()["message"]   # still said
     page = client.get("/leadpursuit/discover").get_data(as_text=True)
-    assert "dv-inbox-bad" in page and "checked once a day at 10 AM" in page   # #41
+    assert "dv-inbox-bad" in page and "checked once a day at 9:55 AM" in page   # #41, #79
     github.put("2026-11-27.json", DAY_ROWS, sha="fixed")                 # fixed in the repo: a new sha
     github.files.pop("leads.json")
     (record,) = inbox.check()
@@ -186,11 +186,11 @@ def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
 
 
 def test_the_inbox_is_read_once_a_day_after_duet(tmp_path, monkeypatch):
-    """#41: once a day at 10 AM New York time (Duet runs at 9), late after a sleeping Mac, never twice a day."""
+    """#41, #79: once a day at 9:55 AM New York time (Duet runs at 9, the summary goes at 10), late after a sleeping Mac, never twice a day."""
     from zoneinfo import ZoneInfo
     monkeypatch.delenv("LEADS_INBOX_AT", raising=False)
-    assert github_inbox.check_time() == (10, 0) and github_inbox.check_time_label() == "10 AM"   # one setting for both inboxes (#81)
-    for value, expected in (("10:30", (10, 30)), ("25:00", (10, 0)), ("soon", (10, 0))):
+    assert github_inbox.check_time() == (9, 55) and github_inbox.check_time_label() == "9:55 AM"   # one setting for both inboxes (#81)
+    for value, expected in (("10:30", (10, 30)), ("25:00", (9, 55)), ("soon", (9, 55))):
         monkeypatch.setenv("LEADS_INBOX_AT", value)
         assert github_inbox.check_time() == expected
 

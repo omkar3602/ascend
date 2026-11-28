@@ -54,11 +54,10 @@ def test_the_new_homes_lead_somewhere(client):
 
 def test_notification_links_use_the_new_paths():
     import inspect
-    from apps.autoapply.automation import auto_apply_run, reminders
-    from apps.leadpursuit.services import follow_ups
-    assert 'url="/autoapply/swipe"' in inspect.getsource(reminders)
+    import today
+    from apps.autoapply.automation import auto_apply_run
     assert inspect.getsource(auto_apply_run).count('f"/autoapply/history/auto/runs/{run.id}"') == 2
-    assert 'url="/leadpursuit"' in inspect.getsource(follow_ups)
+    assert 'push.send_to_all(*message, url="/")' in inspect.getsource(today)   # the 10 AM summary opens Today (#79)
 
 
 def test_the_theme_toggle_is_only_on_settings_but_every_page_applies_it(client):

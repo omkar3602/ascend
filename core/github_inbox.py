@@ -4,7 +4,7 @@ Duet can't reach the Mac, but the Mac can reach GitHub: Duet saves each day's
 file to a private repo, and the worker reads it with a fine-grained,
 read-only token. LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env (the same pair
 LeadPursuit's leads inbox uses) turn it on; LEADS_INBOX_AT (HH:MM, New York
-time, 10:00 by default) is when the daily check runs. The one GitHub reader
+time, 9:55 by default, so the 10 AM summary counts what came in) is when the daily check runs. The one GitHub reader
 for both inboxes (#81): LeadPursuit reads leads/, DreamList reads openings/,
 and neither imports the other.
 """
@@ -32,7 +32,7 @@ def configured():
     return bool(repo() and _token())
 
 
-def check_time(default=(10, 0)):
+def check_time(default=(9, 55)):
     """(hour, minute) of the daily check, from LEADS_INBOX_AT ("HH:MM")."""
     try:
         hour, minute = (int(part) for part in os.environ.get("LEADS_INBOX_AT", "").strip().split(":"))
@@ -44,7 +44,7 @@ def check_time(default=(10, 0)):
 
 
 def check_time_label():
-    """The daily check's time as people read it: "10 AM", "10:30 AM"."""
+    """The daily check's time as people read it: "9:55 AM", "10 AM"."""
     hour, minute = check_time()
     return f"{hour % 12 or 12}{f':{minute:02d}' if minute else ''} {'AM' if hour < 12 else 'PM'}"
 

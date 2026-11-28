@@ -4,7 +4,7 @@ new postings are caught early; before that it was 9am-8pm weekdays).
 What a pass does lives in automation/auto_apply_run.py; this file is only the clock.
 
 Polls every POLL_INTERVAL_S and compares against wall-clock time, rather than a single
-`time.sleep(seconds_until_next_fire)` (the shape automation/reminders.py still uses).
+`time.sleep(seconds_until_next_fire)`.
 Confirmed in production twice (2026-10-09, 2026-10-12) that a laptop going to sleep can
 make one long sleep() never complete, silently dropping a fire. A short poll loop
 self-heals: a slot missed while the machine slept runs late (the catch-up), it never

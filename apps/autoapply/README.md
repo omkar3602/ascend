@@ -127,10 +127,11 @@ worker and the 11 AM reminder each have their own switch there too.
 
 ## Daily apply reminder (Web Push)
 
-A bell button in the top nav (hidden on `localhost`, same gate as the
-service worker below) lets you opt into a daily "time to apply" push
-notification at 11:00 AM America/New_York (`automation/reminders.py`,
-DST-safe). Tapping it asks for notification permission and subscribes;
+Since Phase 7 (#79) there's no AutoApply reminder of its own: the suite sends
+one push at 10 AM New York time with what's waiting across the apps, jobs to
+swipe included (`today/__init__.py`, the "10 AM daily summary" switch in
+Settings). The bell is on the Settings page (hidden on `localhost`, same gate as
+the service worker below). Tapping it asks for notification permission and subscribes;
 `automation/push.py` self-generates a VAPID keypair the first time it's
 needed (`instance/vapid_private.pem`, gitignored) - no third-party push
 provider account required.

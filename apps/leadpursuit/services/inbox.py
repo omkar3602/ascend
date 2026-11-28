@@ -3,7 +3,7 @@ download or upload by you.
 
 Duet ends its daily task by saving leads/YYYY-MM-DD.json to a private GitHub
 repo (LEADS_INBOX_REPO, read by core/github_inbox.py). Duet can't reach the Mac, but the Mac can reach
-GitHub, so nothing on the laptop is exposed. Once a day (LEADS_INBOX_AT, 10 AM
+GitHub, so nothing on the laptop is exposed. Once a day (LEADS_INBOX_AT, 9:55 AM
 by default, after Duet's 9 AM run) the worker lists that folder with a
 read-only token and runs each new file through the import's own
 parser (services/import_sheet.py) into Discover under the file's day, never
@@ -154,10 +154,7 @@ def check(notify=True):
     if still_broken:   # until it's fixed in the repo (a new sha), every check says so
         message += f"; couldn't read {', '.join(still_broken)}"
     _save_status(ok=not still_broken, message=message)
-    if notify and (added or broken):
+    if notify and broken:   # new leads are in the 10 AM summary (#79); a file it can't read still pushes
         from core import push
-        body = f"{added} new leads from Duet are waiting in Discover." if added else ""
-        if broken:
-            body = (body + " " if body else "") + f"Couldn't read {', '.join(os.path.basename(p) for p in broken)}."
-        push.send_to_all("LeadPursuit", body, "/leadpursuit/discover")
+        push.send_to_all("LeadPursuit", f"Couldn't read {', '.join(os.path.basename(p) for p in broken)}.", "/leadpursuit/discover")
     return done

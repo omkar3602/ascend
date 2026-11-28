@@ -15,7 +15,7 @@
 </header>
 
 {%- set off_items = [] %}
-{%- for app_key, app_label in (("autoapply", "AutoApply"), ("leadpursuit", "LeadPursuit"), ("dreamlist", "DreamList")) %}
+{%- for app_key, app_label in (("today", "Today"), ("autoapply", "AutoApply"), ("leadpursuit", "LeadPursuit"), ("dreamlist", "DreamList")) %}
 {%- for s in automation_off(app_key) %}{% set _ = off_items.append(app_label ~ ": " ~ s.when_off) %}{% endfor %}
 {%- endfor %}
 {%- if off_items %}<p class="as-off-banner">Off in <a href="{{ with_back(url_for('today.settings_page')) }}">Settings</a>: {{ off_items | join(' · ') }}.</p>{% endif %}
