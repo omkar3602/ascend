@@ -17,7 +17,6 @@
       <a class="tab-link {% if request.blueprint in ('leads', 'companies', 'imports') %}active{% endif %}" href="{{ url_for('leads.board') }}"><span class="tab-icon">&#9776;</span><span>Leads</span></a>
       <a class="tab-link {% if request.blueprint == 'discover' %}active{% endif %}" href="{{ url_for('discover.index') }}"><span class="tab-icon">&#9734;</span><span>Discover</span></a>
     </nav>
-    {{ shell.settings_link() }}
   </header>
 
   <main class="content {% block content_class %}{% endblock %}">

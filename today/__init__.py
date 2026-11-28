@@ -128,7 +128,7 @@ def settings_page():
     from core import settings
     values = settings.all_values()
     groups = [(key, label, [s for s in settings.SWITCHES if s.app == key]) for key, label in settings.APP_LABELS.items()]
-    return render_template("today/settings.html", active_app="today", groups=groups, values=values)
+    return render_template("today/settings.html", active_app="settings", groups=groups, values=values)
 
 
 @bp.route("/settings/<key>", methods=["POST"])

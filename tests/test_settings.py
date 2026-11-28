@@ -42,9 +42,15 @@ def test_one_page_with_a_switch_per_automation_reached_by_a_gear_everywhere(clie
     assert [k for k in KEYS if f'data-key="{k}"' in page] == KEYS and [s.key for s in settings.SWITCHES] == KEYS
     assert "AutoApply" in page and "LeadPursuit" in page and "DreamList" in page
     assert 'class="as-theme-toggle bell"' in page and 'class="as-notif-btn bell"' in page   # moved here from Today
-    for path in ("/", "/autoapply/swipe", "/leadpursuit", "/leadpursuit/discover", "/tailorkit/resume/", "/dreamlist/", "/dreamlist/targets"):
+    assert 'class="as-settings-link' in client.get("/").get_data(as_text=True)               # the gear: Today only
+    for path in ("/", "/settings", "/autoapply/swipe", "/leadpursuit", "/leadpursuit/discover", "/tailorkit/resume/", "/dreamlist/", "/dreamlist/targets"):
         html = client.get(path).get_data(as_text=True)
-        assert 'class="as-settings-link' in html and 'href="/settings"' in html, path
+        sidebar = html[html.index('class="as-sidebar"'):html.index("</nav>", html.index('class="as-sidebar"'))]
+        assert 'class="as-nav-link as-nav-settings" href="/settings"' in sidebar, path        # the sidebar: every page
+        if path not in ("/", "/settings"):
+            assert "as-settings-link" not in html, path                                    # no gear in the app navbars
+    settings_page = client.get("/settings").get_data(as_text=True)
+    assert 'as-nav-settings" href="/settings" aria-current="page"' in settings_page
     swipe = client.get("/autoapply/swipe").get_data(as_text=True)
     assert 'title="Keyboard mode &amp; swipe sources"><svg' in swipe and "⚙" not in swipe   # sliders, still on Swipe mode
 

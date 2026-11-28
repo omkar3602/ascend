@@ -66,6 +66,7 @@
 {% macro _icon(key) -%}
 {%- set paths = {
   "today": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  "settings": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 } -%}
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">{{ paths[key] | safe }}</svg>
 {%- endmacro %}
@@ -76,6 +77,8 @@
   {%- for item in suite_nav %}
   <a class="as-nav-link" href="{{ item.url }}"{% if item.key == active %} aria-current="page"{% endif %}>{% if item.key == "today" %}<span class="as-nav-today">{{ _icon("today") }}</span>{% else %}{{ app_logo(item.key) }}{% endif %}{{ item.label }}</a>
   {%- endfor %}
+  {#- The suite's settings (#52), at the bottom on every page. -#}
+  <a class="as-nav-link as-nav-settings" href="{{ url_for('today.settings_page') }}"{% if active == "settings" %} aria-current="page"{% endif %}><span class="as-nav-today">{{ _icon("settings") }}</span>Settings</a>
 </nav>
 {%- endmacro %}
 
@@ -114,8 +117,8 @@
 {%- if url %}<a class="{{ cls }}" href="{{ url }}">← {{ label }}</a>{% endif -%}
 {%- endmacro %}
 
-{#- The gear that opens the suite's settings page (#52): on Today, in every
-    app's navbar (top right) and beside DreamList's heading. -#}
+{#- The gear that opens the suite's settings page (#52), on Today. (Laptop:
+    also "Settings" at the bottom of the sidebar, on every page.) -#}
 {% macro settings_link(cls="") -%}
 <a class="as-settings-link {{ cls }}" href="{{ url_for('today.settings_page') }}" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
 {%- endmacro %}
