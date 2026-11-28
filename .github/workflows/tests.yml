@@ -16,10 +16,10 @@ jobs:
       SOFFICE: /usr/bin/soffice
     steps:
       - uses: actions/checkout@v4
-      - name: Install LibreOffice, Carlito (metric-compatible with Calibri) and the sqlite3 CLI
+      - name: Install LibreOffice and Carlito (metric-compatible with Calibri)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito sqlite3
+          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -51,10 +51,10 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:5432/ascend_test
     steps:
       - uses: actions/checkout@v4
-      - name: Install LibreOffice, Carlito, the sqlite3 CLI and pg_dump 17
+      - name: Install LibreOffice, Carlito and pg_dump 17
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito sqlite3 postgresql-common
+          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-crosextra-carlito postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y --no-install-recommends postgresql-client-17
           echo "PG_DUMP=/usr/lib/postgresql/17/bin/pg_dump" >> "$GITHUB_ENV"

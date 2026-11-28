@@ -61,12 +61,8 @@ class SearchRun(db.Model):
     contacts_found = db.Column(db.Integer, default=0, nullable=False)
     emails_found = db.Column(db.Integer, default=0, nullable=False)
     openings_found = db.Column(db.Integer, default=0, nullable=False)
-    drafts_created = db.Column(db.Integer, default=0, nullable=False)
     # Fatal error only - the reason a run went to "failed".
     error_message = db.Column(db.Text)
-    # Newline-joined notes on older rows, from when a run could partly fail (an
-    # email lookup, say). Still shown on the company page; nothing writes them now.
-    step_log = db.Column(db.Text)
 
     # Adds company.runs (newest first) to the shared Company.
     company = db.relationship(Company, backref=db.backref("runs", order_by="desc(SearchRun.started_at)"))
@@ -79,12 +75,6 @@ class SearchRun(db.Model):
     def is_import(self):
         return self.kind == "import"
 
-    @property
-    def step_log_lines(self):
-        return [line for line in (self.step_log or "").splitlines() if line.strip()]
-
-    def append_step_log(self, line):
-        self.step_log = f"{self.step_log}\n{line}" if self.step_log else line
 
 class Contact(db.Model):
     __tablename__ = "contacts"

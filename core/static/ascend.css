@@ -89,8 +89,6 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
 
 .muted { color: var(--as-body); }
 .footnote { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--as-body); }
-.placeholder { max-width: 640px; }
-.placeholder p { margin: 0; color: var(--as-body); font-size: 16px; line-height: 1.5; }
 
 .phone-only { display: none; }
 

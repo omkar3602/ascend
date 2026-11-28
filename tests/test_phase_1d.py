@@ -92,6 +92,6 @@ def test_the_launchers_health_check_uses_the_new_paths(client):
     from app import ROOT
     script = open(os.path.join(ROOT, "ascend")).read()
     paths = re.findall(r"^  check_http \w+ (\S+)$", script, re.M)
-    assert len(paths) == 3
+    assert len(paths) == 4 and "/dreamlist/" in paths     # every app
     for path in paths:
         assert client.get(path).status_code == 200, path
