@@ -113,11 +113,22 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
 .settings-group { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
 .settings-group h2 { font-size: 20px; }
 .settings-list { background: var(--as-card); border: 1px solid var(--as-border); border-radius: 14px; }
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--as-row); cursor: pointer; }
+.setting { padding: 14px 18px; border-bottom: 1px solid var(--as-row); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.setting-label label, .setting-help { cursor: pointer; }
+/* The "i": opens the switch's details (#87). */
+.setting-info { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 6px; padding: 0;
+  vertical-align: 1px; border-radius: 50%; border: 1px solid var(--as-button-border); background: none; color: var(--as-body);
+  font: italic 700 12px/1 Georgia, serif; cursor: pointer; }
+.setting-info:hover, .setting-info[aria-expanded="true"] { border-color: var(--as-accent); color: var(--as-accent-text, var(--as-accent)); }
+.setting-info:focus-visible { outline: 2px solid var(--as-accent); outline-offset: 2px; }
+.setting-info::before { content: ""; position: absolute; inset: -11px; }
+.setting-info { position: relative; }
+.setting-more { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--as-row); font-size: 14px; line-height: 1.5; color: var(--as-body); }
 .setting:last-child { border-bottom: 0; }
 .setting-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .setting-label { font-weight: 600; color: var(--as-ink); }
-.setting-help { font-size: 14px; color: var(--as-body); }
+.setting-help { font-size: 14px; color: var(--as-body); display: block; }
 .setting-state { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--as-row); color: var(--as-body); }
 .setting-danger .setting-state { background: var(--as-warm-fill); color: var(--as-warm); }
 .switch { appearance: none; -webkit-appearance: none; flex: none; width: 48px; height: 28px; border-radius: 999px; background: var(--as-button-border); position: relative; cursor: pointer; margin: 0; transition: background .15s; }

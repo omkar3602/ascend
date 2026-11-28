@@ -159,3 +159,13 @@ def test_settings_goes_back_to_the_page_it_was_opened_from(client):
     settings_page = client.get("/settings?back=%2Fleadpursuit").get_data(as_text=True)
     assert 'as-nav-settings" href="/settings" aria-current="page"' in settings_page        # not back to itself
     assert back(client.get("/settings?back=https%3A%2F%2Fevil.example").get_data(as_text=True)) == "/"
+
+
+def test_one_short_line_each_and_the_details_behind_an_i(client):
+    """#87: a one-line summary always shows; the full text sits behind each switch's "i", closed until tapped."""
+    page = client.get("/settings").get_data(as_text=True)
+    for s in settings.SWITCHES:
+        from markupsafe import escape
+        assert len(s.short) <= 80 and str(escape(s.short)) in page, s.key
+        assert f'aria-controls="more-{s.key}"' in page and f'<p class="setting-more" id="more-{s.key}" hidden>' in page, s.key
+    assert "Swipe mode is sent either way." in page      # Apply for real's caveat is in its short line
