@@ -1,0 +1,139 @@
+"""Duet's daily openings (Red 1b, #40): no download or upload by you.
+
+Duet saves openings/YYYY-MM-DD.json to the private inbox repo at 9 AM:
+
+    {"rows": [{"company": "Databricks", "role": "Software Engineer",
+               "location": "San Francisco, CA", "link": "https://...",
+               "date_posted": "2026-11-27"}]}
+
+Once a day (LEADS_INBOX_AT, 10 AM by default) the worker reads each file it
+hasn't seen, through Import openings' own code (imports.import_openings):
+target companies only, AutoApply's role rules, and no duplicates (the same
+link is the same card). New openings go under Saved. Each file is recorded by
+path and git sha in instance/openings_inbox.json, so a file imports once; a
+rewritten file (a new sha) is read again and adds only openings not seen yet.
+"""
+import csv
+import io
+import json
+import logging
+import os
+from datetime import datetime
+
+from flask import current_app
+
+from core import github_inbox
+from core.db import db
+
+from apps.dreamlist import imports
+
+log = logging.getLogger(__name__)
+
+FOLDER = "openings"
+STATE_FILE = "openings_inbox.json"
+COLUMNS = ("company", "role", "location", "link", "date_posted")
+
+
+def _state_path():
+    return os.path.join(current_app.instance_path, STATE_FILE)
+
+
+def _load():
+    try:
+        with open(_state_path()) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(state):
+    os.makedirs(os.path.dirname(_state_path()), exist_ok=True)
+    tmp = _state_path() + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(state, fh, indent=1)
+    os.replace(tmp, _state_path())
+
+
+def status():
+    """The last check, for the board: {checked_at (naive UTC), ok, message} or None."""
+    last = _load().get("last_check")
+    if not last:
+        return None
+    return {**last, "checked_at": datetime.fromisoformat(last["checked_at"])}
+
+
+def to_csv(data):
+    """Duet's JSON as the .csv Import openings reads. Raises ValueError with a reason."""
+    try:
+        doc = json.loads(data.decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise ValueError(f"Not valid JSON: {exc}") from exc
+    rows = doc.get("rows") if isinstance(doc, dict) else doc
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError('Expected {"rows": [...]}, each row an object')
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(COLUMNS)
+    for row in rows:
+        writer.writerow([str(row.get(c) or "") for c in COLUMNS])
+    return out.getvalue().encode()
+
+
+def check(notify=True):
+    """One pass over openings/. Returns [(path, report or None, error or None)] for the files read."""
+    if not github_inbox.configured():
+        return []
+    state = _load()
+    files = state.setdefault("files", {})
+    done = []
+    try:
+        listing = sorted(github_inbox.list_files(FOLDER), key=lambda e: e["name"])
+        for entry in listing:
+            if files.get(entry["path"], {}).get("sha") == entry["sha"]:
+                continue
+            record = {"sha": entry["sha"], "read_at": datetime.utcnow().isoformat(timespec="seconds")}
+            report = error = None
+            try:
+                report = imports.import_openings(entry["name"].rsplit(".", 1)[0] + ".csv", to_csv(github_inbox.download(entry["sha"])))
+                db.session.commit()   # one file at a time: a later failure keeps the earlier ones
+                record.update(added=len(report.added), already=len(report.already), skipped=len(report.skipped))
+            except (ValueError, imports.SheetError) as exc:
+                db.session.rollback()
+                error = record["error"] = str(exc)
+            files[entry["path"]] = record
+            _save(state)
+            done.append((entry["path"], report, error))
+            log.info("[openings inbox] %s: %s", entry["path"], error or
+                     f"{len(report.added)} new, {len(report.already)} already there, {len(report.skipped)} skipped")
+    except github_inbox.InboxError as exc:
+        db.session.rollback()
+        log.warning("[openings inbox] %s", exc)
+        _finish(state, ok=False, message=str(exc))
+        return done
+    except Exception:
+        db.session.rollback()
+        _finish(state, ok=False, message="The check failed; see the worker log")
+        raise
+    added = sum(len(r.added) for _, r, _e in done if r)
+    broken_now = [p for p, _r, e in done if e]
+    current = {e["path"]: e["sha"] for e in listing}
+    still_broken = sorted(p for p, rec in files.items() if rec.get("error") and current.get(p) == rec.get("sha"))
+    message = f"{added} new {'opening' if added == 1 else 'openings'} from {len(done)} file(s)" if done else "No new files"
+    if still_broken:
+        message += f"; couldn't read {', '.join(still_broken)}"
+    _finish(state, ok=not still_broken, message=message)
+    if notify and (added or broken_now):
+        from core import push
+        body = f"{added} new {'opening' if added == 1 else 'openings'} from Duet under Saved." if added else ""
+        if broken_now:
+            body = (body + " " if body else "") + f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}."
+        push.send_to_all("DreamList", body, "/dreamlist/")
+    return done
+
+
+def _finish(state, **last):
+    state["last_check"] = {**last, "checked_at": datetime.utcnow().isoformat(timespec="seconds")}
+    try:
+        _save(state)
+    except OSError:
+        log.exception("[openings inbox] couldn't save its status")

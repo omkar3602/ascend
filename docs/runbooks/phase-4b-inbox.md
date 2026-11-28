@@ -71,3 +71,7 @@ For a quicker check, `./ascend restart worker` checks straight away.
 ## Turning it off
 
 Remove `LEADS_INBOX_TOKEN` from `.env` and `./ascend restart worker`. The manual import at `/leadpursuit/import` works either way.
+
+## DreamList's openings (Red 1b, #40)
+
+The same repo and token also carry Duet's daily openings: `openings/YYYY-MM-DD.json`, saved at 9 AM and read by the worker's 10 AM check into DreamList under Saved. Nothing new to set up: `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN` already turn it on. The worker log says `[openings inbox] ...` for each file, and DreamList's board shows the last check. The file's format is in `docs/plan/build-plan.md` (Red 1b).

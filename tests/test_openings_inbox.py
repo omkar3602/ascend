@@ -1,0 +1,129 @@
+"""Red 1b (#40), done when: a day's Duet openings appear under Saved with no download or
+upload by you, with no duplicates."""
+import json
+import pathlib
+
+import pytest
+
+from app import create_app
+from apps.dreamlist import imports, inbox
+from core import github_inbox, push
+from core.db import db
+from core.models import Application
+from tests.dbutil import fresh_url
+
+DAY = {"rows": [
+    {"company": "Databricks", "role": "Software Engineer, Web Products", "location": "Mountain View, CA",
+     "link": "https://www.databricks.com/company/careers/x/1", "date_posted": ""},
+    {"company": "Meta", "role": "Data Engineer", "location": "Chicago, IL",
+     "link": "https://www.metacareers.com/profile/job_details/2/", "date_posted": "2026-11-27"},
+    {"company": "Stripe", "role": "Software Engineer", "location": "New York, NY",          # not a target
+     "link": "https://stripe.com/jobs/3", "date_posted": ""},
+]}
+
+
+class FakeRepo:
+    def __init__(self):
+        self.files, self.blobs = {}, {}
+
+    def put(self, name, doc, sha):
+        data = doc if isinstance(doc, bytes) else json.dumps(doc).encode()
+        self.files[f"openings/{name}"] = sha
+        self.blobs[sha] = data
+
+    def list_files(self, folder, suffixes=(".json",)):
+        assert folder == "openings"
+        return [{"path": p, "name": p.split("/")[-1], "sha": s} for p, s in self.files.items()]
+
+    def download(self, sha):
+        return self.blobs[sha]
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=False)
+    app.instance_path = str(tmp_path / "instance")
+    with app.app_context():
+        db.create_all()
+        for name in ("Databricks", "Meta"):
+            imports.add_target(name, "", "")
+        db.session.commit()
+        yield app
+        db.session.remove()
+
+
+@pytest.fixture
+def repo(monkeypatch):
+    fake = FakeRepo()
+    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/leads-inbox")
+    monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
+    monkeypatch.setattr(github_inbox, "list_files", fake.list_files)
+    monkeypatch.setattr(github_inbox, "download", fake.download)
+    return fake
+
+
+@pytest.fixture
+def pushes(monkeypatch):
+    sent = []
+    monkeypatch.setattr(push, "send_to_all", lambda title, body, url="/": sent.append((title, body, url)))
+    return sent
+
+
+def saved():
+    return sorted((a.posting.company_name, a.posting.title) for a in Application.query.filter_by(channel="manual", status="saved"))
+
+
+def test_a_days_openings_land_under_saved_once(app, repo, pushes):
+    repo.put("2026-11-28.json", DAY, sha="a1")
+    inbox.check()
+    assert saved() == [("Databricks", "Software Engineer, Web Products"), ("Meta", "Data Engineer")]   # Stripe isn't a target
+    assert pushes == [("DreamList", "2 new openings from Duet under Saved.", "/dreamlist/")]
+    assert inbox.status()["ok"] and inbox.status()["message"] == "2 new openings from 1 file(s)"
+
+    assert inbox.check() == [] and len(saved()) == 2 and len(pushes) == 1          # the same file: read once
+    more = {"rows": DAY["rows"] + [{"company": "Meta", "role": "Software Engineer", "location": "Bellevue, WA",
+                                    "link": "https://www.metacareers.com/profile/job_details/4/", "date_posted": ""}]}
+    repo.put("2026-11-28.json", more, sha="a2")                                       # Duet rewrote it
+    repo.put("2026-11-29.json", DAY, sha="b1")                                        # the next day lists them again
+    inbox.check()
+    assert len(saved()) == 3 and pushes[-1][1] == "1 new opening from Duet under Saved."   # no duplicates
+    assert "Duet's openings come in by themselves" in app.test_client().get("/dreamlist/").get_data(as_text=True)
+
+
+def test_a_broken_file_is_flagged_until_fixed(app, repo, pushes):
+    repo.put("2026-11-28.json", b"{not json", sha="bad")
+    inbox.check()
+    assert saved() == [] and pushes == [("DreamList", "Couldn't read 2026-11-28.json.", "/dreamlist/")]
+    assert not inbox.status()["ok"] and "openings/2026-11-28.json" in inbox.status()["message"]
+    inbox.check()
+    assert len(pushes) == 1 and not inbox.status()["ok"]                             # one push, still flagged
+    assert "dl-inbox-bad" in app.test_client().get("/dreamlist/").get_data(as_text=True)
+    repo.put("2026-11-28.json", DAY, sha="fixed")
+    inbox.check()
+    assert inbox.status()["ok"] and len(saved()) == 2
+    repo.put("2026-11-30.json", {"rows": "nope"}, sha="shape")
+    inbox.check()
+    assert "Expected" in json.loads(pathlib.Path(app.instance_path, "openings_inbox.json").read_text())["files"]["openings/2026-11-30.json"]["error"]
+
+
+def test_off_without_a_repo_and_token(app, monkeypatch):
+    monkeypatch.delenv("LEADS_INBOX_TOKEN", raising=False)
+    assert inbox.check() == []
+    assert "dl-inbox" not in app.test_client().get("/dreamlist/").get_data(as_text=True)
+
+
+def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
+    from core.daily import DailyJob
+    started = []
+    monkeypatch.setattr(DailyJob, "start", lambda self, app: started.append((self.name, self.hour, self.minute)))
+    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/leads-inbox")
+    monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
+    url = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
+    create_app(url)
+    assert ("openings inbox", 10, 0) not in started                                    # never the website
+    create_app(url, background=True)
+    assert ("openings inbox", 10, 0) in started
+    monkeypatch.setenv("LEADS_INBOX_AT", "10:30")
+    assert github_inbox.check_time() == (10, 30)
+    monkeypatch.setenv("LEADS_INBOX_AT", "soon")
+    assert github_inbox.check_time() == (10, 0)
