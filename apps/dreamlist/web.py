@@ -37,7 +37,7 @@ def _context():
 @bp.route("/")
 def index():
     columns = board.columns()
-    current = request.args.get("stage") if request.args.get("stage") in STAGE_LABELS else "saved"
+    current = board.LANE_BY_STAGE.get(request.args.get("stage"), "saved")
     return render_template("dreamlist/board.html", columns=columns, current=current,
                            target_count=len(imports.targets()), inbox=_inbox(), **_context())
 

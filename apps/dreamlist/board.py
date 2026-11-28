@@ -9,7 +9,6 @@ from apps.dreamlist.models import (
     ACT_STAGE,
     NUDGE_AFTER_DAYS,
     STAGE_LABELS,
-    STAGES,
     ApplicationActivity,
 )
 from core import companies
@@ -24,12 +23,21 @@ def cards():
             .order_by(db.func.coalesce(Application.status_changed_at, Application.created_at).desc()).all())
 
 
+# Lanes group the workflow for display. The exact stages still drive card actions and history.
+LANES = (
+    ("To apply", ("saved", "tailoring")),
+    ("Applied", ("applied",)),
+    ("Responses", ("assessment", "interviewing", "offer")),
+    ("Closed", ("closed",)),
+)
+LANE_BY_STAGE = {stage: stages[0] for _, stages in LANES for stage in stages}
+
+
 def columns():
-    """[(stage key, label, [cards])] in board order."""
-    by_stage = {key: [] for key, _ in STAGES}
+    by_lane = {stages[0]: [] for _, stages in LANES}
     for card in cards():
-        by_stage.get(card.status, by_stage["saved"]).append(card)
-    return [(key, label, by_stage[key]) for key, label in STAGES]
+        by_lane[LANE_BY_STAGE.get(card.status, "saved")].append(card)
+    return [(label, stages, by_lane[stages[0]]) for label, stages in LANES]
 
 
 def add_opening(company, title, url="", location="", description="", posted_at=None):

@@ -1,15 +1,9 @@
 {% extends "dreamlist/base.html" %}
-{%- import "core/macros.html" as shell with context -%}
 {% block title %}Applied by hand{% endblock %}
 {% block content %}
 <header class="dl-head">
-  <div>
-    <p class="dl-eyebrow as-with-logo">{{ shell.app_logo("dreamlist", 18) }}DreamList</p>
-    <h1>Applied by hand</h1>
-  </div>
+  <h1>Applied by hand</h1>
   <div class="dl-head-actions">
-    <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
-    <a class="btn btn-secondary" href="{{ url_for('dreamlist.import_openings') }}">Import openings</a>
     <details class="dl-add">
       <summary class="btn btn-primary">Add an opening</summary>
       <form class="dl-add-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">
@@ -30,21 +24,43 @@
   {%- if inbox.last %} Last check {{ inbox.last.checked_at | dl_datetime }}: {{ inbox.last.message }}.{% else %} Not checked yet.{% endif %}
 </p>
 {% endif %}
-{% if target_count %}<p class="dl-banner">AutoApply skips every company on your target list, so everything on this board was sent by you.</p>{% endif %}
-
-<nav class="dl-chips" aria-label="Stages">
-  {%- for key, label, cards in columns %}
-  <a class="dl-chip {% if key == current %}current{% endif %}" href="{{ url_for('dreamlist.index', stage=key) }}">{{ label }} · {{ cards | length }}</a>
-  {%- endfor %}
+<nav class="dl-chips" aria-label="Board lanes">
+  {% for label, lane_stages, cards in columns %}
+  {% set key = lane_stages[0] %}
+  <a class="dl-chip{% if key == current %} current{% endif %}" href="{{ url_for('dreamlist.index', stage=key) }}"{% if key == current %} aria-current="true"{% endif %}>
+    <span>{{ label }}</span><span class="dl-count">{{ cards | length }}</span>
+  </a>
+  {% endfor %}
 </nav>
 
 <div class="dl-board">
-  {%- for key, label, cards in columns %}
-  <section class="dl-col {% if key == current %}current{% endif %}" data-stage="{{ key }}">
-    <h2 class="dl-col-head">{{ label }} · {{ cards | length }}</h2>
-    {%- for card in cards %}{% include "dreamlist/_card.html" %}{% endfor %}
-    {%- if not cards %}<div class="dl-empty">{% if key == 'saved' %}Add an opening to start{% else %}Drag a card here{% endif %}</div>{% endif %}
+  {% for label, lane_stages, cards in columns %}
+  {% set key = lane_stages[0] %}
+  <section class="dl-col{% if key == current %} current{% endif %}" data-lane="{{ key }}" aria-labelledby="dl-lane-{{ key }}">
+    <h2 class="dl-col-head" id="dl-lane-{{ key }}">
+      <span class="dl-dot" aria-hidden="true"></span>{{ label }}<span class="dl-count">{{ cards | length }}</span>
+    </h2>
+    {% for card in cards %}{% include "dreamlist/_card.html" %}{% endfor %}
+    {% if not cards %}<p class="dl-empty">No openings</p>{% endif %}
+    {% if lane_stages | length > 1 %}
+    <template class="dl-drop-stages">
+      {% for stage in lane_stages %}<option value="{{ stage }}">{{ stage_labels[stage] }}</option>{% endfor %}
+    </template>
+    {% endif %}
   </section>
-  {%- endfor %}
+  {% endfor %}
 </div>
+
+<dialog class="dl-drop-dialog" aria-labelledby="dl-drop-title">
+  <form method="dialog">
+    <h2 id="dl-drop-title">Move opening</h2>
+    <label for="dl-drop-stage">Stage</label>
+    <select id="dl-drop-stage" required></select>
+    <div class="dl-inline">
+      <button class="btn btn-primary" type="submit" value="move">Move</button>
+      <button class="btn btn-secondary" type="submit" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<p class="flash flash-error dl-move-error" role="alert" hidden>Couldn’t move the opening. Try again or use the stage menu on the card.</p>
 {% endblock %}

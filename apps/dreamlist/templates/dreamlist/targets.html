@@ -1,11 +1,8 @@
 {% extends "dreamlist/base.html" %}
-{%- import "core/macros.html" as shell with context -%}
 {% block title %}Target companies{% endblock %}
 {% block content %}
-<a class="back-link" href="{{ url_for('dreamlist.index') }}">← DreamList</a>
 <header class="dl-head">
   <div>
-    <p class="dl-eyebrow as-with-logo">{{ shell.app_logo("dreamlist", 18) }}DreamList</p>
     <h1>Target companies</h1>
     <p class="muted small">You apply to these yourself. AutoApply skips them, and says so in each pass's log.</p>
   </div>

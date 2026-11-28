@@ -23,6 +23,11 @@
       Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
     {%- endif %}
   </div>
+  <form class="dl-card-stage" method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
+    <select name="stage" aria-label="Stage for {{ p.title }}" data-autosubmit>
+      {% for stage, label in stages %}<option value="{{ stage }}"{% if stage == card.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
   {%- if card.status in ('saved', 'tailoring') %}
   <div class="dl-actions">
     {%- if card.status == 'saved' %}
