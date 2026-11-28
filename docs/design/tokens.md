@@ -48,4 +48,4 @@ Sidebar and bottom-bar items stay neutral; only labels and headings use app colo
 - AutoApply's glyph is the page colour, since its tile is navy in light and near-white in dark.
 - In the sidebar (navy in both themes) the tiles always use the dark-theme app colours.
 - Shown before each app's name in the sidebar, its navbar, DreamList's page heading and the phone's bottom bar (#60). Today keeps its house icon.
-- In the bottom bar the logos are one colour (#63): the tile takes the item's colour, grey or the current app's blue, like Today's icon.
+- In the bottom bar a logo is its glyph alone, with no tile, in the item's colour like Today's icon: grey, or the highlight blue for the current app (#63).
