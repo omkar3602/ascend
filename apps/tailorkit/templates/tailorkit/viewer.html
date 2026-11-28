@@ -4,15 +4,13 @@
 <div class="viewer">
   <div class="viewer-bar">
     <a class="btn btn-secondary viewer-back" href="{{ url_for('tailorkit.show_job', job_id=job.id) }}">← Back to resume</a>
-    <div class="actions">
-      <a class="btn btn-primary" href="{{ url_for('tailorkit.job_pdf', job_id=job.id, download=1) }}">Download PDF</a>
-      {% if has_docx %}<a class="btn btn-secondary" href="{{ url_for('tailorkit.job_docx', job_id=job.id) }}">Word (.docx)</a>{% endif %}
-    </div>
+      {% include "tailorkit/_save_buttons.html" %}
   </div>
   <h1 class="viewer-title">{{ job.company or 'Tailored resume' }}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
   {% for n in range(1, pages + 1) %}
   <img class="viewer-page" src="{{ url_for('tailorkit.pdf_page', job_id=job.id, number=n) }}" alt="Resume page {{ n }} of {{ pages }}">
   {% endfor %}
-  <a class="small muted" href="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}">Open the PDF file itself</a>
+  <a class="small muted pdf-link" href="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}">Open the PDF file itself</a>{# laptops only: on a phone it opens with no way back #}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('tailorkit.static', filename='save-file.js') }}" defer></script>{% endblock %}

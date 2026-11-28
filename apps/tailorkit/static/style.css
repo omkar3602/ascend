@@ -71,6 +71,9 @@
   /* Phones: no inline PDF frame; an Open PDF button instead (see job.html). */
   .pdf, .pdf-link { display: none; }
   .pdf-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 8px; }
+  /* Save PDF / Save Word: full-width, easy to tap, side by side. */
+  .save-actions { width: 100%; flex-wrap: nowrap; }
+  .save-actions .btn { flex: 1 1 0; justify-content: center; text-align: center; min-height: 44px; }
   .row-actions { justify-content: flex-start; }
 }
 

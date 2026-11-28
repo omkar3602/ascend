@@ -9,10 +9,7 @@
         <p class="muted small">From <strong>{{ job.base_label }}</strong>{% if job.email %} · {{ job.email }}{% endif %} · {{ job.created_at | when }}{% if job.parent_id %} · revision of <a href="{{ url_for('tailorkit.show_job', job_id=job.parent_id) }}">an earlier version</a>{% endif %}</p>
       </div>
       {% if job.status == 'done' %}
-      <div class="actions">
-        <a class="btn btn-primary" href="{{ url_for('tailorkit.job_pdf', job_id=job.id, download=1) }}">Download PDF</a>
-        {% if has_docx %}<a class="btn btn-secondary" href="{{ url_for('tailorkit.job_docx', job_id=job.id) }}">Word (.docx)</a>{% endif %}
-      </div>
+      {% include "tailorkit/_save_buttons.html" %}
       {% endif %}
     </div>
 
@@ -30,7 +27,7 @@
     {#- Phones: an inline PDF frame works badly in iPhone Safari, so Open PDF shows it as page images, with a back button. #}
     <div class="pdf-phone">
       <a class="btn btn-primary" href="{{ url_for('tailorkit.view_pdf', job_id=job.id) }}">Open PDF</a>
-      <span class="muted small">Shows the resume with a way back. Download PDF or Word above to keep a copy.</span>
+      <span class="muted small">Shows the resume with a way back. Save PDF or Save Word above keeps a copy.</span>
     </div>
 
     <form method="post" action="{{ url_for('tailorkit.revise_job', job_id=job.id) }}" class="stack revise">
@@ -68,6 +65,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
+{% if job.status == 'done' %}<script src="{{ url_for('tailorkit.static', filename='save-file.js') }}" defer></script>{% endif %}
 <script>
   // Poll until the job finishes, then reload to show the PDF.
   (function () {

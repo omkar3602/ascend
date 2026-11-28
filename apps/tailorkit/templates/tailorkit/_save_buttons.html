@@ -1,0 +1,14 @@
+{#- Download PDF / Word (.docx): a normal download on a laptop; on a phone,
+    Save PDF / Save Word open the share sheet (static/save-file.js, issues #43 and #44),
+    because a downloaded file opens full screen with no way back in the iPhone app. -#}
+{%- set docx_name = pdf_name[:-4] ~ '.docx' %}
+<div class="actions save-actions">
+  <a class="btn btn-primary" href="{{ url_for('tailorkit.job_pdf', job_id=job.id, download=1) }}"
+     data-save-file data-filename="{{ pdf_name }}" data-type="application/pdf" data-phone-label="Save PDF"
+     data-fallback="{{ url_for('tailorkit.view_pdf', job_id=job.id) }}">Download PDF</a>
+  {%- if has_docx %}
+  <a class="btn btn-secondary" href="{{ url_for('tailorkit.job_docx', job_id=job.id) }}"
+     data-save-file data-filename="{{ docx_name }}" data-phone-label="Save Word"
+     data-type="application/vnd.openxmlformats-officedocument.wordprocessingml.document">Word (.docx)</a>
+  {%- endif %}
+</div>

@@ -271,3 +271,34 @@ def test_the_pdf_viewer_has_a_way_back_and_shows_the_pages(client, finished_job)
     assert png.status_code == 200 and png.data[:8] == b"\x89PNG\r\n\x1a\n"
     assert client.get(f"/tailorkit/resume/jobs/{finished_job}/page-2.png").status_code == 404
     assert client.get("/tailorkit/resume/jobs/20261126-000000-none/view").status_code == 404
+
+
+def test_save_pdf_and_word_open_the_share_sheet_on_a_phone(client, finished_job, monkeypatch):
+    """Issues #43, #44: in the iPhone app a download opens full screen with no way back, so on a
+    touch screen the two buttons become Save PDF / Save Word and open the share sheet
+    (static/save-file.js). Laptops keep the plain download links; a PDF that can't be shared
+    falls back to the viewer, which has a way back."""
+    from apps.tailorkit import config
+    from apps.tailorkit.web import pdf_pages
+
+    folder = os.path.join(config.OUTPUTS_DIR, finished_job)
+    for name, data in (("resume.pdf", b"%PDF-1.4 test"), ("resume.docx", b"PK test")):
+        with open(os.path.join(folder, name), "wb") as fh:
+            fh.write(data)
+    monkeypatch.setattr(pdf_pages, "count", lambda path: 1)
+    base = f"/tailorkit/resume/jobs/{finished_job}"
+    for page in (base, f"{base}/view"):   # the run page and the viewer share the buttons
+        html = client.get(page).get_data(as_text=True)
+        assert f'href="{base}/resume.pdf?download=1"' in html and f'href="{base}/resume.docx"' in html   # laptops: downloads
+        assert 'data-filename="Jane_Doe_Globex.pdf"' in html and 'data-filename="Jane_Doe_Globex.docx"' in html
+        assert 'data-phone-label="Save PDF"' in html and 'data-phone-label="Save Word"' in html
+        assert f'data-fallback="{base}/view"' in html
+        assert "/tailorkit/static/save-file.js" in html
+    assert 'class="small muted pdf-link"' in client.get(f"{base}/view").get_data(as_text=True)   # the bare-file link: laptops only
+    pdf = client.get(f"{base}/resume.pdf?download=1")
+    assert pdf.status_code == 200 and pdf.headers["Content-Disposition"].startswith("attachment") and pdf.data == b"%PDF-1.4 test"
+    docx = client.get(f"{base}/resume.docx")
+    assert docx.status_code == 200 and "Jane_Doe_Globex.docx" in docx.headers["Content-Disposition"]
+    script = client.get("/tailorkit/static/save-file.js")
+    assert script.status_code == 200 and b"navigator.share" in script.data and b"pointer: coarse" in script.data
+    script.close()
