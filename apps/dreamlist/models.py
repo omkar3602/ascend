@@ -18,6 +18,15 @@ STAGES = [
     ("closed", "Closed"),
 ]
 STAGE_LABELS = dict(STAGES)
+# The board's lanes (#98): (key, label, hint, the stages it holds). A card dropped
+# on a lane takes the lane's first stage; its dropdown sets the exact one.
+LANES = [
+    ("to-apply", "To apply", "Roles you've saved and are getting a resume ready for.", ("saved", "tailoring")),
+    ("applied", "Applied", "Sent - waiting to hear back.", ("applied",)),
+    ("interviewing", "Interviewing", "Assessments, calls and interviews in progress.", ("assessment", "interviewing")),
+    ("offer", "Offer", "They said yes.", ("offer",)),
+    ("closed", "Closed", "Done - a no, or not for you.", ("closed",)),
+]
 NUDGE_AFTER_DAYS = 14          # an Applied card that hasn't moved in this long gets a nudge tag
 
 # ApplicationActivity.kind

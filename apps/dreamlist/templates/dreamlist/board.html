@@ -1,15 +1,17 @@
 {% extends "dreamlist/base.html" %}
-{%- import "core/macros.html" as shell with context -%}
 {% block title %}Applied by hand{% endblock %}
+{% block content_class %}dl-content-board{% endblock %}
 {% block content %}
-<header class="dl-head">
-  <div>
-    <p class="dl-eyebrow as-with-logo">{{ shell.app_logo("dreamlist", 18) }}DreamList</p>
-    <h1>Applied by hand</h1>
-  </div>
+<header class="dl-head dl-board-head">
+  <h1>Applied by hand</h1>
   <div class="dl-head-actions">
-    <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
-    <a class="btn btn-secondary" href="{{ url_for('dreamlist.import_openings') }}">Import openings</a>
+    <span class="dl-targets">
+      <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
+      <details class="dl-info">
+        <summary aria-label="What the target list does" title="What the target list does">i</summary>
+        <p>{{ target_note }}</p>
+      </details>
+    </span>
     <details class="dl-add">
       <summary class="btn btn-primary">Add an opening</summary>
       <form class="dl-add-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">
@@ -30,20 +32,20 @@
   {%- if inbox.last %} Last check {{ inbox.last.checked_at | dl_datetime }}: {{ inbox.last.message }}.{% else %} Not checked yet.{% endif %}
 </p>
 {% endif %}
-{% if target_count %}<p class="dl-banner">AutoApply skips every company on your target list, so everything on this board was sent by you.</p>{% endif %}
 
-<nav class="dl-chips" aria-label="Stages">
-  {%- for key, label, cards in columns %}
-  <a class="dl-chip {% if key == current %}current{% endif %}" href="{{ url_for('dreamlist.index', stage=key) }}">{{ label }} · {{ cards | length }}</a>
+<nav class="dl-chips" aria-label="Jump to lane">
+  {%- for key, label, hint, stage, cards in columns %}
+  <a class="dl-chip lane-{{ key }}" href="#lane-{{ key }}"><span class="dl-dot"></span>{{ label }} <b>{{ cards | length }}</b></a>
   {%- endfor %}
 </nav>
 
-<div class="dl-board">
-  {%- for key, label, cards in columns %}
-  <section class="dl-col {% if key == current %}current{% endif %}" data-stage="{{ key }}">
-    <h2 class="dl-col-head">{{ label }} · {{ cards | length }}</h2>
-    {%- for card in cards %}{% include "dreamlist/_card.html" %}{% endfor %}
-    {%- if not cards %}<div class="dl-empty">{% if key == 'saved' %}Add an opening to start{% else %}Drag a card here{% endif %}</div>{% endif %}
+<div class="dl-board" data-current="lane-{{ current }}">
+  {%- for key, label, hint, stage, cards in columns %}
+  <section class="dl-col lane-{{ key }}" id="lane-{{ key }}" data-stage="{{ stage }}">
+    <header class="dl-col-head" title="{{ hint }}"><span class="dl-dot"></span><h2>{{ label }}</h2><span class="dl-count">{{ cards | length }}</span></header>
+    <div class="dl-cards">
+      {%- for card in cards %}{% include "dreamlist/_card.html" %}{% else %}<div class="dl-empty">{{ hint }}</div>{% endfor %}
+    </div>
   </section>
   {%- endfor %}
 </div>

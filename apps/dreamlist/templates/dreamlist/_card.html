@@ -1,12 +1,12 @@
 {#- One card on the board. `card` is an application with channel "manual". -#}
 {%- set p = card.posting %}
 <article class="dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
-  <div class="dl-card-head">
-    <a class="dl-company" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.company_name or (p.company.name if p.company else 'Company') }}</a>
+  <a class="dl-role" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.title }}</a>
+  {%- set company = p.company_name or (p.company.name if p.company else 'Company') %}
+  <div class="dl-company"><span class="dl-avatar" aria-hidden="true">{{ company[0] | upper }}</span><span>{{ company }}</span>
     {%- if card.status == 'saved' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
     {%- if nudge_due(card) %}<span class="tag dl-tag-new">Nudge</span>{% endif %}
   </div>
-  <div class="dl-role">{{ p.title }}</div>
   <div class="dl-meta">
     {%- if card.status == 'saved' %}
       {%- set leads = leads_at(card) %}
@@ -31,4 +31,9 @@
     <form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>
   </div>
   {%- endif %}
+  <form class="dl-stage" method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
+    <select name="stage" aria-label="Stage for {{ p.title }} at {{ company }}" data-autosubmit>
+      {% for k, label in stages %}<option value="{{ k }}" {% if k == card.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
 </article>

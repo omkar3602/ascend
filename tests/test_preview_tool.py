@@ -18,7 +18,7 @@ def test_the_preview_never_touches_live_data_and_seeds_every_app(tmp_path):
         "    db.create_all(); p.seed()\n"
         "    from apps.autoapply.models import Job; from apps.leadpursuit.models import Candidate, Contact\n"
         "    from core.models import Application\n"
-        "    assert Contact.query.count() == 2 and Candidate.query.count() == 3 and Application.query.filter_by(channel='manual').count() == 3\n"
+        "    assert Contact.query.count() == 2 and Candidate.query.count() == 3 and Application.query.filter_by(channel='manual').count() == 10\n"
         "    assert Job.query.filter_by(status='new').count() == 3 and settings.get('autoapply.live') is False\n"
         "print('ok')\n" % ROOT)
     env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "ASCEND_SETTINGS_FILE", "TEST_DATABASE_URL")}

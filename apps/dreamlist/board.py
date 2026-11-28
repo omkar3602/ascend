@@ -7,9 +7,9 @@ from datetime import datetime, timedelta
 from apps.dreamlist.models import (
     ACT_NOTE,
     ACT_STAGE,
+    LANES,
     NUDGE_AFTER_DAYS,
     STAGE_LABELS,
-    STAGES,
     ApplicationActivity,
 )
 from core import companies
@@ -24,12 +24,17 @@ def cards():
             .order_by(db.func.coalesce(Application.status_changed_at, Application.created_at).desc()).all())
 
 
+def lane_of(stage):
+    """The lane a stage sits in; a stage the board doesn't know sits in the first."""
+    return next((key for key, _, _, stages in LANES if stage in stages), LANES[0][0])
+
+
 def columns():
-    """[(stage key, label, [cards])] in board order."""
-    by_stage = {key: [] for key, _ in STAGES}
+    """[(lane key, label, hint, the stage a dropped card takes, [cards])] in board order."""
+    by_lane = {key: [] for key, _, _, _ in LANES}
     for card in cards():
-        by_stage.get(card.status, by_stage["saved"]).append(card)
-    return [(key, label, by_stage[key]) for key, label in STAGES]
+        by_lane[lane_of(card.status)].append(card)
+    return [(key, label, hint, stages[0], by_lane[key]) for key, label, hint, stages in LANES]
 
 
 def add_opening(company, title, url="", location="", description="", posted_at=None):

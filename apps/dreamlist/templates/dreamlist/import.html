@@ -1,11 +1,8 @@
 {% extends "dreamlist/base.html" %}
-{%- import "core/macros.html" as shell with context -%}
 {% block title %}Import openings{% endblock %}
 {% block content %}
-<a class="back-link" href="{{ url_for('dreamlist.index') }}">← DreamList</a>
 <header class="dl-head">
   <div>
-    <p class="dl-eyebrow as-with-logo">{{ shell.app_logo("dreamlist", 18) }}DreamList</p>
     <h1>Import openings</h1>
     <p class="muted small">A day's openings at your target companies, from Claude Duet or you: an .xlsx (first sheet) with the columns <code>company</code>, <code>role</code>, <code>location</code>, <code>link</code> and <code>date posted</code>. Each new one lands under Saved; importing the same file again adds nothing. Rows for companies off your target list, and roles AutoApply's title, US-location or experience rules would pass on, are skipped and listed.</p>
   </div>

@@ -15,6 +15,9 @@ bp = Blueprint("dreamlist", __name__, template_folder="templates", static_folder
                url_prefix="/dreamlist", static_url_path="/static")
 
 
+TARGET_NOTE = "AutoApply skips every company on your target list, so everything on this board was sent by you."
+
+
 def _card_or_404(card_id):
     card = db.session.get(Application, card_id)
     if card is None or card.channel != CHANNEL_MANUAL:
@@ -28,7 +31,7 @@ def _wants_json():
 
 def _context():
     from datetime import datetime
-    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
+    return {"active_app": "dreamlist", "target_note": TARGET_NOTE, "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
             "nudge_due": board.nudge_due, "latest_resume": board.latest_resume,
             "leads_at": lambda card: ask("leads_at_company", card.posting.company_id, default=None)
             if card.posting.company_id else []}
@@ -37,7 +40,7 @@ def _context():
 @bp.route("/")
 def index():
     columns = board.columns()
-    current = request.args.get("stage") if request.args.get("stage") in STAGE_LABELS else "saved"
+    current = board.lane_of(request.args.get("stage"))
     return render_template("dreamlist/board.html", columns=columns, current=current,
                            target_count=len(imports.targets()), inbox=_inbox(), **_context())
 
