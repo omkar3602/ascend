@@ -60,6 +60,15 @@ def up_next(cards):
     return rows
 
 
+def by_app(rows):
+    """Up next split into one table per app, in the order the apps first
+    appear: [(app key, app label, [(what, who or where, url), ...]), ...]."""
+    groups = {}
+    for what, who, key, label, url in rows:
+        groups.setdefault((key, label), []).append((what, who, url))
+    return [(key, label, items) for (key, label), items in groups.items()]
+
+
 def _clock(dt):
     return dt.strftime("%-I:%M %p").replace(":00 ", " ")
 
@@ -104,7 +113,7 @@ def index():
         "today/index.html",
         active_app="today",
         cards=cards,
-        rows=up_next(cards),
+        groups=by_app(up_next(cards)),
         date_long=now.strftime("%A, %B %-d"),
         date_short=now.strftime("%A, %b %-d"),
         when_utc=when_utc,

@@ -81,7 +81,10 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
 .table-wrap th { text-align: left; padding: 14px 18px; font-size: 13px; color: var(--as-body); border-bottom: 1px solid var(--as-border); }
 .table-wrap td { padding: 14px 18px; border-bottom: 1px solid var(--as-row); }
 .table-wrap tr:last-child td { border-bottom: 0; }
-.table-wrap td.app { font-weight: 600; }
+.up-next-app { margin: 6px 0 -4px; font-size: 15px; font-weight: 600; }
+/* Every app's table lines its columns up with the others. */
+.table-wrap table.up-next { table-layout: fixed; }
+.table-wrap table.up-next th:first-child { width: 40%; }
 .empty { margin: 0; padding: 18px; color: var(--as-body); }
 
 .muted { color: var(--as-body); }

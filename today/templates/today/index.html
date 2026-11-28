@@ -74,20 +74,21 @@
 
 <section class="section laptop-only" aria-labelledby="up-next">
   <h2 id="up-next">Up next</h2>
+  {%- for key, label, items in groups %}
+  <h3 class="up-next-app app-{{ key }}">{{ label }}</h3>
   <div class="table-wrap">
-    {%- if rows %}
-    <table>
-      <thead><tr><th>What</th><th>Who or where</th><th>App</th></tr></thead>
+    <table class="up-next">
+      <thead><tr><th>What</th><th>Who or where</th></tr></thead>
       <tbody>
-        {%- for what, who, key, app_label, url in rows %}
-        <tr><td><a href="{{ url }}">{{ what }}</a></td><td>{{ who }}</td><td class="app app-{{ key }}">{{ app_label }}</td></tr>
+        {%- for what, who, url in items %}
+        <tr><td><a href="{{ url }}">{{ what }}</a></td><td>{{ who }}</td></tr>
         {%- endfor %}
       </tbody>
     </table>
-    {%- else %}
-    <p class="empty">Nothing is waiting on you.</p>
-    {%- endif %}
   </div>
+  {%- else %}
+  <div class="table-wrap"><p class="empty">Nothing is waiting on you.</p></div>
+  {%- endfor %}
 </section>
 
 <p class="footnote phone-only">Manual and automated applications stay in separate apps, so you always know which ones a person sent.</p>
