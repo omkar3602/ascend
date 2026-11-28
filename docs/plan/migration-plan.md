@@ -185,6 +185,12 @@ Done Nov 27: yellow 1 (Nov 26), red 2 and red 1 (PRs #26, #27), red 3 with Omkar
 
 - [ ] Only after the testing gate in the Build plan tab passes
 
+**Phase 7: Fixes from daily use (added Nov 27)**
+
+The bug fixes, small changes and prompt tweaks found while using the suite day to day. It has no end date, and it runs alongside the other phases rather than after them.
+
+The items live in the repo's GitHub issues, not in this plan: [github.com/omkar3602/ascend/issues](https://github.com/omkar3602/ascend/issues), labelled `phase-7`. One branch and one PR per issue, and the PR closes its issue ("Fixes #n"). Each issue says what "done" means, and the full test suite passes before its PR, as for every phase. Anything that grows into a new feature gets its own entry in the build plan.
+
 ## Risks in these repos
 
 | Risk | Where it bites | Guard |
