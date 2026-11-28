@@ -66,3 +66,4 @@ One line per merged PR: date · what merged · what's next · anything Omkar mus
 
 - 2026-11-28 · Phase 7, #57 (PR `p7-dreamlist-board`): DreamList uses the shared app header with Board, Target companies and Import openings. The Target companies info button explains AutoApply's skip rule. Four lanes group the seven stages, with stage selection on each card and one lane visible at a time on narrow screens · Next: Omkar checks DreamList
 - 2026-11-28 · Phase 7, #57 follow-up (PR `p7-dreamlist-board-alignment`): DreamList shares LeadPursuit’s Kanban stylesheet and mobile swipe layout. Target companies has the info button below its heading, and the board has Import openings next to Add an opening · Next: Omkar checks DreamList
+- 2026-11-28 · Phase 7, #57 follow-up: the AutoApply note is visible below the Target companies heading · Next: Omkar checks DreamList

@@ -66,13 +66,13 @@
   document.querySelectorAll("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
   document.querySelectorAll("form[data-confirm]").forEach((f) => f.addEventListener("submit", (e) => { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); }));
 
-  // Close disclosures on an outside click or Escape.
+  // Close the add form on an outside click or Escape.
   document.addEventListener("click", (e) => {
-    document.querySelectorAll(".dl-add[open], .dl-info[open]").forEach((panel) => { if (!panel.contains(e.target)) panel.removeAttribute("open"); });
+    document.querySelectorAll(".dl-add[open]").forEach((panel) => { if (!panel.contains(e.target)) panel.removeAttribute("open"); });
   });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    document.querySelectorAll(".dl-add[open], .dl-info[open]").forEach((panel) => {
+    document.querySelectorAll(".dl-add[open]").forEach((panel) => {
       if (panel.contains(document.activeElement)) panel.querySelector("summary").focus();
       panel.removeAttribute("open");
     });

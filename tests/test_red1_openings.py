@@ -99,10 +99,10 @@ def test_a_days_file_puts_target_openings_under_saved_once(client):
     board = client.get("/dreamlist/").get_data(as_text=True)
     assert 'To apply</span><span class="kanban-count">2</span>' in board
     assert '<a class="btn btn-secondary" href="/dreamlist/import">Import openings</a>' in board
-    assert 'dl-info' not in board
+    assert "AutoApply skips every company" not in board
     targets = client.get("/dreamlist/targets").get_data(as_text=True)
     assert '<h2>3 on the list</h2>' in targets
-    assert '<details class="dl-info">' in targets and "AutoApply skips every company" in targets
+    assert '<h1>Target companies</h1>\n    <p class="muted small">AutoApply skips every company' in targets
 
 
 def test_the_next_auto_apply_pass_skips_target_companies(app, client):
