@@ -71,7 +71,7 @@ devices on your tailnet can reach the URL.
 
 ## How it works
 
-The navbar is **Leads · Find**. On a phone it becomes a bottom tab bar.
+The navbar is **Leads · Discover**. On a phone it becomes a bottom tab bar.
 
 ### Leads board
 
@@ -113,21 +113,27 @@ its stage also updates in place.
 stage, and a note. "They reached out" logs their first message and starts
 the lead under Replied unless you pick another stage.
 
-### Import
+### Import a list (on Discover)
 
-`/import` takes a `.xlsx`/`.csv` upload or pasted rows. Columns: **Company**
-(required), **Opening title**, **Opening link**, **Recruiter name**,
-**Recruiter title**, **Recruiter email**, **Recruiter LinkedIn** (all optional).
-Headers are matched loosely. A row with no email is still added (by LinkedIn
-link or name); a row with no person at all adds just the company and its opening.
-An invalid email or a non-LinkedIn link skips that row. A LinkedIn search link
-keeps its `?keywords=` part. The opening (title and/or link) is saved as a role on
-the company page and shown on each lead of that company. An older sheet whose
-"Posting" column holds role names instead of links still works: they become the
-opening title and "Role" is read as the recruiter's title. A preview shows
-what will be added before anything is written; *Add to leads* creates the
-companies, their roles, and the people (under To reach out). Re-importing the
-same people reuses the existing rows.
+Every batch of leads lands in **Discover**: the leads inbox brings Duet's
+daily file by itself, and **Import a list**, a panel on Discover, takes a
+`.xlsx`/`.csv` upload or pasted rows. Columns: **Company** (required),
+**Opening title**, **Opening link**, **Recruiter name**, **Recruiter title**,
+**Recruiter email**, **Recruiter LinkedIn** (all optional). Headers are matched
+loosely. A row with no email is still added (by LinkedIn link or name); a row
+with no person at all adds just the company and its opening. An invalid email
+or a non-LinkedIn link skips that row, and the skipped lines are listed after
+the import. A LinkedIn search link keeps its `?keywords=` part. An older sheet
+whose "Posting" column holds role names instead of links still works: they
+become the opening title and "Role" is read as the recruiter's title.
+
+The rows go straight into Discover under the day you pick (today by default),
+with no preview page: **Keep** puts a lead on the board under To reach out, and
+**Dismiss** leaves it off. People already on the board aren't duplicated, and
+re-importing the same day's file adds only new rows. The old `/import` address
+opens the panel.
+
+The board's **Add a lead** adds one person by hand, straight to the board.
 
 ### Company page
 

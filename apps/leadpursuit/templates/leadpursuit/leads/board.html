@@ -5,10 +5,10 @@
 <div class="tab-header board-header">
   <h1>Leads</h1>
   <details class="add-menu">
-    <summary class="btn btn-primary">Add a lead ▾</summary>
+    <summary class="btn btn-primary">Add a lead</summary>
     <div class="add-menu-panel">
       <form class="add-menu-form" method="post" action="{{ url_for('leads.add') }}">
-        <strong>Add by hand</strong>
+        <strong>Add one person</strong>
         <input type="text" name="company" placeholder="Company" required autocomplete="off">
         <input type="text" name="name" placeholder="Person's name" autocomplete="off">
         <input type="text" name="title" placeholder="Their title (optional)" autocomplete="off">
@@ -29,7 +29,6 @@
         <button class="btn btn-primary" type="submit">Add</button>
         <span class="muted small">Leave the person blank to add just the company.</span>
       </form>
-      <a class="add-menu-item" href="{{ url_for('imports.index') }}"><strong>Import a list</strong><span class="muted small">Spreadsheet or pasted CSV rows</span></a>
     </div>
   </details>
   <span class="tag tag-warn" id="due-count" {% if not follow_ups_due %}hidden{% endif %}>{{ follow_ups_due }} to follow up</span>

@@ -1,8 +1,8 @@
 """Discover (build plan yellow 1). Done when: a day's file imports in one upload,
 the Discover tab shows that day's rows with checkboxes that survive a reload,
 and Keep puts the company on the board."""
+import csv
 import io
-import json
 from datetime import date
 
 from openpyxl import Workbook
@@ -15,11 +15,31 @@ def row(company, name="", email="", linkedin="", url="", title="", person_title=
             "linkedin": linkedin, "person_title": person_title}
 
 
+HEADER = ("Company", "Opening title", "Opening link", "Recruiter name", "Recruiter title", "Recruiter email", "Recruiter LinkedIn")
+
+
+def sheet_bytes(rows, filename):
+    """The rows as the file Import a list takes: .csv text, or an .xlsx's first sheet."""
+    cells = [(r["company"], r["title"], r["url"], r["name"], r["person_title"], r["email"], r["linkedin"]) for r in rows]
+    if filename.endswith(".csv"):
+        out = io.StringIO()
+        csv.writer(out).writerows([HEADER, *cells])
+        return out.getvalue().encode()
+    wb = Workbook()
+    wb.active.append(HEADER)
+    for c in cells:
+        wb.active.append(c)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
 def confirm(client, rows, day=None, filename="leads.xlsx"):
-    data = {"filename": filename, "payload": json.dumps(rows)}
+    """Import rows from Discover's Import a list panel; they wait in Discover under `day`."""
+    data = {"sheet": (io.BytesIO(sheet_bytes(rows, filename)), filename)}
     if day:
         data["day"] = day
-    return client.post("/leadpursuit/import/confirm", data=data)
+    return client.post("/leadpursuit/discover/import", data=data, content_type="multipart/form-data")
 
 
 def decide(client, action, ids=(), day="2026-11-26"):
@@ -35,7 +55,7 @@ def test_importing_files_rows_in_discover_not_on_the_board(client, app):
     resp = confirm(client, [VERSANA, COVA], day="2026-11-26")
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/leadpursuit/discover?day=2026-11-26")
     assert Candidate.query.count() == 2 and Company.query.count() == 0 and Contact.query.count() == 0
-    assert "2 new rows in Discover for Thu, Nov 26" in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+    assert "2 new rows for Thu, Nov 26 from leads.xlsx" in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
 
 
 def test_two_uploads_on_different_days_stay_separate(client, app):
@@ -76,9 +96,11 @@ def test_an_xlsx_upload_reads_the_first_sheet_only(client, app):
     older.append(("Bedrock Robotics", "Data Scientist", "", "Scott Purcell", "Head of TA", "", ""))
     buf = io.BytesIO()
     wb.save(buf)
-    preview = client.post("/leadpursuit/import/preview", data={"sheet": (io.BytesIO(buf.getvalue()), "startup_leads.xlsx")},
-                          content_type="multipart/form-data").get_data(as_text=True)
-    assert "Versana" in preview and "Bedrock" not in preview and f'value="{date.today().isoformat()}"' in preview
+    resp = client.post("/leadpursuit/discover/import", data={"sheet": (io.BytesIO(buf.getvalue()), "startup_leads.xlsx")},
+                       content_type="multipart/form-data")
+    assert resp.status_code == 302
+    assert [(c.company, c.day) for c in Candidate.query] == [("Versana", date.today())]
+    assert f'type="date" name="day" value="{date.today().isoformat()}"' in client.get("/leadpursuit/discover").get_data(as_text=True)
 
 
 def test_keep_puts_the_lead_on_the_board_and_survives_a_reload(client, app):
@@ -151,5 +173,5 @@ def test_selected_actions_need_a_tick(client, app):
 
 def test_empty_discover_and_the_nav(client, app):
     page = client.get("/leadpursuit/discover").get_data(as_text=True)
-    assert "No leads yet" in page and 'href="/leadpursuit/import"' in page
+    assert "No leads yet" in page and 'class="dv-import" id="import" open' in page   # the panel starts open
     assert 'href="/leadpursuit/discover"' in client.get("/leadpursuit").get_data(as_text=True)

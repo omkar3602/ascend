@@ -116,7 +116,7 @@ def test_the_find_tab_is_gone(client, app):
     and its old address (and the pre-1d /leads/startups) lands on the board instead of a 404."""
     board = client.get("/leadpursuit").get_data(as_text=True)
     assert ">Find<" not in board and "Find startups" not in board and "/leadpursuit/startups" not in board
-    assert "Import a list" in board   # the rest of the Add menu stays
+    assert "Add one person" in board and "Import a list" not in board   # #36: importing lives on Discover
     resp = client.get("/leadpursuit/startups")
     assert resp.status_code == 302 and resp.headers["Location"].endswith("/leadpursuit")
     assert client.get("/leadpursuit/startups", follow_redirects=True).status_code == 200

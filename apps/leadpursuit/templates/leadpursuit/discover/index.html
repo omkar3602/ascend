@@ -16,8 +16,44 @@
       <p class="dv-eyebrow">LeadPursuit</p>
       <h1 class="dv-title">Discover</h1>
     </div>
-    <a class="btn btn-secondary" href="{{ url_for('imports.index') }}">Import .xlsx</a>
   </header>
+
+  <details class="dv-import" id="import"{% if open_import %} open{% endif %}>
+    <summary class="btn btn-secondary">Import a list</summary>
+    <form class="import-form dv-import-form" method="post" action="{{ url_for('discover.import_list') }}" enctype="multipart/form-data">
+      <p class="muted small">A company per row, plus any of recruiter name, title, email, LinkedIn profile and a job link; email isn't required. For an .xlsx, the first sheet is read. The rows land here under the day you pick, and Keep puts a lead on the board.</p>
+      <label class="form-field">
+        <span>Spreadsheet (.xlsx or .csv)</span>
+        <input type="file" name="sheet" class="file-field" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+      </label>
+      <div class="muted small or-line">or paste rows (CSV, header row first)</div>
+      <label class="form-field">
+        <span>Rows</span>
+        <textarea name="csv_text" rows="5" class="mono" placeholder="Company,Opening title,Opening link,Recruiter name,Recruiter title,Recruiter email,Recruiter LinkedIn
+Stripe,Backend Engineer,https://stripe.com/jobs/listing/123,Jane Doe,Technical Recruiter,jane@stripe.com,
+Datadog,Data Engineer,,,,,"></textarea>
+      </label>
+      <div class="dv-import-row">
+        <label class="form-field"><span>Day</span><input type="date" name="day" value="{{ today }}" required></label>
+        <button class="btn btn-primary" type="submit">Import</button>
+      </div>
+      <details class="add-role-box"><summary>Which columns are understood?</summary>
+      <div class="table-scroll">
+      <table class="history-table compact">
+        <thead><tr><th>Column</th><th>Header names understood</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Company</td><td class="muted">Company, Company name, Employer</td><td>required</td></tr>
+          <tr><td>Opening title</td><td class="muted">Opening title, Job title, Posting title</td><td class="muted">the role you'd apply for (Data Scientist)</td></tr>
+          <tr><td>Opening link</td><td class="muted">Opening link, Job URL, Link</td><td class="muted">optional; saved with the opening</td></tr>
+          <tr><td>Recruiter name</td><td class="muted">Recruiter name, Name, Contact</td><td class="muted">optional</td></tr>
+          <tr><td>Recruiter title</td><td class="muted">Recruiter title, Contact title</td><td class="muted">optional (Head of TA)</td></tr>
+          <tr><td>Recruiter email</td><td class="muted">Email, Recruiter email</td><td class="muted">optional</td></tr>
+          <tr><td>Recruiter LinkedIn</td><td class="muted">LinkedIn, LinkedIn URL, LinkedIn profile</td><td class="muted">optional; must be a linkedin.com link. Search links keep their <code>?keywords=…</code></td></tr>
+        </tbody>
+      </table>
+      </div></details>
+    </form>
+  </details>
 
   {% if inbox %}
   <p class="dv-inbox{% if inbox.last and not inbox.last.ok %} dv-inbox-bad{% endif %}">
@@ -28,7 +64,7 @@
   {% endif %}
 
   {% if not days %}
-  <p class="dv-empty">No leads yet. <a href="{{ url_for('imports.index') }}">Import today's spreadsheet</a> to review it here.</p>
+  <p class="dv-empty">No leads yet. Import today's spreadsheet above to review it here.</p>
   {% else %}
   <div class="dv-days">
     <nav class="day-tabs" aria-label="Days">
