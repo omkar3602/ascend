@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import time
 
@@ -302,3 +303,14 @@ def test_save_pdf_and_word_open_the_share_sheet_on_a_phone(client, finished_job,
     script = client.get("/tailorkit/static/save-file.js")
     assert script.status_code == 200 and b"navigator.share" in script.data and b"pointer: coarse" in script.data
     script.close()
+
+
+def test_base_resume_is_on_the_resume_page_not_the_navbar(client, library_pdf):
+    html = client.get("/tailorkit/resume/").get_data(as_text=True)
+    tabs = html[html.index('class="tabs"'):html.index("</nav>", html.index('class="tabs"'))]
+    assert "Base resume" not in tabs and "/tailorkit/resume/library" not in tabs
+    line = html[html.index('id="base-resume-line"'):html.index("</p>", html.index('id="base-resume-line"'))]
+    assert "Software Engineer" in line and 'href="/tailorkit/resume/library"' in line
+    page = client.get("/tailorkit/resume/library").get_data(as_text=True)
+    assert 'href="/tailorkit/resume/">← Resume' in page
+    assert re.search(r'class="tab-link active"[^>]*>Resume<', page)

@@ -3,8 +3,12 @@
 <div class="layout">
   <section class="card">
     <h1>Tailor a resume</h1>
+    <p class="base-line small" id="base-resume-line">Base resume:
+      {% if base %}<a href="{{ url_for('tailorkit.library_pdf') }}" target="_blank" rel="noopener">{{ base.label }}</a> · <a href="{{ url_for('tailorkit.library_page') }}">Manage</a>
+      {% else %}<span class="muted">none yet</span> · <a href="{{ url_for('tailorkit.library_page') }}">Add it</a>{% endif %}
+    </p>
     {% if not base %}
-    <p class="muted">Add your base resume first on <a href="{{ url_for('tailorkit.library_page') }}">Base resume</a>.</p>
+    <p class="muted">Add your base resume first, then paste a job description here.</p>
     {% else %}
     <form method="post" action="{{ url_for('tailorkit.create_job') }}" class="stack" id="tailor-form">
       {% if prefill.posting_id %}<input type="hidden" name="posting_id" value="{{ prefill.posting_id }}">
@@ -26,7 +30,7 @@
       <fieldset class="field projects">
         <span>Projects to include</span>
         {% if project_names is none %}
-        <p class="muted small">Your projects show up here once your resume has been read (on the first tailor run, or "Check how it's read" on <a href="{{ url_for('tailorkit.library_page') }}">Base resume</a>). Until then, the default ones are used.</p>
+        <p class="muted small">Your projects show up here once your resume has been read (on the first tailor run, or "Check how it's read" under <a href="{{ url_for('tailorkit.library_page') }}">Base resume: Manage</a>). Until then, the default ones are used.</p>
         {% elif not project_names %}
         <p class="muted small">Your base resume has no projects.</p>
         {% else %}

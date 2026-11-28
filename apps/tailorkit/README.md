@@ -20,7 +20,7 @@ dates), so a tailored resume looks like your own.
 1. **Read the base resume (once per PDF).** `pdfplumber` pulls the text out
    with bold words marked as `**...**`. The model then structures it
    (`prompts/extract.md`). The result is cached as `base.json` beside the PDF
-   and re-read only if the PDF changes. **Base resume → Check how it's
+   and re-read only if the PDF changes. **Resume → Base resume: Manage → Check how it's
    read** renders that structured copy with no tailoring, so you can compare
    it with the original.
 2. **Tailor** (`prompts/tailor.md`). One call with the base resume, the job
@@ -111,7 +111,8 @@ beside auto-apply at `/` and leads-tracker at `/leads`.
 
 There is one base resume: the Software Engineer resume, at
 `instance/base_resume/<file>.pdf`. Every tailored resume starts from it.
-**Base resume** in the app shows it and lets you replace the PDF. It's a
+The Resume tab names it under "Tailor a resume"; **Manage** there opens
+its page, which shows it and lets you replace the PDF. It's a
 copy of the one in leads-tracker's library, so replacing one doesn't replace
 the other.
 
