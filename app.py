@@ -22,10 +22,10 @@ app they need, with no background work.
 import logging
 import os
 
-from dotenv import load_dotenv
+from core import env
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(ROOT, ".env"))  # before any app reads os.environ
+env.load(ROOT)  # before any app reads os.environ; only this folder's .env (#104)
 
 from flask import Flask  # noqa: E402
 from flask_migrate import Migrate  # noqa: E402
@@ -118,8 +118,7 @@ def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
     app.config.update(config_overrides or {})
     url = app.config["SQLALCHEMY_DATABASE_URI"]
     if not url:
-        raise RuntimeError("DATABASE_URL isn't set. Add it to .env, for example "
-                           "DATABASE_URL=postgresql+psycopg://localhost/ascend (docs/runbooks/phase-3-postgres.md)")
+        raise RuntimeError(env.why_no_database())
     app.config.setdefault("SQLALCHEMY_ENGINE_OPTIONS", engine_options(url))
 
     # Without this, app.logger.info(...) is silently dropped: Flask's logger
@@ -157,4 +156,4 @@ if __name__ == "__main__":
     # the rest of the suite. No background work here: that's worker.py's.
     app = create_app(background=False)
     migrations.warn_if_behind(app)  # says so loudly; never migrates by itself
-    app.run(debug=debug, use_reloader=False, port=port, threaded=True)
+    app.run(debug=debug, use_reloader=False, port=port, threaded=True, load_dotenv=False)   # env.load did (#104)
