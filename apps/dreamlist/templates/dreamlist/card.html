@@ -23,7 +23,11 @@
     <form method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}" class="dl-inline">
       <input type="hidden" name="next" value="{{ url_for('dreamlist.card', card_id=card.id) }}">
       <select name="stage" aria-label="Stage" data-autosubmit>
-        {% for key, label in stages %}<option value="{{ key }}" {% if key == card.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        {% for lane_label, choices, hint in lanes %}
+        <optgroup label="{{ lane_label }}">
+          {% for stage in choices %}<option value="{{ stage }}"{% if stage == card.status %} selected{% endif %}>{{ stage_labels[stage] }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
       </select>
       <button class="btn btn-secondary" type="submit">Move</button>
     </form>

@@ -188,5 +188,14 @@ def test_a_specific_stage_link_selects_its_lane_and_cards_keep_their_exact_stage
     assert 'title="Assessments, interviews, and offers."' in html
     assert '<p class="kanban-empty">You applied and are waiting to hear back.</p>' in html
     assert '<p class="kanban-empty">Assessments, interviews, and offers.</p>' not in html
-    assert '<option value="interviewing" selected>Interviewing</option>' in html
+    menu = html.split('data-lane-select>', 1)[1].split('</select>', 1)[0]
+    assert menu.count("<option ") == 4
+    assert '<option value="saved">To apply</option>' in menu
+    assert '<option value="applied">Applied</option>' in menu
+    assert '<option value="assessment" selected>Responses</option>' in menu
+    assert '<option value="closed">Closed</option>' in menu
+    assert "Interviewing · Since" in html
+    detail = client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
+    assert '<optgroup label="Responses">' in detail
+    assert '<option value="interviewing" selected>Interviewing</option>' in detail
     assert card.status == "interviewing"

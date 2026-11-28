@@ -1,4 +1,4 @@
-// DreamList: drag a card to another stage (laptop), and selects that save on change.
+// DreamList: move cards by lane menu or drag, and save detail fields on change.
 (function () {
   let dragged = null;
   document.querySelectorAll(".dl-card[draggable]").forEach((card) => {
@@ -24,7 +24,10 @@
         method: "POST", body, headers: { "X-Requested-With": "fetch", Accept: "application/json" },
       });
       if (response.ok) {
-        window.location.reload();
+        const location = new URL(window.location.href);
+        location.searchParams.set("stage", stage);
+        location.hash = "";
+        window.location.assign(location);
         return;
       }
     } catch {
@@ -51,18 +54,32 @@
       e.preventDefault();
       col.classList.remove("drop-here");
       if (!dragged || dragged.closest(".kanban-col") === col) return;
-      const choices = col.querySelector(".dl-drop-stages");
-      if (choices) {
-        pendingCard = dragged;
-        stageSelect.replaceChildren(new Option("Choose a stage", ""), choices.content.cloneNode(true));
-        stageSelect.value = "";
-        dialog.returnValue = "";
-        dialog.showModal();
-      } else {
-        moveCard(dragged, col.dataset.lane);
-      }
+      chooseStage(dragged, col);
     });
   });
+
+  function chooseStage(card, lane) {
+    const choices = lane.querySelector(".dl-drop-stages");
+    if (!choices) {
+      moveCard(card, lane.dataset.lane);
+      return;
+    }
+    pendingCard = card;
+    stageSelect.replaceChildren(new Option("Choose a stage", ""), choices.content.cloneNode(true));
+    stageSelect.value = "";
+    dialog.returnValue = "";
+    dialog.showModal();
+  }
+
+  document.querySelectorAll("[data-lane-select]").forEach((select) => {
+    select.addEventListener("change", () => {
+      const lane = document.getElementById(`dl-lane-${select.value}`);
+      const card = select.closest(".dl-card");
+      select.value = card.closest(".kanban-col").dataset.lane;
+      chooseStage(card, lane);
+    });
+  });
+
   document.querySelectorAll("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
   document.querySelectorAll("form[data-confirm]").forEach((f) => f.addEventListener("submit", (e) => { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); }));
 

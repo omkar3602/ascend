@@ -1,5 +1,6 @@
 {#- One card on the board. `card` is an application with channel "manual". -#}
 {%- set p = card.posting %}
+{%- set current_lane = lane_stages[0] %}
 {% set company = p.company_name or (p.company.name if p.company else 'Company') %}
 <article class="kcard dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
   <span class="dl-card-grip" aria-hidden="true"></span>
@@ -16,18 +17,21 @@
       {%- else %}No contacts yet{% endif %}
     {%- elif card.status == 'tailoring' %}
       {%- set r = latest_resume(card) %}
-      {%- if r %}Resume ready {{ r.created_at | dl_date }}{% else %}Resume run in TailorKit{% endif %}
+      Tailoring · {% if r %}Resume ready {{ r.created_at | dl_date }}{% else %}Resume run in TailorKit{% endif %}
     {%- elif card.status == 'applied' %}
       Applied {{ card.applied_at | dl_date }}{% if nudges_on %} · {% if nudge_due(card) %}no reply in {{ nudge_days }} days{% else %}nudge after {{ nudge_days }} days{% endif %}{% endif %}
     {%- else %}
-      Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
+      {% if lane_stages | length > 1 %}{{ stage_labels[card.status] }} · {% endif %}Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
     {%- endif %}
   </div>
-  <form class="dl-card-stage" method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
-    <select name="stage" aria-label="Stage for {{ p.title }}" data-autosubmit>
-      {% for stage, label in stages %}<option value="{{ stage }}"{% if stage == card.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  <div class="dl-card-stage">
+    <select aria-label="Lane for {{ p.title }}" data-lane-select>
+      {% for lane_label, choices, hint in lanes %}
+      {% set key = choices[0] %}
+      <option value="{{ key }}"{% if key == current_lane %} selected{% endif %}>{{ lane_label }}</option>
+      {% endfor %}
     </select>
-  </form>
+  </div>
   {%- if card.status in ('saved', 'tailoring') %}
   <div class="dl-actions">
     {%- if card.status == 'saved' %}

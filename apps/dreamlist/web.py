@@ -5,7 +5,7 @@ applications with channel "manual" (core/models.py); see board.py."""
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
 from apps.dreamlist import board, imports
-from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS, STAGES
+from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application
 from core import settings
@@ -28,7 +28,7 @@ def _wants_json():
 
 def _context():
     from datetime import datetime
-    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
+    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "lanes": board.LANES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
             "nudge_due": board.nudge_due, "latest_resume": board.latest_resume,
             "leads_at": lambda card: ask("leads_at_company", card.posting.company_id, default=None)
             if card.posting.company_id else []}
