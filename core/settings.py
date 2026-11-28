@@ -40,9 +40,9 @@ SWITCHES = [
            "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
            "Every hour, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
-           "Every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed and the job boards for jobs posted "
+           "Every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
            "in the last 3 hours and runs them through its rules. Whether it then applies is the Apply for real "
-           "switch below. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
+           "switch below; while that's off, it doesn't scrape Simplify and JobRight. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
            "Turned back on within the hour, that hour still runs.",
            "no hourly runs"),
     Switch("autoapply.worker", "autoapply", "Send the jobs you pick",
@@ -53,7 +53,8 @@ SWITCHES = [
            "jobs you pick wait in the queue"),
     Switch("autoapply.live", "autoapply", "Hourly run applies for real",
            "On: the hourly run submits. Swipe mode is sent either way.",
-           "Off (dry run): the hourly run only reports what it would apply to; nothing is submitted. On: it "
+           "Off (dry run): the hourly run only reports what it would apply to; nothing is submitted, and Simplify and "
+           "JobRight aren't scraped, so Swipe mode gets their new jobs only when you tap Sync Jobs. On: it "
            "submits real applications through Tsenta to the jobs that pass its rules, up to 60 a day. This switch "
            "doesn't cover the jobs you pick in Swipe mode: those are always sent (see the switch above).",
            "the hourly run doesn't apply", default=False, danger=True),

@@ -122,7 +122,8 @@ overlap (a lock shared with the manual tool). Every candidate and why it passed 
 for 14 days at **/history/auto/runs**. A manual pass: `.venv/bin/python tools/auto_apply_run.py`.
 
 Live or dry run is **Apply for real** in the suite's Settings (`/settings`, kept in `instance/settings.json`),
-read on every run, so it changes with no restart; `./ascend status` shows it. The hourly pass, the apply
+read on every run, so it changes with no restart; `./ascend status` shows it. While it's off, the hourly pass
+doesn't scrape Simplify and JobRight (#72); the Sync Jobs buttons and a manual pass still do. The hourly pass, the apply
 worker and the 11 AM reminder each have their own switch there too.
 
 ## Daily apply reminder (Web Push)
