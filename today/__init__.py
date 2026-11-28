@@ -121,6 +121,32 @@ def index():
     )
 
 
+@bp.route("/settings")
+def settings_page():
+    """One page for the whole suite (#52): each app's automation on or off,
+    Apply for real, light or dark, and this device's notifications."""
+    from core import settings
+    values = settings.all_values()
+    groups = [(key, label, [s for s in settings.SWITCHES if s.app == key]) for key, label in settings.APP_LABELS.items()]
+    return render_template("today/settings.html", active_app="today", groups=groups, values=values)
+
+
+@bp.route("/settings/<key>", methods=["POST"])
+def settings_set(key):
+    from flask import jsonify, request
+    from core import settings
+    switch = settings.BY_KEY.get(key)
+    if switch is None:
+        return jsonify(error="no such setting"), 404
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body.get("on"), bool):
+        return jsonify(error='send {"on": true} or {"on": false}'), 400
+    if switch.danger and body["on"] and body.get("confirm") is not True:   # Apply for real: asked first, every time
+        return jsonify(error="confirm first"), 409
+    settings.set(key, body["on"])
+    return jsonify(key=key, on=settings.get(key))
+
+
 def init_app(app):
     app.register_blueprint(bp)
     from core import web as core_web

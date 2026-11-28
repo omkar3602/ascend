@@ -31,7 +31,7 @@ def summary(now_utc=None):
     return {
         "applied_today": applications_today(now_utc),
         "daily_cap": DAILY_CAP,
-        "dry_run": cfg.DRY_RUN,
+        "dry_run": cfg.dry_run(),
         "schedule": SCHEDULE_TEXT,
         "last_run_at": last.started_at if last else None,
         "next_run_at": next_run_utc(now_utc),

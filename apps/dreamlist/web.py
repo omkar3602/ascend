@@ -8,6 +8,7 @@ from apps.dreamlist import board, imports
 from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS, STAGES
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application
+from core import settings
 from core.web import app_url, ask
 
 bp = Blueprint("dreamlist", __name__, template_folder="templates", static_folder="static",
@@ -27,7 +28,7 @@ def _wants_json():
 
 def _context():
     from datetime import datetime
-    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS,
+    return {"active_app": "dreamlist", "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
             "nudge_due": board.nudge_due, "latest_resume": board.latest_resume,
             "leads_at": lambda card: ask("leads_at_company", card.posting.company_id, default=None)
             if card.posting.company_id else []}

@@ -1,5 +1,5 @@
 """./ascend writes two launchd agents (Phase 4): the website (app.py) and the
-worker (worker.py), always with the same DRY_RUN. Runs `./ascend plist` with
+worker (worker.py), with the same environment. Runs `./ascend plist` with
 a throwaway HOME, so nothing touches ~/Library/LaunchAgents or launchd."""
 import os
 import subprocess
@@ -24,10 +24,6 @@ def plist(home, *args, **env):
     return done.stdout
 
 
-def _dry_run(text):
-    return text.split("<key>DRY_RUN</key>")[1].split("<string>")[1].split("</string>")[0]
-
-
 def test_the_website_and_the_worker_are_separate_agents(home):
     web, worker = plist(home), plist(home, "worker")
     assert "<string>com.ascend.server</string>" in web and f"<string>{ROOT}/app.py</string>" in web
@@ -36,12 +32,11 @@ def test_the_website_and_the_worker_are_separate_agents(home):
     assert "worker.py" not in web and "app.py" not in worker
 
 
-def test_both_get_the_same_mode_and_a_first_install_is_a_dry_run(home):
-    assert _dry_run(plist(home)) == _dry_run(plist(home, "worker")) == "true"
-    assert _dry_run(plist(home, DRY_RUN="false")) == _dry_run(plist(home, "worker", DRY_RUN="false")) == "false"
-
-
-def test_without_dry_run_both_keep_the_installed_mode(home):
-    live = plist(home, DRY_RUN="false")
-    (home / "Library" / "LaunchAgents" / "com.ascend.server.plist").write_text(live)   # installed before Phase 4: web only
-    assert _dry_run(plist(home)) == _dry_run(plist(home, "worker")) == "false"
+def test_neither_agent_carries_a_dry_run_any_more(home):
+    """#52: live or dry run is "Apply for real" in Settings, not the launchd environment."""
+    for which in ((), ("worker",)):
+        assert "DRY_RUN" not in plist(home, *which)
+        assert "DRY_RUN" not in plist(home, *which, DRY_RUN="false")          # asking for it changes nothing
+    old = plist(home).replace("<key>PORT</key>", "<key>DRY_RUN</key>\n        <string>false</string>\n        <key>PORT</key>")
+    (home / "Library" / "LaunchAgents" / "com.ascend.server.plist").write_text(old)   # an agent installed before #52
+    assert "DRY_RUN" not in plist(home) and "DRY_RUN" not in plist(home, "worker")

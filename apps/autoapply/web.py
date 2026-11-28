@@ -47,15 +47,15 @@ def init_app(app, background):
         return (f"{job.title} · {job.company}" if job.company else job.title) if job else None
     core_web.back_label(app, "jobs.detail", _job_name)
 
-    # A plist without DRY_RUN=false silently stops real applying, so say which
-    # mode this process is in every time it starts.
-    app.logger.info("[autoapply] DRY_RUN=%s (%s)", str(cfg.DRY_RUN).lower(),
-                    "report only, nothing is applied" if cfg.DRY_RUN else "LIVE: applications are submitted")
+    # Say which mode the switch is in every time a process starts ("Apply for
+    # real" in Settings, #52; it can change later without a restart).
+    app.logger.info("[autoapply] Apply for real is %s (%s)", "off" if cfg.dry_run() else "ON",
+                    "report only, nothing is applied" if cfg.dry_run() else "LIVE: applications are submitted")
 
     if background:
         start_apply_worker(app)
         start_daily_reminder(app)
-        # Back on (Stage 5, 2026-11-25) with DRY_RUN on by default: it reports, it doesn't apply.
+        # Back on (Stage 5, 2026-11-25); it applies for real only with "Apply for real" on in Settings (#52).
         start_auto_apply_schedule(app)
 
     @app.context_processor

@@ -136,9 +136,9 @@ def test_one_failing_app_does_not_break_the_page(client, monkeypatch):
 
 
 def test_dry_run_is_flagged_on_the_autoapply_card(client, monkeypatch):
-    monkeypatch.setattr(autoapply_cfg, "DRY_RUN", True)
+    monkeypatch.setattr(autoapply_cfg, "dry_run", lambda: True)
     assert ">dry run<" in client.get("/").get_data(as_text=True)
-    monkeypatch.setattr(autoapply_cfg, "DRY_RUN", False)
+    monkeypatch.setattr(autoapply_cfg, "dry_run", lambda: False)
     assert ">dry run<" not in client.get("/").get_data(as_text=True)
 
 

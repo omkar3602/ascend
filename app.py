@@ -59,12 +59,12 @@ NAV = [
 ]
 # Phase 1d: each app's URL matches its name. The old paths answer with a
 # permanent redirect, so bookmarks, the installed app and links in past
-# notifications keep working.
+# notifications keep working. (/settings was AutoApply's until Phase 7, #52:
+# it's the suite's settings page now; AutoApply's own stays at /autoapply/settings.)
 MOVED = {
     "/swipe": "/autoapply/swipe",
     "/jobs": "/autoapply/jobs",
     "/history": "/autoapply/history",
-    "/settings": "/autoapply/settings",
     "/static": "/autoapply/static",
     "/leads": "/leadpursuit",
     "/dream": "/dreamlist",

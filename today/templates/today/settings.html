@@ -1,0 +1,73 @@
+{% extends "core/shell.html" %}
+{% block title %}Settings · Ascend{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="eyebrow"><a href="{{ url_for('today.index') }}">← Today</a></p>
+  <h1>Settings</h1>
+</header>
+
+<section class="settings-group" aria-labelledby="set-device">
+  <h2 id="set-device">This device</h2>
+  <div class="settings-list">
+    <div class="setting">
+      <div class="setting-text"><span class="setting-label">Light or dark</span><span class="setting-help">Kept on this device. Until you choose, it follows the system.</span></div>
+      <button class="as-theme-toggle bell" type="button" hidden></button>
+    </div>
+    <div class="setting">
+      <div class="setting-text"><span class="setting-label">Notifications</span><span class="setting-help">Reminders and new-lead pushes on this device.</span></div>
+      <button class="as-notif-btn bell" type="button" hidden></button>
+    </div>
+  </div>
+</section>
+
+{% for app_key, app_label, switches in groups %}
+<section class="settings-group" aria-labelledby="set-{{ app_key }}">
+  <h2 id="set-{{ app_key }}" class="app-{{ app_key }}">{{ app_label }}</h2>
+  <div class="settings-list">
+    {% for s in switches %}
+    <label class="setting{% if s.danger %} setting-danger{% endif %}" for="sw-{{ s.key }}">
+      <span class="setting-text">
+        <span class="setting-label">{{ s.label }}{% if s.danger %} <span class="setting-state" data-state-for="{{ s.key }}">{{ 'LIVE' if values[s.key] else 'Dry run' }}</span>{% endif %}</span>
+        <span class="setting-help">{{ s.help }}</span>
+      </span>
+      <input class="switch" type="checkbox" role="switch" id="sw-{{ s.key }}" data-key="{{ s.key }}"
+             data-url="{{ url_for('today.settings_set', key=s.key) }}"{% if s.danger %} data-danger{% endif %}{% if values[s.key] %} checked{% endif %}>
+    </label>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+<p class="footnote">Switches take effect on the next check, within about a minute, with no restart. AutoApply's swipe-mode options stay on Swipe mode.</p>
+<p class="settings-note" id="settings-note" role="status" hidden></p>
+
+<script>
+  // Each switch saves when flipped (#52). "Apply for real" asks first, every time.
+  document.querySelectorAll("input.switch").forEach(function (box) {
+    box.addEventListener("change", function () {
+      var on = box.checked, note = document.getElementById("settings-note");
+      if (on && box.hasAttribute("data-danger") &&
+          !window.confirm("This will submit real applications through Tsenta. Turn on Apply for real?")) {
+        box.checked = false;
+        return;
+      }
+      box.disabled = true;
+      fetch(box.dataset.url, {method: "POST", headers: {"Content-Type": "application/json"},
+                              body: JSON.stringify({on: on, confirm: on && box.hasAttribute("data-danger")})})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (data) {
+          box.checked = data.on;
+          var state = document.querySelector('[data-state-for="' + data.key + '"]');
+          if (state) state.textContent = data.on ? "LIVE" : "Dry run";
+          note.hidden = true;
+        })
+        .catch(function () {
+          box.checked = !on;
+          note.textContent = "Couldn't save that. Try again.";
+          note.hidden = false;
+        })
+        .finally(function () { box.disabled = false; });
+    });
+  });
+</script>
+{% endblock %}

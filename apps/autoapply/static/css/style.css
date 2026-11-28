@@ -49,6 +49,7 @@
   cursor: pointer;
   color: var(--muted);
 }
+.settings-btn { display: inline-flex; align-items: center; }
 .settings-btn:hover { background: var(--as-row); }
 .settings-panel {
   position: absolute;

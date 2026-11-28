@@ -85,7 +85,8 @@ def to_csv(data):
 
 def check(notify=True):
     """One pass over openings/. Returns [(path, report or None, error or None)] for the files read."""
-    if not github_inbox.configured():
+    from core import settings
+    if not github_inbox.configured() or not settings.get("dreamlist.inbox"):   # off in Settings (#52)
         return []
     state = _load()
     files = state.setdefault("files", {})

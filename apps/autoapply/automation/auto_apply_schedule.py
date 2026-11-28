@@ -62,6 +62,9 @@ def _run_once(app):
 def tick(app, now=None):
     """One poll. Returns the run if one fired, else None. Split out so tests drive it directly."""
     global _last_fired_slot
+    from core import settings
+    if not settings.get("autoapply.schedule"):   # off in Settings (#52): skipped, the slot isn't used up
+        return None
     slot = _due_slot(now or datetime.now(SCHEDULE_TZ))
     if slot is None or slot == _last_fired_slot:
         return None

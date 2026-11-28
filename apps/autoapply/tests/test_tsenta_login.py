@@ -261,28 +261,28 @@ def paths(monkeypatch):
 
 
 def test_dry_run_keeps_every_apply_on_the_browser_even_when_signed_in(paths, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", True)
+    monkeypatch.setattr(cfg, "dry_run", lambda: True)
     monkeypatch.setattr(tm, "is_configured", lambda *a, **k: True)
     assert tsenta.apply_via_tsenta("https://a.example/1") == (True, "browser")
     assert paths == {"browser": ["https://a.example/1"], "mcp": []}
 
 
 def test_no_mcp_sign_in_means_the_browser_even_after_go_live(paths, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     monkeypatch.setattr(tm, "is_configured", lambda *a, **k: False)
     assert tsenta.apply_via_tsenta("https://a.example/1") == (True, "browser")
     assert paths["mcp"] == []
 
 
 def test_after_go_live_applies_go_through_the_mcp_with_the_resolved_link(paths, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     monkeypatch.setattr(tm, "is_configured", lambda *a, **k: True)
     assert tsenta.apply_via_tsenta("https://zapply.jobs/l/d/x") == (True, "mcp")
     assert paths == {"browser": [], "mcp": ["https://real.example/job/1"]}
 
 
 def test_mcp_problems_come_back_as_a_failed_apply_with_the_reason(paths, monkeypatch):
-    monkeypatch.setattr(cfg, "DRY_RUN", False)
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
     monkeypatch.setattr(tm, "is_configured", lambda *a, **k: True)
 
     def needs_login(url, **kw):

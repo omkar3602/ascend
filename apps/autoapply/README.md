@@ -96,8 +96,9 @@ left for you to check tsenta and hit Retry if needed.
 ## Applying through Tsenta's MCP (in progress)
 
 The apply queue is moving from browser automation to Tsenta's MCP server
-(`automation/tsenta_mcp.py`). It does nothing yet: `DRY_RUN` defaults to **on**, and
-while it is on every apply still uses the browser flow exactly as before. Set up the
+(`automation/tsenta_mcp.py`). It applies only with **Apply for real** on in the suite's
+Settings page (off by default; it replaced `DRY_RUN` in Phase 7, #52), and while it's off
+every apply still uses the browser flow exactly as before. Set up the
 sign-in once, on the Mac, so it is ready:
 
 ```bash
@@ -120,9 +121,9 @@ applications per run and 60 per day; never twice to the same job, and at most on
 overlap (a lock shared with the manual tool). Every candidate and why it passed or was skipped is kept
 for 14 days at **/history/auto/runs**. A manual pass: `.venv/bin/python tools/auto_apply_run.py`.
 
-`DRY_RUN` is read from the environment of `./autoapply start` and written into the launchd plist
-(default **true**; only false/0/no/off turns it off). `./autoapply plist` shows the plist (token hidden),
-`./autoapply status` shows the mode. `start`/`restart` now fully reload the service so env changes apply.
+Live or dry run is **Apply for real** in the suite's Settings (`/settings`, kept in `instance/settings.json`),
+read on every run, so it changes with no restart; `./ascend status` shows it. The hourly pass, the apply
+worker and the 11 AM reminder each have their own switch there too.
 
 ## Daily apply reminder (Web Push)
 

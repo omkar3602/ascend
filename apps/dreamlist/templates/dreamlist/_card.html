@@ -18,7 +18,7 @@
       {%- set r = latest_resume(card) %}
       {%- if r %}Resume ready {{ r.created_at | dl_date }}{% else %}Resume run in TailorKit{% endif %}
     {%- elif card.status == 'applied' %}
-      Applied {{ card.applied_at | dl_date }} · {% if nudge_due(card) %}no reply in {{ nudge_days }} days{% else %}nudge after {{ nudge_days }} days{% endif %}
+      Applied {{ card.applied_at | dl_date }}{% if nudges_on %} · {% if nudge_due(card) %}no reply in {{ nudge_days }} days{% else %}nudge after {{ nudge_days }} days{% endif %}{% endif %}
     {%- else %}
       Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
     {%- endif %}

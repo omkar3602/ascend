@@ -1,5 +1,6 @@
 {% extends "core/shell.html" %}
 {% from "core/macros.html" import logo %}
+{%- import "core/macros.html" as shell with context -%}
 {% macro n_of(n, word, plural=None) -%}{{ n }} {{ word if n == 1 else (plural or word ~ "s") }}{%- endmacro %}
 {% block title %}Today · Ascend{% endblock %}
 {% block content %}
@@ -8,11 +9,16 @@
   <div class="title-row">
     <h1>Today</h1>
     <div class="title-actions">
-      <button class="as-theme-toggle bell" type="button" hidden></button>
-      <button class="as-notif-btn bell" type="button" hidden></button>
+      {{ shell.settings_link("bell") }}
     </div>
   </div>
 </header>
+
+{%- set off_items = [] %}
+{%- for app_key, app_label in (("autoapply", "AutoApply"), ("leadpursuit", "LeadPursuit"), ("dreamlist", "DreamList")) %}
+{%- for s in automation_off(app_key) %}{% set _ = off_items.append(app_label ~ ": " ~ s.label) %}{% endfor %}
+{%- endfor %}
+{%- if off_items %}<p class="as-off-banner">Off in <a href="{{ url_for('today.settings_page') }}">Settings</a>: {{ off_items | join(' · ') }}.</p>{% endif %}
 
 <div class="cards">
   {%- set lp = cards.get("leadpursuit") %}

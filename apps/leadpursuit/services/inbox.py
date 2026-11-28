@@ -121,7 +121,8 @@ def status():
 
 def check(notify=True):
     """One pass: import every inbox file not yet recorded. Returns the new InboxFile rows."""
-    if not configured():
+    from core import settings
+    if not configured() or not settings.get("leadpursuit.inbox"):   # off in Settings (#52)
         return []
     done = []
     try:

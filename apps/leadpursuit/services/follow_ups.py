@@ -26,7 +26,10 @@ def due(today=None):
 
 def send_reminder(today=None):
     """The morning push: who to follow up with today. Sends nothing when no
-    one is due. Returns the number of leads it was about."""
+    one is due, or when it's off in Settings (#52). Returns the number of leads it was about."""
+    from core import settings
+    if not settings.get("leadpursuit.reminder"):
+        return 0
     leads = due(today).all()
     if not leads:
         return 0
@@ -39,7 +42,11 @@ def send_reminder(today=None):
 
 
 def advance_due(today=None):
-    """Move every due Contacted lead to Follow up. Returns how many moved."""
+    """Move every due Contacted lead to Follow up (unless that's off in
+    Settings, #52). Returns how many moved."""
+    from core import settings
+    if not settings.get("leadpursuit.auto_followup"):
+        return 0
     today = today or date.today()
     due = Contact.query.filter(Contact.stage == STAGE_CONTACTED, Contact.follow_up_on.isnot(None),
                                Contact.follow_up_on <= today).all()
