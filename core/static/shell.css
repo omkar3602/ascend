@@ -229,10 +229,10 @@
 }
 .as-bottombar a[aria-current="page"] { color: var(--as-bar-current); font-weight: 600; }
 .as-bottombar svg { width: 22px; height: 22px; flex: none; }
-.as-bottombar .as-app-logo { width: 24px; height: 24px; }
-/* One colour in the bottom bar (#63): each logo takes the item's colour, like
-   Today's icon, so the current app is the one that lights up. */
-.as-bottombar .as-app-logo { --logo-tile: currentColor; --logo-glyph: var(--as-bar-bg); }
+/* In the bottom bar (#63) a logo is just its glyph, in the item's colour like
+   Today's icon, with no tile behind it. Drawn at 32px so the glyph matches the
+   22px house; the negative margin keeps the bar's height. */
+.as-bottombar .as-app-logo { --logo-tile: transparent; --logo-glyph: currentColor; width: 32px; height: 32px; margin: -5px 0; }
 
 @media (max-width: 899px) {
   .as-sidebar { display: none; }
