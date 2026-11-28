@@ -38,7 +38,18 @@ def index():
     columns = board.columns()
     current = request.args.get("stage") if request.args.get("stage") in STAGE_LABELS else "saved"
     return render_template("dreamlist/board.html", columns=columns, current=current,
-                           target_count=len(imports.targets()), **_context())
+                           target_count=len(imports.targets()), inbox=_inbox(), **_context())
+
+
+def _inbox():
+    """Duet's daily openings (Red 1b): where they come from and the last check, or None while it's off."""
+    from core import github_inbox
+    from apps.dreamlist import inbox
+    if not github_inbox.configured():
+        return None
+    hour, minute = github_inbox.check_time()
+    at = f"{hour % 12 or 12}{f':{minute:02d}' if minute else ''} {'AM' if hour < 12 else 'PM'}"
+    return {"repo": github_inbox.repo(), "at": at, "last": inbox.status()}
 
 
 # --- red 1: the target list and the daily openings file ----------------------
@@ -214,12 +225,35 @@ def init_app(app, background):
     core_web.back_label(app, "dreamlist.targets", "Target companies")
     core_web.back_label(app, "dreamlist.index", "DreamList")
 
+    if background:
+        # Red 1b (#40): Duet's daily openings, read once a day after its 9 AM run.
+        import os
+        from zoneinfo import ZoneInfo
+        from core import github_inbox
+        from core.daily import DailyJob
+        from apps.dreamlist import inbox
+        if github_inbox.configured():
+            hour, minute = github_inbox.check_time()
+            DailyJob("openings inbox", hour=hour, minute=minute, tz=ZoneInfo(os.environ.get("TZ", "America/New_York")),
+                     state_file=os.path.join(app.instance_path, "dreamlist_daily_jobs.json"), job=inbox.check).start(app)
+        else:
+            app.logger.info("[openings inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")
+
     @app.template_filter("ats_label")
     def ats_label(url):
         from core import ats
 
         label = ats.board_name(url)
         return "own careers site" if label == ats.UNKNOWN else label
+
+    @app.template_filter("dl_datetime")
+    def dl_datetime(value):
+        from datetime import timezone
+        from zoneinfo import ZoneInfo
+
+        if value is None:
+            return ""
+        return value.replace(tzinfo=timezone.utc).astimezone(ZoneInfo("America/New_York")).strftime("%b %-d, %-I:%M %p")
 
     @app.template_filter("dl_date")
     def dl_date(value):

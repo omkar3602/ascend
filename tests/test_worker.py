@@ -53,6 +53,7 @@ def no_threads(monkeypatch):
     monkeypatch.setattr(leadpursuit_web.DailyJob, "start", lambda self, app: started.append(self.name))
     monkeypatch.setattr(jobs, "start_runners", lambda app: started.append("tailoring runners"))
     monkeypatch.setattr(leadpursuit_web.config, "LEADS_INBOX_TOKEN", "")   # off unless a test turns it on
+    monkeypatch.delenv("LEADS_INBOX_TOKEN", raising=False)                 # DreamList's openings inbox too (#40)
     return started
 
 
