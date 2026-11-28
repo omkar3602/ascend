@@ -7,10 +7,8 @@ from sqlalchemy import and_, or_
 
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import STAGE_CONTACTED, STAGE_FOLLOW, Contact
-from core import push
 
-REMINDER_HOUR, REMINDER_MINUTE = 9, 0   # New York time; AutoApply's own reminder is at 11
-REMINDER_NAMES = 3
+
 
 
 def due(today=None):
@@ -22,23 +20,6 @@ def due(today=None):
         Contact.stage == STAGE_FOLLOW,
         and_(Contact.stage == STAGE_CONTACTED, Contact.follow_up_on.isnot(None), Contact.follow_up_on <= today),
     )).order_by(Contact.follow_up_on.is_(None), Contact.follow_up_on, Contact.id)
-
-
-def send_reminder(today=None):
-    """The morning push: who to follow up with today. Sends nothing when no
-    one is due, or when it's off in Settings (#52). Returns the number of leads it was about."""
-    from core import settings
-    if not settings.get("leadpursuit.reminder"):
-        return 0
-    leads = due(today).all()
-    if not leads:
-        return 0
-    names = ", ".join(f"{c.display_name} ({c.company.name})" if c.company else c.display_name
-                      for c in leads[:REMINDER_NAMES])
-    more = f" and {len(leads) - REMINDER_NAMES} more" if len(leads) > REMINDER_NAMES else ""
-    n = len(leads)
-    push.send_to_all(f"{n} follow-up{'s' if n != 1 else ''} due today", names + more, url="/leadpursuit")
-    return n
 
 
 def advance_due(today=None):

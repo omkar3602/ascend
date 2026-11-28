@@ -147,7 +147,58 @@ def settings_set(key):
     return jsonify(key=key, on=settings.get(key))
 
 
-def init_app(app):
+def _n(count, one, many=None):
+    return f"{count} {one if count == 1 else (many or one + 's')}"
+
+
+def daily_summary(cards):
+    """The 10 AM push (#79): (title, body), or None when nothing is waiting.
+    One sentence of what's waiting across LeadPursuit, DreamList and AutoApply;
+    an app with nothing waiting is left out."""
+    lp, dl, aa = (cards.get(k) or {} for k in ("leadpursuit", "dreamlist", "autoapply"))
+    parts = []
+    if lp.get("follow_ups_due"):
+        parts.append(_n(lp["follow_ups_due"], "follow-up"))
+    if lp.get("to_review"):
+        parts.append(_n(lp["to_review"], "new lead"))
+    if dl.get("to_apply"):
+        parts.append(_n(dl["to_apply"], "role") + " to apply to")
+    if dl.get("nudges"):
+        parts.append(_n(dl["nudges"], "nudge") + " due")
+    if aa.get("needs_you"):
+        parts.append(_n(aa["needs_you"], "application") + " needing your answers")
+    if aa.get("to_swipe"):
+        parts.append(_n(aa["to_swipe"], "job") + " to swipe")
+    if not parts:
+        return None
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return "Good morning: today in Ascend", f"{listed[0].upper()}{listed[1:]}. Open Ascend to see today's to-dos."
+
+
+def send_daily_summary():
+    """The worker's 10:05 AM job: after Duet's leads and openings come in at 10, one push."""
+    from core import push, settings
+    if not settings.get("today.summary"):
+        return None
+    # The worker has no web request, and the apps' summaries build their page links
+    # (url_for), so they run inside a stand-in request for Today.
+    with current_app.test_request_context("/"):
+        message = daily_summary(_gather())
+    if message:
+        push.send_to_all(*message, url="/")
+    return message
+
+
+SUMMARY_HOUR, SUMMARY_MINUTE = 10, 5   # New York; the inboxes are read at 10:00
+
+
+def init_app(app, background=False):
     app.register_blueprint(bp)
+    if background:
+        # #79: one push at 10:05 AM in place of AutoApply's 11 AM and LeadPursuit's 9 AM reminders.
+        import os
+        from core.daily import DailyJob
+        DailyJob("daily summary", hour=SUMMARY_HOUR, minute=SUMMARY_MINUTE, tz=TZ,
+                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary).start(app)
     from core import web as core_web
     core_web.back_label(app, "today.index", "Today")   # another page's "←" link (#45)

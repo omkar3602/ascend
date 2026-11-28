@@ -10,7 +10,7 @@ from core import settings
 from core.db import db
 from tests.dbutil import fresh_url
 
-KEYS = ["autoapply.schedule", "autoapply.worker", "autoapply.reminder", "autoapply.live", "leadpursuit.reminder",
+KEYS = ["today.summary", "autoapply.schedule", "autoapply.worker", "autoapply.live",
         "leadpursuit.auto_followup", "leadpursuit.inbox", "dreamlist.nudge", "dreamlist.inbox"]
 
 
@@ -91,8 +91,9 @@ def test_each_switch_stops_its_automation_on_the_next_check(app, monkeypatch):
     ran = []
     monkeypatch.setattr(auto_apply_schedule, "_run_once", lambda app: ran.append(1))
     assert auto_apply_schedule.tick(app, datetime(2026, 11, 28, 14, 5, tzinfo=auto_apply_schedule.SCHEDULE_TZ)) is None and ran == []
-    monkeypatch.setattr(follow_ups, "due", lambda today=None: (_ for _ in ()).throw(AssertionError("read while off")))
-    assert follow_ups.send_reminder() == 0 and pushes == []
+    import today
+    monkeypatch.setattr(today, "_gather", lambda: (_ for _ in ()).throw(AssertionError("counted while off")))
+    assert today.send_daily_summary() is None and pushes == []
     assert follow_ups.advance_due() == 0
     monkeypatch.setattr(leads, "list_files", lambda: (_ for _ in ()).throw(AssertionError("GitHub read while off")))
     assert leads.check() == []
@@ -107,11 +108,10 @@ def test_each_switch_stops_its_automation_on_the_next_check(app, monkeypatch):
     assert board.nudge_due(Card()) is True
 
 
-def test_the_reminder_and_apply_worker_loops_check_their_switch():
-    """Both run in endless background threads, so check the loops read their switch each time round."""
+def test_the_apply_worker_loop_checks_its_switch():
+    """It runs in an endless background thread, so check the loop reads its switch each time round."""
     import inspect
-    from apps.autoapply.automation import reminders, tasks
-    assert 'settings.get("autoapply.reminder")' in inspect.getsource(reminders.start_daily_reminder)
+    from apps.autoapply.automation import tasks
     worker = inspect.getsource(tasks.start_apply_worker)
     assert 'settings.get("autoapply.worker")' in worker and worker.index('settings.get("autoapply.worker")') < worker.index("_drain_once(app)")
 

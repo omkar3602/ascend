@@ -52,9 +52,7 @@ def init_app(app, background):
 
     if background:
         state_file = os.path.join(config.INSTANCE_DIR, "daily_jobs.json")
-        # The morning follow-up reminder, through the suite's push (core/push.py).
-        DailyJob("follow-up reminder", hour=follow_ups.REMINDER_HOUR, minute=follow_ups.REMINDER_MINUTE,
-                 tz=DISPLAY_TZ, state_file=state_file, job=follow_ups.send_reminder).start(app)
+        # (The 9 AM follow-up reminder became part of the suite's 10 AM summary, #79: today/__init__.py.)
         # #67: after 11:59 PM, the day's dismissed leads are deleted for good.
         # Runs at midnight (or on waking, if the Mac slept through it) and only
         # takes rows dismissed before today began, so a late run spares today's.

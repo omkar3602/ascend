@@ -28,6 +28,11 @@ def summary(now_utc=None):
     now_utc = now_utc or datetime.utcnow()
     last = AutoApplyRun.query.order_by(AutoApplyRun.started_at.desc()).first()
     needs_you = Job.query.filter(Job.applied_via == "auto", Job.status == "needs_review").count()
+    from apps.autoapply.automation import user_settings
+    swipe = Job.query.filter(Job.status == "new")
+    sources = user_settings.load()["swipe_sources"]
+    if sources is not None:
+        swipe = swipe.filter(Job.source.in_(sources))
     return {
         "applied_today": applications_today(now_utc),
         "daily_cap": DAILY_CAP,
@@ -36,6 +41,7 @@ def summary(now_utc=None):
         "last_run_at": last.started_at if last else None,
         "next_run_at": next_run_utc(now_utc),
         "needs_you": needs_you,
+        "to_swipe": swipe.count(),   # waiting in Swipe mode (the 10 AM summary, #79)
         "url": url_for("swipe.swipe"),
         "runs_url": url_for("history.auto_runs") if last else url_for("swipe.swipe"),
         "needs_you_url": url_for("history.auto_history", status="needs_review"),

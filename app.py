@@ -138,7 +138,7 @@ def create_app(config_overrides=None, background=False, apps=tuple(APPS)):
     # Push for every app. The key stays AutoApply's existing one: every subscription is tied to it.
     app.config.setdefault("VAPID_PRIVATE_KEY_FILE", os.path.join(autoapply_config.INSTANCE_DIR, "vapid_private.pem"))
     push.init_app(app)
-    today.init_app(app)  # the suite home at /
+    today.init_app(app, background=background)  # the suite home at /, and the 10 AM summary (#79)
     for name in apps:
         APPS[name].init_app(app, background=background)
 

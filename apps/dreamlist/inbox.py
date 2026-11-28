@@ -127,12 +127,9 @@ def check(notify=True):
     if still_broken:
         message += f"; couldn't read {', '.join(still_broken)}"
     _finish(state, ok=not still_broken, message=message)
-    if notify and (added or broken_now):
+    if notify and broken_now:   # new openings are in the 10 AM summary (#79); a file it can't read still pushes
         from core import push
-        body = f"{added} new {'opening' if added == 1 else 'openings'} from Duet under Saved." if added else ""
-        if broken_now:
-            body = (body + " " if body else "") + f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}."
-        push.send_to_all("DreamList", body, "/dreamlist/")
+        push.send_to_all("DreamList", f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}.", "/dreamlist/")
     return done
 
 

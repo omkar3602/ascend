@@ -122,7 +122,7 @@ def test_background_threads_start_only_when_asked(monkeypatch, url):
     from apps.autoapply import web as autoapply_web
 
     started = []
-    for name in ("start_apply_worker", "start_daily_reminder", "start_auto_apply_schedule"):
+    for name in ("start_apply_worker", "start_auto_apply_schedule"):
         monkeypatch.setattr(autoapply_web, name, lambda app, name=name: started.append(name))
     from apps.leadpursuit import web as leadpursuit_web
     from apps.tailorkit.services import jobs
@@ -132,7 +132,7 @@ def test_background_threads_start_only_when_asked(monkeypatch, url):
     create_app(config)
     assert started == []  # tools, tests and `flask db ...` never start a second scheduler
     create_app(config, background=True)
-    assert sorted(started) == ["start_apply_worker", "start_auto_apply_schedule", "start_daily_reminder"]
+    assert sorted(started) == ["start_apply_worker", "start_auto_apply_schedule"]   # the 11 AM reminder became the 10 AM summary (#79)
 
 
 def test_autogenerate_with_no_model_change_writes_nothing(tmp_path, url):

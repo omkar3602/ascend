@@ -96,7 +96,7 @@ def test_a_days_file_lands_in_discover_not_on_the_board(app, client, github, pus
             versana.linkedin_url) == ("DevOps Engineer", "https://jobs.lever.co/versana/1", "David Kamp", "CTO",
                                       "dkamp@versana.io", "https://www.linkedin.com/in/davidkamp")
     assert Company.query.count() == 0 and Contact.query.count() == 0   # nothing on the board until you Keep
-    assert pushes == [("LeadPursuit", "2 new leads from Duet are waiting in Discover.", "/leadpursuit/discover")]
+    assert pushes == []   # #79: new leads are in the 10 AM summary, not a push of their own
     page = client.get("/leadpursuit/discover?day=2026-11-27").get_data(as_text=True)
     assert "Versana" in page and "Cova" in page and "omkar/ascend-inbox" in page and "2 new rows from 1 file(s)" in page
 
@@ -106,7 +106,7 @@ def test_nothing_imports_twice(app, github, pushes):
     inbox.check()
     assert inbox.check() == [] and inbox.check() == []
     assert len(downloads(github)) == 1 and Candidate.query.count() == 2 and InboxFile.query.count() == 1
-    assert len(pushes) == 1 and inbox.status()["message"] == "No new files"
+    assert pushes == [] and inbox.status()["message"] == "No new files"
 
 
 def test_a_file_duet_rewrites_adds_only_its_new_rows(app, github, pushes):

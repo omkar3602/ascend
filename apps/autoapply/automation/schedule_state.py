@@ -1,5 +1,5 @@
 """Tiny on-disk key-value store for background scheduler "already fired"
-markers (automation/auto_apply_schedule.py, automation/reminders.py).
+markers (automation/auto_apply_schedule.py; the 11 AM reminder that also used it became the 10 AM summary, #79).
 
 Both schedulers poll against wall-clock time and dedupe within a process
 by keeping an in-memory "last fired" marker - that fixed the original bug
