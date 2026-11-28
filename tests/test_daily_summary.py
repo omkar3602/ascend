@@ -62,7 +62,7 @@ def test_it_runs_at_10_05_in_the_worker_and_the_old_reminders_are_gone(tmp_path,
     create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
     assert started == []                                                              # never the website
     create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path, "b.db")}, background=True)
-    assert ("daily summary", 10, 5) in started and not any(n == "follow-up reminder" for n, _, _ in started)
+    assert ("daily summary", 10, 0) in started and not any(n == "follow-up reminder" for n, _, _ in started)
     assert importlib.util.find_spec("apps.autoapply.automation.reminders") is None
     assert not hasattr(follow_ups, "send_reminder") and not hasattr(autoapply_web, "start_daily_reminder")
     assert "autoapply.reminder" not in settings.BY_KEY and "leadpursuit.reminder" not in settings.BY_KEY
@@ -83,7 +83,7 @@ def test_swipe_mode_count_is_on_autoapplys_today_card(tmp_path):
 
 
 def test_the_worker_can_count_with_no_web_request(tmp_path, monkeypatch):
-    """The 10:05 job runs in the worker, with an app context but no request: the real counts must still work."""
+    """The 10 AM job runs in the worker, with an app context but no request: the real counts must still work."""
     from apps.autoapply.models import Job
     sent = []
     monkeypatch.setattr(push, "send_to_all", lambda title, body, url="/": sent.append(body))
@@ -94,3 +94,18 @@ def test_the_worker_can_count_with_no_web_request(tmp_path, monkeypatch):
         db.session.commit()
         assert today.send_daily_summary() is not None
     assert sent == ["1 job to swipe. Open Ascend to see today's to-dos."]
+
+
+
+def test_the_summary_reads_duets_files_first(tmp_path, monkeypatch):
+    """If the Mac slept through 9:55 and 10:00, both jobs run on waking: the summary must still count Duet's files."""
+    from apps.dreamlist import inbox as openings_inbox
+    from apps.leadpursuit.services import inbox as leads_inbox
+    order = []
+    monkeypatch.setattr(leads_inbox, "check", lambda: order.append("leads"))
+    monkeypatch.setattr(openings_inbox, "check", lambda: order.append("openings"))
+    monkeypatch.setattr(today, "_gather", lambda: order.append("count") or cards())
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
+    with app.app_context():
+        today.send_daily_summary()
+    assert order == ["leads", "openings", "count"]

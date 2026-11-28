@@ -176,10 +176,20 @@ def daily_summary(cards):
 
 
 def send_daily_summary():
-    """The worker's 10:05 AM job: after Duet's leads and openings come in at 10, one push."""
+    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push."""
     from core import push, settings
     if not settings.get("today.summary"):
         return None
+    # Duet's files first, in case both jobs fire together after the Mac slept through
+    # 9:55 and 10:00. Safe to repeat: each inbox imports a file only once (and skips
+    # itself when it's off in Settings or not set up).
+    from apps.dreamlist import inbox as openings_inbox
+    from apps.leadpursuit.services import inbox as leads_inbox
+    for check in (leads_inbox.check, openings_inbox.check):
+        try:
+            check()
+        except Exception:
+            log.exception("[daily summary] an inbox check failed; summing up what's there")
     # The worker has no web request, and the apps' summaries build their page links
     # (url_for), so they run inside a stand-in request for Today.
     with current_app.test_request_context("/"):
@@ -189,13 +199,13 @@ def send_daily_summary():
     return message
 
 
-SUMMARY_HOUR, SUMMARY_MINUTE = 10, 5   # New York; the inboxes are read at 10:00
+SUMMARY_HOUR, SUMMARY_MINUTE = 10, 0   # New York; the inboxes are read at 9:55 (core/github_inbox.py)
 
 
 def init_app(app, background=False):
     app.register_blueprint(bp)
     if background:
-        # #79: one push at 10:05 AM in place of AutoApply's 11 AM and LeadPursuit's 9 AM reminders.
+        # #79: one push at 10 AM in place of AutoApply's 11 AM and LeadPursuit's 9 AM reminders.
         import os
         from core.daily import DailyJob
         DailyJob("daily summary", hour=SUMMARY_HOUR, minute=SUMMARY_MINUTE, tz=TZ,

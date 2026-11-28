@@ -126,13 +126,13 @@ def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
     monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
     url = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
     create_app(url)
-    assert ("openings inbox", 10, 0) not in started                                    # never the website
+    assert ("openings inbox", 9, 55) not in started                                    # never the website
     create_app(url, background=True)
-    assert ("openings inbox", 10, 0) in started
+    assert ("openings inbox", 9, 55) in started
     monkeypatch.setenv("LEADS_INBOX_AT", "10:30")
     assert github_inbox.check_time() == (10, 30)
     monkeypatch.setenv("LEADS_INBOX_AT", "soon")
-    assert github_inbox.check_time() == (10, 0)
+    assert github_inbox.check_time() == (9, 55)
 
 
 

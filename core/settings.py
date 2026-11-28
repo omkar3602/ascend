@@ -33,10 +33,10 @@ class Switch:
 SWITCHES = [
     Switch("today.summary", "today", "10 AM daily summary",
            "One push at 10 AM with what's waiting across the apps.",
-           "At 10:05 AM, after Duet's leads and openings come in, one push sums up what's waiting: follow-ups "
+           "At 10 AM, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
            "due, new leads to review, roles to apply to, nudges due, applications needing your answers and jobs "
            "to swipe. Apps with nothing waiting are left out, and on a day with nothing at all there's no push. "
-           "Tapping it opens Today. Off: no push; turned back on after 10:05, it comes the next morning.",
+           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next morning.",
            "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
            "Every hour, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
@@ -63,23 +63,24 @@ SWITCHES = [
            "It happens while the Leads board or a company page is open. Off: due leads stay under Contacted "
            "until you move them; their follow-up dates still show.",
            "due leads stay under Contacted"),
-    Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 10 AM",
+    Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 9:55 AM",
            "Brings Duet's daily leads into Discover.",
-           "At 10 AM, the leads Duet saved that morning come into Discover, with a push. Nothing goes on the "
-           "board until you Keep it. Off: the 10 AM check is skipped; Discover's Import a list still works. "
-           "Turned back on after 10 AM, the next check is the next morning, and it catches up on any days missed.",
+           "At 9:55 AM, the leads Duet saved that morning come into Discover, and the 10 AM summary counts "
+           "them. Nothing goes on the board until you Keep it. Off: the 9:55 check is skipped; Discover's Import "
+           "a list still works. Turned back on after 9:55, the next check is the next morning, and it catches up "
+           "on any days missed.",
            "Duet's leads aren't imported"),
     Switch("dreamlist.nudge", "dreamlist", "Nudge on Applied cards",
            "Tags Applied cards with no change in 14 days.",
            "An Applied card with no change in 14 days gets a Nudge tag, and Today counts the nudges due. "
            "Off: no tags and no count; the cards themselves don't change.",
            "no nudges on Applied cards"),
-    Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 10 AM",
+    Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 9:55 AM",
            "Brings Duet's daily openings in under Saved.",
-           "At 10 AM, the openings Duet found at your target companies come in under Saved, with a push "
-           "(target companies only, no duplicates). Off: the 10 AM check is skipped; Import openings still "
-           "works. Turned back on after 10 AM, the next check is the next morning, and it catches up on any "
-           "days missed.",
+           "At 9:55 AM, the openings Duet found at your target companies come in under Saved (target companies "
+           "only, no duplicates), and the 10 AM summary counts them. Off: the 9:55 check is skipped; Import "
+           "openings still works. Turned back on after 9:55, the next check is the next morning, and it catches "
+           "up on any days missed.",
            "Duet's openings aren't imported"),
 ]
 BY_KEY = {s.key: s for s in SWITCHES}
