@@ -1,24 +1,25 @@
 {% extends "dreamlist/base.html" %}
 {% block title %}Applied by hand{% endblock %}
-{% block content_class %}dl-content-board{% endblock %}
+{% block content_class %}content-board{% endblock %}
 {% block content %}
-<header class="dl-head dl-board-head">
+<div class="tab-header board-header">
   <h1>Applied by hand</h1>
-  <div class="dl-head-actions">
-    <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
-    <details class="dl-add">
-      <summary class="btn btn-primary">Add an opening</summary>
-      <form class="dl-add-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">
-        <label>Company<input type="text" name="company" required autocomplete="off"></label>
-        <label>Role<input type="text" name="title" required autocomplete="off"></label>
-        <label>Link to the posting<input type="url" name="url" placeholder="https://…"></label>
-        <label>Location<input type="text" name="location" autocomplete="off"></label>
-        <label>Job description <span class="muted">(for Tailor resume)</span><textarea name="description" rows="5" placeholder="Paste the posting"></textarea></label>
-        <button class="btn btn-primary" type="submit">Save it</button>
+  <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
+  <details class="add-menu">
+    <summary class="btn btn-primary">Add an opening</summary>
+    <div class="add-menu-panel">
+      <form class="add-menu-form" method="post" action="{{ url_for('dreamlist.add_opening') }}">
+        <strong>Add one opening</strong>
+        <input type="text" name="company" placeholder="Company" required autocomplete="off">
+        <input type="text" name="title" placeholder="Role" required autocomplete="off">
+        <input type="url" name="url" placeholder="Link to the posting (optional)" autocomplete="off">
+        <input type="text" name="location" placeholder="Location (optional)" autocomplete="off">
+        <textarea name="description" rows="4" placeholder="Job description, for Tailor resume (optional)"></textarea>
+        <button class="btn btn-primary" type="submit">Add</button>
       </form>
-    </details>
-  </div>
-</header>
+    </div>
+  </details>
+</div>
 
 {% if inbox %}
 <p class="dl-inbox{% if inbox.last and not inbox.last.ok %} dl-inbox-bad{% endif %}">
@@ -27,20 +28,24 @@
 </p>
 {% endif %}
 
-<nav class="dl-chips" aria-label="Jump to lane">
-  {%- for key, label, hint, stage, cards in columns %}
-  <a class="dl-chip lane-{{ key }}" href="#lane-{{ key }}"><span class="dl-dot"></span>{{ label }} <b>{{ cards | length }}</b></a>
-  {%- endfor %}
+<div id="board-live" data-current="col-{{ current }}">
+<nav class="kanban-jump" aria-label="Jump to stage">
+  {% for key, label, hint in stages %}<a href="#col-{{ key }}" class="col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ columns[key] | length }}</b></a>{% endfor %}
 </nav>
 
-<div class="dl-board" data-current="lane-{{ current }}">
-  {%- for key, label, hint, stage, cards in columns %}
-  <section class="dl-col lane-{{ key }}" id="lane-{{ key }}" data-stage="{{ stage }}">
-    <header class="dl-col-head" title="{{ hint }}"><span class="dl-dot"></span><h2>{{ label }}</h2><span class="dl-count">{{ cards | length }}</span></header>
-    <div class="dl-cards">
-      {%- for card in cards %}{% include "dreamlist/_card.html" %}{% else %}<div class="dl-empty">{{ hint }}</div>{% endfor %}
+<div class="kanban" id="kanban">
+  {% for key, label, hint in stages %}
+  <section class="kanban-col col-{{ key }}" id="col-{{ key }}" data-stage="{{ key }}">
+    <header class="kanban-head" title="{{ hint }}">
+      <span class="kanban-dot"></span>
+      <span class="kanban-title">{{ label }}</span>
+      <span class="kanban-count">{{ columns[key] | length }}</span>
+    </header>
+    <div class="kanban-cards">
+      {% for card in columns[key] %}{% include "dreamlist/_card.html" %}{% else %}<div class="kanban-empty">{{ hint }}</div>{% endfor %}
     </div>
   </section>
-  {%- endfor %}
+  {% endfor %}
+</div>
 </div>
 {% endblock %}

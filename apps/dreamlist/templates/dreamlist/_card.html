@@ -1,39 +1,53 @@
-{#- One card on the board. `card` is an application with channel "manual". -#}
+{#- One card on the board, on LeadPursuit's card markup (core/static/kanban.css).
+    `card` is an application with channel "manual". -#}
 {%- set p = card.posting %}
-<article class="dl-card" draggable="true" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
-  <a class="dl-role" href="{{ url_for('dreamlist.card', card_id=card.id) }}">{{ p.title }}</a>
-  {%- set company = p.company_name or (p.company.name if p.company else 'Company') %}
-  <div class="dl-company"><span class="dl-avatar" aria-hidden="true">{{ company[0] | upper }}</span><span>{{ company }}</span>
-    {%- if card.status == 'saved' and card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag dl-tag-new">New today</span>{% endif %}
-    {%- if nudge_due(card) %}<span class="tag dl-tag-new">Nudge</span>{% endif %}
+{%- set stage = stage_of(card.status) %}
+{%- set company = p.company_name or (p.company.name if p.company else 'Company') %}
+{%- set company_page = with_back(app_url('companies.detail', company_id=p.company_id)) if p.company_id else None %}
+<article class="kcard kcard-movable" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
+  <button type="button" class="kcard-handle" data-drag-handle aria-label="Drag {{ p.title }} at {{ company }} to another stage" title="Drag to move">
+    <svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.5"/><circle cx="7.5" cy="3" r="1.5"/><circle cx="2.5" cy="8" r="1.5"/><circle cx="7.5" cy="8" r="1.5"/><circle cx="2.5" cy="13" r="1.5"/><circle cx="7.5" cy="13" r="1.5"/></svg>
+  </button>
+  <a class="kcard-name kcard-person" href="{{ url_for('dreamlist.card', card_id=card.id) }}" title="{{ p.title }}">{{ p.title }}</a>
+  <div class="kcard-org" title="{{ company }}{% if p.location %} · {{ p.location }}{% endif %}">
+    <span class="company-avatar">{{ company[0] | upper }}</span>
+    {% if company_page %}<a href="{{ company_page }}">{{ company }}</a>{% else %}<span>{{ company }}</span>{% endif %}{% if p.location %}<span class="kcard-title">· {{ p.location }}</span>{% endif %}
   </div>
-  <div class="dl-meta">
-    {%- if card.status == 'saved' %}
+  <div class="kcard-meta">
+    {% if p.url %}<a class="tag tag-via" href="{{ p.url }}" target="_blank" rel="noopener">Posting ↗</a>{% endif %}
+    {%- if stage == 'saved' %}
+      {%- if card.created_at and (card.created_at | dl_date) == (now_utc | dl_date) %}<span class="tag">New today</span>{% endif %}
+      {%- set done = latest_resume(card) %}
       {%- set leads = leads_at(card) %}
+      {%- if done %}<span class="tag tag-good">Resume ready {{ done.created_at | dl_date }}</span>{% elif resumes_of(card) %}<span class="tag">Resume run in TailorKit</span>{% endif %}
+      <span class="muted small">
       {%- if card.referral_name %}Referral: {{ card.referral_name }}
       {%- elif leads is none %}Saved {{ card.created_at | dl_date }}
       {%- elif leads %}{{ leads | length }} {{ 'contact' if leads | length == 1 else 'contacts' }} in LeadPursuit
-      {%- else %}No contacts yet{% endif %}
-    {%- elif card.status == 'tailoring' %}
-      {%- set r = latest_resume(card) %}
-      {%- if r %}Resume ready {{ r.created_at | dl_date }}{% else %}Resume run in TailorKit{% endif %}
-    {%- elif card.status == 'applied' %}
-      Applied {{ card.applied_at | dl_date }}{% if nudges_on %} · {% if nudge_due(card) %}no reply in {{ nudge_days }} days{% else %}nudge after {{ nudge_days }} days{% endif %}{% endif %}
+      {%- else %}No contacts yet{% endif %}</span>
+    {%- elif stage == 'applied' %}
+      {%- if nudge_due(card) %}<span class="tag tag-warn">Nudge: no reply in {{ nudge_days }} days</span>{% endif %}
+      <span class="muted small">applied {{ card.applied_at | dl_date }}</span>
     {%- else %}
-      Since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}
+      <span class="muted small">since {{ card.status_changed_at | dl_date }}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}</span>
     {%- endif %}
   </div>
-  {%- if card.status in ('saved', 'tailoring') %}
-  <div class="dl-actions">
-    {%- if card.status == 'saved' %}
-    <form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-primary" type="submit">Tailor resume</button></form>
+  <div class="kcard-actions">
+    {%- if stage == 'saved' %}
+    <div class="dl-card-buttons">
+      <form method="post" action="{{ url_for('dreamlist.tailor', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">Tailor resume</button></form>
+      <form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>
+    </div>
     {%- endif %}
-    <form method="post" action="{{ url_for('dreamlist.applied', card_id=card.id) }}"><button class="btn btn-secondary" type="submit">I applied</button></form>
+    <form class="kcard-stage" method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
+      <select name="stage" aria-label="Stage for {{ p.title }} at {{ company }}" data-card-stage>
+        {% for k, label, _ in stages %}<option value="{{ k }}" {% if k == stage %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </form>
   </div>
-  {%- endif %}
-  <form class="dl-stage" method="post" action="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
-    <select name="stage" aria-label="Stage for {{ p.title }} at {{ company }}" data-autosubmit>
-      {% for k, label in stages %}<option value="{{ k }}" {% if k == card.status %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
+  {%- if stage == 'saved' %}
+  <form class="kcard-delete" method="post" action="{{ url_for('dreamlist.delete', card_id=card.id) }}" data-confirm="Remove {{ p.title }} at {{ company }} from the board?">
+    <button class="btn-link small muted" type="submit">Not interested - remove</button>
   </form>
+  {%- endif %}
 </article>

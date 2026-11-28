@@ -67,8 +67,8 @@ def seed():
     board.add_opening("Meta", "Data Engineer", "https://www.metacareers.com/profile/job_details/2/", "Chicago, IL")
     board.add_opening("Acme", "Platform Engineer", "https://acme.example/jobs/3", "Remote, US")
     for n, (company, title, stage) in enumerate([
-            ("Databricks", "Data Engineer", "tailoring"), ("Google", "Software Engineer III", "applied"),
-            ("Meta", "Software Engineer, Machine Learning Infrastructure", "applied"), ("Apple", "Backend Engineer", "assessment"),
+            ("Databricks", "Data Engineer", "saved"), ("Google", "Software Engineer III", "applied"),
+            ("Meta", "Software Engineer, Machine Learning Infrastructure", "applied"), ("Apple", "Backend Engineer", "interviewing"),
             ("Microsoft", "Software Engineer II", "interviewing"), ("Salesforce", "Software Engineer", "offer"), ("Citi", "Data Analyst", "closed")]):
         card, _ = board.add_opening(company, title, f"https://jobs.example/dl/{n}", "New York, NY")
         db.session.flush()

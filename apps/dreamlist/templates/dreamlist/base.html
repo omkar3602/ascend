@@ -6,6 +6,7 @@
   <title>{% block title %}DreamList{% endblock %} · Ascend</title>
   <link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('dreamlist.static', filename='dreamlist.css') }}">
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='kanban.css') }}">
 </head>
 <body>
 <div class="as-frame">
@@ -29,6 +30,7 @@
 </div>
 {{ shell.bottombar("dreamlist") }}
 {{ shell.scripts() }}
+<script src="{{ url_for('core.static', filename='kanban.js') }}" defer></script>
 <script src="{{ url_for('dreamlist.static', filename='dreamlist.js') }}" defer></script>
 </body>
 </html>

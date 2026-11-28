@@ -5,53 +5,32 @@
 .dl-eyebrow a { color: inherit; }
 .dl-head-actions { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
 .dl-head-actions form { margin: 0; }
-.dl-add { position: relative; }
-.dl-add summary { list-style: none; cursor: pointer; }
-.dl-add summary::-webkit-details-marker { display: none; }
-.dl-add-form { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(360px, calc(100vw - 32px)); display: grid; gap: 10px;
-  padding: 16px; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
-.dl-add-form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--as-ink); }
 .dl-inbox { margin: 0 0 12px; font-size: 13px; color: var(--as-body); }
 .dl-inbox-bad { color: var(--as-warm); font-weight: 600; }
 .brand { color: var(--as-app-dreamlist); }
-.dl-content-board { max-width: none; padding: 24px; }
-.dl-board-head { align-items: center; }
-.dl-board-head h1 { margin: 0; font-size: 28px; }
-
-/* The board, after LeadPursuit's (#98): five lanes sharing the width; a narrow
-   window scrolls it sideways, with no scrollbar (#46). */
-.dl-chips { display: none; }
-.dl-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); gap: 10px; overflow-x: auto; align-items: start;
-  scrollbar-width: none; }
-.dl-board::-webkit-scrollbar { display: none; }
-.dl-col { display: flex; flex-direction: column; min-width: 0; max-height: calc(100dvh - 220px); min-height: 110px; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 16px; }
-.dl-col.drop-here { border-color: var(--as-accent); background: var(--as-row); }
-.dl-col-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; }
-.dl-col-head h2 { margin: 0; font: 500 13px/1.3 var(--as-font-body); color: var(--as-ink); }
-.dl-count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--as-body); }
-.dl-dot { flex: none; width: 10px; height: 10px; border: 2px dashed var(--as-body); border-radius: 50%; }
-.lane-applied .dl-dot { border: 2px solid var(--as-app-dreamlist); background: color-mix(in srgb, var(--as-app-dreamlist) 35%, transparent); }
-.lane-interviewing .dl-dot { border: 2px solid var(--as-accent); background: var(--as-accent); }
-.lane-offer .dl-dot { border: 2px solid var(--as-success); background: var(--as-success); }
-.lane-closed .dl-dot { border: 2px solid var(--as-body); background: var(--as-body); }
-.dl-cards { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 12px; overflow-y: auto; scrollbar-width: none; }
-.dl-cards::-webkit-scrollbar { display: none; }
-.dl-empty { padding: 14px 6px; border: 1px dashed var(--as-border); border-radius: 8px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--as-body); }
-.dl-card { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--as-card); border: 1px solid var(--as-row); border-radius: 10px; cursor: grab; }
-.dl-card:hover { border-color: var(--as-button-border); }
-.dl-card.dragging { opacity: .35; }
-.dl-role { font: 600 15px/1.3 var(--as-font-body); color: var(--as-ink); text-decoration: none; overflow-wrap: anywhere; }
-.dl-role:hover { text-decoration: underline; color: var(--as-ink); }
-.dl-company { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--as-body); overflow-wrap: anywhere; }
-.dl-avatar { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: var(--as-button-border); color: var(--as-ink); font-size: 9px; font-weight: 700; }
-.dl-meta { font-size: 12px; color: var(--as-body); }
-.dl-stage { margin: 6px 0 0; }
-.dl-stage select { width: 100%; min-height: 30px; padding: 3px 8px; font-size: 12px; }
-.dl-tag-new { background: var(--as-warm-fill); color: var(--as-warm); }
-.dl-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.dl-actions form { margin: 0; }
-.dl-actions form { flex: 1 1 auto; }
-.dl-actions .btn { width: 100%; min-height: 34px; padding: 5px 10px; font-size: 13px; white-space: nowrap; }
+/* The page's spacing as LeadPursuit has it; the board itself is core/static/kanban.css,
+   the same one LeadPursuit uses (#98). Here: the column colours, and the small
+   pieces kanban cards borrow from an app's own stylesheet. */
+.dl-content { padding: 24px 32px 64px; max-width: 1400px; }
+.tab-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.tab-header h1 { margin: 0; }
+.col-saved .kanban-dot { border-style: dashed; }
+.col-applied .kanban-dot { border-color: var(--as-app-tailorkit); background: color-mix(in srgb, var(--as-app-tailorkit) 35%, transparent) !important; }
+.col-offer .kanban-dot { border-color: var(--success); background: var(--success) !important; }
+.company-avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--border-strong); color: var(--text); font-weight: 700; }
+/* Tags as on LeadPursuit's cards. */
+.kcard .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+.kcard .tag { background: var(--card); border-color: var(--border-strong); color: var(--muted); text-decoration: none; }
+.kcard .tag-warn { background: color-mix(in srgb, var(--as-warm) 12%, transparent); border-color: color-mix(in srgb, var(--as-warm) 35%, transparent); color: var(--warn); }
+.kcard .tag-good { background: color-mix(in srgb, var(--as-success) 12%, transparent); border-color: color-mix(in srgb, var(--as-success) 35%, transparent); color: var(--success); }
+@media (min-width: 641px) and (max-width: 1199px) { .content-board .add-menu-panel { left: auto; right: 0; } }   /* the button sits further right than LeadPursuit's */
+.btn-link { background: none; border: 0; padding: 2px 0; cursor: pointer; color: var(--muted); font: inherit; text-align: left; }
+.btn-link:hover { color: var(--text); text-decoration: underline; }
+.kanban, .kanban-cards { scrollbar-width: none; }   /* no scrollbar (#46) */
+.kanban::-webkit-scrollbar, .kanban-cards::-webkit-scrollbar { display: none; }
+.dl-card-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.dl-card-buttons form { flex: 1 1 auto; }
+.dl-card-buttons .btn { width: 100%; white-space: nowrap; }
 .dl-warn { color: var(--as-warm); font-weight: 600; }
 
 .dl-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -66,23 +45,7 @@
 
 @media (max-width: 760px) {
   .dl-head h1 { font-size: 28px; }
-  .dl-content-board { padding: 16px; }
-  .dl-board-head .dl-head-actions { width: 100%; flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
-  .dl-board-head .btn { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
-  .topbar { gap: 10px; }
-  .topbar .tab-link { padding: 0 10px; }
-  .dl-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px; scrollbar-width: none; }
-  .dl-chips::-webkit-scrollbar { display: none; }
-  .dl-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--as-button-border); border-radius: 999px;
-    background: var(--as-card); color: var(--as-ink); font-size: 14px; text-decoration: none; white-space: nowrap; }
-  /* One lane per screen, swipe sideways; a sliver of the next one shows. */
-  .dl-board { grid-auto-columns: 86vw; margin: 0 -16px; padding: 0 16px 12px; scroll-padding: 0 16px; scroll-snap-type: x mandatory; }
-  .dl-col { max-height: none; scroll-snap-align: start; }
-  .dl-card { cursor: default; padding: 12px; }
-  .dl-actions .btn { min-height: 44px; font-size: 15px; }
-  .dl-stage select { min-height: 44px; font-size: 16px; }
   .dl-detail { grid-template-columns: minmax(0, 1fr); }
-  .dl-add-form { position: fixed; left: 16px; right: 16px; top: calc(80px + env(safe-area-inset-top, 0px)); width: auto; }
 }
 .dl-section details { margin-bottom: 16px; }
 .dl-report { margin-bottom: 20px; }
@@ -92,3 +55,15 @@
 .suite-list li:first-child { border-top: 0; padding-top: 0; }
 .suite-list form { margin: 0; flex: none; }
 @media (max-width: 760px) { .dl-head-actions .btn { min-height: 40px; } }
+@media (max-width: 899px) { .dl-content { padding: 16px 16px 48px; } }
+/* The phone's board, as LeadPursuit's. */
+@media (max-width: 640px) {
+  .topbar { gap: 10px; }
+  .topbar .tab-link { padding: 0 10px; }
+  .tab-header { gap: 10px; }
+  .tab-header h1 { font-size: 22px; width: 100%; }
+  .board-header > .btn, .board-header .add-menu > .btn { padding-left: 12px; padding-right: 12px; font-size: 14px; }
+  .btn { min-height: 44px; }
+  input, select, textarea { font-size: 16px; }
+  .content-board > p, .content-board > .flashes { margin-left: 16px; margin-right: 16px; }
+}

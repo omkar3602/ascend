@@ -8,25 +8,17 @@ from core.db import db
 from core.models import CHANNEL_MANUAL, Application  # noqa: F401 - re-exported for DreamList's code
 
 # The board's stages, in order (build plan red 2).
-STAGES = [
-    ("saved", "Saved"),
-    ("tailoring", "Tailoring"),
-    ("applied", "Applied"),
-    ("assessment", "Assessment"),
-    ("interviewing", "Interviewing"),
-    ("offer", "Offer"),
-    ("closed", "Closed"),
+STAGES = [   # (key, label, hint): the board's columns and the only stages (#98; seven before)
+    ("saved", "To apply", "Roles you've saved and haven't applied to yet."),
+    ("applied", "Applied", "You've applied - waiting to hear back."),
+    ("interviewing", "Interviewing", "Assessments, calls and interviews in progress."),
+    ("offer", "Offer", "They said yes."),
+    ("closed", "Closed", "Done - a no, or not for you."),
 ]
-STAGE_LABELS = dict(STAGES)
-# The board's lanes (#98): (key, label, hint, the stages it holds). A card dropped
-# on a lane takes the lane's first stage; its dropdown sets the exact one.
-LANES = [
-    ("to-apply", "To apply", "Roles you've saved and are getting a resume ready for.", ("saved", "tailoring")),
-    ("applied", "Applied", "Sent - waiting to hear back.", ("applied",)),
-    ("interviewing", "Interviewing", "Assessments, calls and interviews in progress.", ("assessment", "interviewing")),
-    ("offer", "Offer", "They said yes.", ("offer",)),
-    ("closed", "Closed", "Done - a no, or not for you.", ("closed",)),
-]
+STAGE_LABELS = {key: label for key, label, _ in STAGES}
+# The two stages migration 0007 folds away. Read as the stage they became, so the
+# board is right on a database that hasn't been migrated yet.
+LEGACY_STAGES = {"tailoring": "saved", "assessment": "interviewing"}
 NUDGE_AFTER_DAYS = 14          # an Applied card that hasn't moved in this long gets a nudge tag
 
 # ApplicationActivity.kind

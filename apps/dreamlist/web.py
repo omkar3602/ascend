@@ -31,8 +31,8 @@ def _wants_json():
 
 def _context():
     from datetime import datetime
-    return {"active_app": "dreamlist", "target_note": TARGET_NOTE, "now_utc": datetime.utcnow(), "stages": STAGES, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
-            "nudge_due": board.nudge_due, "latest_resume": board.latest_resume,
+    return {"active_app": "dreamlist", "target_note": TARGET_NOTE, "now_utc": datetime.utcnow(), "stages": STAGES, "stage_of": board.stage_of, "stage_labels": STAGE_LABELS, "nudge_days": NUDGE_AFTER_DAYS, "nudges_on": settings.get("dreamlist.nudge"),
+            "nudge_due": board.nudge_due, "latest_resume": board.latest_resume, "resumes_of": board.resumes,
             "leads_at": lambda card: ask("leads_at_company", card.posting.company_id, default=None)
             if card.posting.company_id else []}
 
@@ -40,7 +40,7 @@ def _context():
 @bp.route("/")
 def index():
     columns = board.columns()
-    current = board.lane_of(request.args.get("stage"))
+    current = board.stage_of(request.args.get("stage"))
     return render_template("dreamlist/board.html", columns=columns, current=current,
                            target_count=len(imports.targets()), inbox=_inbox(), **_context())
 
@@ -158,21 +158,19 @@ def set_stage(card_id):
         board.move(card, stage)
     db.session.commit()
     if _wants_json():
-        return jsonify({"ok": True, "stage": card.status})
+        return jsonify({"ok": True, "stage": board.stage_of(card.status)})
     return redirect(request.form.get("next") or url_for("dreamlist.index", stage=card.status))
 
 
 @bp.route("/cards/<int:card_id>/tailor", methods=["POST"])
 def tailor(card_id):
-    """Tailor resume: the card moves to Tailoring and TailorKit opens with the job filled in."""
+    """Tailor resume: TailorKit opens with the job filled in. The card stays under To apply (#98)
+    and shows the run once there is one."""
     card = _card_or_404(card_id)
     target = app_url("tailorkit.index", posting=card.posting_id)
     if target is None:
         flash("TailorKit isn't running.", "error")
         return redirect(url_for("dreamlist.card", card_id=card.id))
-    if card.status == "saved":
-        board.move(card, "tailoring")
-        db.session.commit()
     return redirect(target)
 
 

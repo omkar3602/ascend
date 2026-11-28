@@ -65,7 +65,7 @@ def test_an_opening_becomes_a_card_under_saved(client):
     _add(client)   # the same link again is the same card
     assert Application.query.count() == 1 and JobPosting.query.count() == 1
     page = client.get("/dreamlist/").get_data(as_text=True)
-    assert "Hugging Face" in page and '<span class="dl-count">1</span>' in page and "Tailor resume" in page
+    assert "Hugging Face" in page and '<span class="kanban-count">1</span>' in page and "Tailor resume" in page
 
 
 def test_an_opening_needs_a_company_a_role_and_a_real_link(client):
@@ -85,10 +85,10 @@ def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(cli
     _add(client)
     card = _card()
 
-    # 1. Tailor resume: the card moves to Tailoring and TailorKit opens with the job filled in.
+    # 1. Tailor resume: the card stays under To apply (#98) and TailorKit opens with the job filled in.
     resp = client.post(f"/dreamlist/cards/{card.id}/tailor")
     assert resp.headers["Location"] == f"/tailorkit/resume/?posting={card.posting_id}"
-    assert _card().status == "tailoring"
+    assert _card().status == "saved"
     form = client.get(resp.headers["Location"]).get_data(as_text=True)
     assert f'name="posting_id" value="{card.posting_id}"' in form and "Build the systems that keep bots out." in form
     # TailorKit's run for that posting (made by TailorKit's worker in the service).
@@ -102,7 +102,7 @@ def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(cli
     card = _card()
     assert card.status == "applied" and card.applied_at is not None
     assert card.resume_version.run_id == "20261127-090000-abcd"
-    assert "Tailoring → Applied (tailored resume attached)" in [a.text for a in card.activities]
+    assert "To apply → Applied (tailored resume attached)" in [a.text for a in card.activities]
 
     # 3. The card links to the company's contacts in LeadPursuit, and you can mark the referral.
     page = client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
@@ -137,12 +137,12 @@ def test_tailorkit_ties_the_run_to_the_posting(client, app, monkeypatch):
 def test_every_move_is_logged_and_the_board_takes_drags(client):
     _add(client)
     card_id = _card().id
-    for stage in ("applied", "assessment", "interviewing"):
+    for stage in ("applied", "interviewing", "offer"):
         resp = client.post(f"/dreamlist/cards/{card_id}/stage", data={"stage": stage}, headers={"X-Requested-With": "fetch"})
         assert resp.get_json() == {"ok": True, "stage": stage}
     assert client.post(f"/dreamlist/cards/{card_id}/stage", data={"stage": "hired"}, headers={"X-Requested-With": "fetch"}).status_code == 400
     texts = [a.text for a in ApplicationActivity.query.order_by(ApplicationActivity.id)]
-    assert texts == ["Saved", "Saved → Applied", "Applied → Assessment", "Assessment → Interviewing"]
+    assert texts == ["Saved", "To apply → Applied", "Applied → Interviewing", "Interviewing → Offer"]
     assert _card().applied_at is not None   # dated even when dragged straight to Applied
 
 
@@ -175,22 +175,49 @@ def test_notes_and_removing_a_card(client):
     assert client.get(f"/dreamlist/cards/{card_id}").status_code == 404
 
 
-def test_five_lanes_hold_the_seven_stages(client):
-    """#98: fewer columns, after LeadPursuit's board. The stages (and the data) don't change, so no migration."""
-    from apps.dreamlist.models import LANES, STAGES
-    assert [label for _, label, _, _ in LANES] == ["To apply", "Applied", "Interviewing", "Offer", "Closed"]
-    assert [s for *_, stages in LANES for s in stages] == [key for key, _ in STAGES]      # every stage, in order, in one lane
+def test_five_stages_everywhere(client):
+    """#98: five stages in the database, the columns and the dropdowns. The two folded ones can't be chosen, and
+    read as what they became on a database that migration 0007 hasn't reached yet."""
+    from apps.dreamlist.models import STAGES
+    keys = ["saved", "applied", "interviewing", "offer", "closed"]
+    assert [k for k, _, _ in STAGES] == keys and [label for _, label, _ in STAGES] == ["To apply", "Applied", "Interviewing", "Offer", "Closed"]
     _add(client)
     card = _card()
-    for stage, lane in (("tailoring", "to-apply"), ("applied", "applied"), ("assessment", "interviewing"), ("interviewing", "interviewing"),
-                        ("offer", "offer"), ("closed", "closed"), ("saved", "to-apply")):
+    for stage in keys[1:] + keys[:1]:
         client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": stage})
         html = client.get(f"/dreamlist/?stage={stage}").get_data(as_text=True)
-        section = html[html.index(f'id="lane-{lane}"'):].split("</section>")[0]
-        assert f'data-card-id="{card.id}"' in section and f'<option value="{stage}" selected>' in section, stage
-        assert f'data-current="lane-{lane}"' in html                                       # the phone starts at that lane
-        assert html.count('class="dl-col ') == 5
-    assert board.lane_of("nonsense") == "to-apply"
+        column = html[html.index(f'id="col-{stage}"'):].split("</section>")[0]
+        assert f'data-card-id="{card.id}"' in column and f'<option value="{stage}" selected>' in column, stage
+        assert html.count('class="kanban-col ') == 5 and html.count("<option ") == 5
+        assert f'data-current="col-{stage}"' in html                                    # the phone starts at that column
+    for old, now in (("tailoring", "saved"), ("assessment", "interviewing")):
+        assert client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": old}).status_code == 400
+        _card().status = old                                                             # not migrated yet
+        db.session.commit()
+        html = client.get("/dreamlist/").get_data(as_text=True)
+        assert f'data-card-id="{card.id}"' in html[html.index(f'id="col-{now}"'):].split("</section>")[0]
+        page = client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
+        assert f'<option value="{now}" selected>' in page and page.count("<option value=") >= 5
+    _card().status = "tailoring"
+    db.session.commit()
+    with client.application.test_request_context("/"):
+        assert today.summary()["to_apply"] == 1                                          # Today still counts it
+    assert board.stage_of("nonsense") == "saved"
+
+
+def test_the_board_is_leadpursuits(client):
+    """#98: the same markup, stylesheet and drag script, so the two boards can't drift apart."""
+    _add(client)
+    html = client.get("/dreamlist/").get_data(as_text=True)
+    leads = client.get("/leadpursuit").get_data(as_text=True)
+    for shared in ("/core/static/kanban.css", "/core/static/kanban.js", 'id="board-live"', 'class="tab-header board-header"', 'class="kanban-jump"', 'class="add-menu"'):
+        assert shared in html and shared in leads, shared
+    assert html[html.index("data-drag-handle"):].split("</button>")[0].count("<circle ") == 6   # the six dots
+    for piece in ("kcard kcard-movable", "kcard-name kcard-person", "kcard-org", "kcard-meta", "data-card-stage", "Not interested - remove"):
+        assert piece in html, piece
+    assert "draggable=" not in html and "dl-card\"" not in html                          # the old drag is gone
+    css = client.get("/core/static/kanban.css").get_data(as_text=True)
+    assert ".kcard-handle {" in css and ".kcard-handle {" not in client.get("/leadpursuit/static/css/style.css").get_data(as_text=True)
 
 
 def test_the_navbar_and_the_target_list_note(client):
@@ -202,14 +229,14 @@ def test_the_navbar_and_the_target_list_note(client):
         assert tabs.count("<a ") == 2 and f'active" href="{"/dreamlist/import" if active != "Board" else "/dreamlist/"}">{active}<' in tabs, path
     html = client.get("/dreamlist/").get_data(as_text=True)
     assert note not in html and "dl-info" not in html and "dl-banner" not in html
-    head = html[html.index('class="dl-head-actions"'):]
+    head = html[html.index('class="tab-header board-header"'):]
     assert head.index("Target companies") < head.index("Add an opening")
     assert note in client.get("/dreamlist/targets").get_data(as_text=True)
 
 
 def test_the_board_has_no_scrollbar_and_its_columns_share_the_width(client):
-    css = client.get("/dreamlist/static/dreamlist.css").get_data(as_text=True)
-    board = css[css.index(".dl-board {"):css.index("}", css.index(".dl-board {"))]
-    assert "scrollbar-width: none" in board and "overflow-x: auto" in board
-    assert "1fr)" in board
-    assert ".dl-board::-webkit-scrollbar { display: none; }" in css
+    css = client.get("/core/static/kanban.css").get_data(as_text=True)
+    board_css = css[css.index(".kanban {"):css.index("}", css.index(".kanban {"))]
+    assert "overflow-x: auto" in board_css and "minmax(180px, 1fr)" in board_css
+    own = client.get("/dreamlist/static/dreamlist.css").get_data(as_text=True)
+    assert ".kanban, .kanban-cards { scrollbar-width: none; }" in own and ".kanban::-webkit-scrollbar" in own

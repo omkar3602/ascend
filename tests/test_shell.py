@@ -57,7 +57,7 @@ def test_every_page_has_the_suite_nav_with_its_app_marked(client, path, current,
     for tab in app_tabs:
         assert tab in html, (path, tab)
     navs = re.findall(r'<nav class="([^"]+)"', html)
-    in_page = {"kanban-jump", "dl-chips"}  # pick a column of the same board (LeadPursuit, DreamList), not a way between pages
+    in_page = {"kanban-jump"}  # pick a column of the same board (LeadPursuit, DreamList), not a way between pages
     assert [n for n in navs if n not in in_page] == ["as-sidebar"] + (["tabs"] if app_tabs else []) + ["as-bottombar"], path
 
 
@@ -149,14 +149,12 @@ def test_pages_start_below_the_iphone_clock(client):
     assert ".as-page { padding-top: env(safe-area-inset-top, 0px); }" in shell
     leads = client.get("/leadpursuit/static/css/style.css").get_data(as_text=True)
     assert ".drawer-bar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }" in leads
-    dream = client.get("/dreamlist/static/dreamlist.css").get_data(as_text=True)
-    assert "top: calc(80px + env(safe-area-inset-top, 0px))" in dream
 
 
 def test_floating_panels_close_on_an_outside_click_or_esc(client):
     """#49: DreamList's Add an opening and a company page's + Add a person close like Add a lead."""
     dream = client.get("/dreamlist/static/dreamlist.js").get_data(as_text=True)
-    assert 'querySelectorAll(".dl-add[open]")' in dream and '"Escape"' in dream
+    assert 'querySelectorAll(".add-menu[open]")' in dream and '"Escape"' in dream
     assert "dreamlist.js" in client.get("/dreamlist/").get_data(as_text=True)
     leads = client.get("/leadpursuit/static/js/leads.js").get_data(as_text=True)
     assert 'var FLOATING_PANELS = ".add-menu[open], .inline-add[open]";' in leads and '"Escape"' in leads

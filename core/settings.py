@@ -76,8 +76,8 @@ SWITCHES = [
            "Off: no tags and no count; the cards themselves don't change.",
            "no nudges on Applied cards"),
     Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 9:55 AM",
-           "Brings Duet's daily openings in under Saved.",
-           "At 9:55 AM, the openings Duet found at your target companies come in under Saved (target companies "
+           "Brings Duet's daily openings in under To apply.",
+           "At 9:55 AM, the openings Duet found at your target companies come in under To apply (target companies "
            "only, no duplicates), and the 10 AM summary counts them. Off: the 9:55 check is skipped; Import "
            "openings still works. Turned back on after 9:55, the next check is the next morning, and it catches "
            "up on any days missed.",

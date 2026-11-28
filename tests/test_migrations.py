@@ -76,7 +76,7 @@ def test_downgrade_to_nothing_and_back(app, url):
 def test_status_says_when_the_database_is_behind(app, caplog):
     caplog.set_level(logging.WARNING)
     current, head = migrations.status(app)
-    assert current is None and head == "0006_inbox_files"
+    assert current is None and head == "0007_dreamlist_stages"
     assert migrations.warn_if_behind(app) is True
     assert "run ./ascend migrate" in caplog.text
     caplog.clear()
@@ -149,3 +149,31 @@ def test_autogenerate_with_no_model_change_writes_nothing(tmp_path, url):
     assert done.returncode == 0, done.stderr
     assert "No changes in schema detected" in done.stderr + done.stdout
     assert sorted(p.name for p in (migrations_copy / "versions").glob("*.py")) == before
+
+
+def test_0007_folds_dreamlists_seven_stages_into_five(app):
+    """#98: only manual cards move, and only their status: dates, history and AutoApply's rows stay as they were."""
+    import sqlalchemy as sa
+    from core.db import db
+    with app.app_context():
+        flask_migrate.upgrade(revision="0006_inbox_files")
+        run = lambda sql: db.session.execute(sa.text(sql))
+        rows = [("manual", "saved"), ("manual", "tailoring"), ("manual", "applied"), ("manual", "assessment"), ("manual", "interviewing"),
+                ("manual", "offer"), ("manual", "closed"), ("auto", "tailoring")]
+        for i, (channel, status) in enumerate(rows, 1):
+            db.session.execute(sa.text("INSERT INTO job_postings (id, source, title, created_at) VALUES (:i, 'dreamlist', 'SWE', '2026-11-27 10:00:00')"), {"i": i})
+            db.session.execute(sa.text("INSERT INTO applications (id, posting_id, channel, status, status_changed_at, created_at) "
+                                       "VALUES (:i, :i, :c, :s, '2026-11-27 11:00:00', '2026-11-27 10:00:00')"), {"i": i, "c": channel, "s": status})
+        db.session.execute(sa.text("INSERT INTO application_activities (application_id, kind, happened_at, text, created_at) "
+                                   "VALUES (2, 'stage', '2026-11-27 11:00:00', 'Saved → Tailoring', '2026-11-27 11:00:00')"))
+        db.session.commit()
+        before = run("SELECT id, status_changed_at, created_at FROM applications ORDER BY id").fetchall()
+        db.session.commit()
+        flask_migrate.upgrade()
+        assert [r[0] for r in run("SELECT status FROM applications ORDER BY id")] == [
+            "saved", "saved", "applied", "interviewing", "interviewing", "offer", "closed", "tailoring"]   # the auto row is untouched
+        assert run("SELECT id, status_changed_at, created_at FROM applications ORDER BY id").fetchall() == before
+        assert run("SELECT text FROM application_activities").scalar() == "Saved → Tailoring"
+        db.session.commit()
+        flask_migrate.downgrade(revision="0006_inbox_files")   # nothing to undo, and it doesn't fail
+        flask_migrate.upgrade()
