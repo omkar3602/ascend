@@ -137,3 +137,9 @@ def test_the_phone_bottom_bar_uses_the_app_logos(client):
     for app in ("autoapply", "leadpursuit", "dreamlist", "tailorkit"):
         assert bar.count(f"as-app-logo-{app}") == 1, app
     assert bar.count("<svg") == 5  # Today keeps its house icon
+
+
+def test_the_bottom_bar_logos_are_one_colour(client):
+    """#63: in the phone's bottom bar the logos follow the item's colour, like Today's icon."""
+    shell = client.get("/core/static/shell.css").get_data(as_text=True)
+    assert ".as-bottombar .as-app-logo { --logo-tile: currentColor; --logo-glyph: var(--as-bar-bg); }" in shell
