@@ -26,7 +26,7 @@ def _seed():
 def test_pages_render(client, app):
     company, run, contact = _seed()
     for url in ["/leadpursuit/", f"/leadpursuit/{contact.id}", f"/leadpursuit/{contact.id}/pane", "/leadpursuit", "/leadpursuit/live", "/leadpursuit/board-fragment",
-                "/leadpursuit/startups", "/leadpursuit/import", f"/leadpursuit/companies/{company.id}", f"/leadpursuit/companies/{company.id}/people"]:
+                "/leadpursuit/import", f"/leadpursuit/companies/{company.id}", f"/leadpursuit/companies/{company.id}/people"]:
         assert client.get(url, follow_redirects=True).status_code == 200, url
     assert client.get("/leadpursuit/companies").status_code == 404
 
@@ -109,3 +109,15 @@ def test_empty_company_page_offers_to_remove_it(client, app):
     co = Company(name="Lone", normalized_name="lone", on_leads_board=True); db.session.add(co); db.session.commit()
     page = client.get(f"/leadpursuit/companies/{co.id}").get_data(as_text=True)
     assert "No one here yet" in page and "Not interested" in page
+
+
+def test_the_find_tab_is_gone(client, app):
+    """Phase 7 (#42): the Find tab was only a YC directory. It's off the tabs and the Add menu,
+    and its old address (and the pre-1d /leads/startups) lands on the board instead of a 404."""
+    board = client.get("/leadpursuit").get_data(as_text=True)
+    assert ">Find<" not in board and "Find startups" not in board and "/leadpursuit/startups" not in board
+    assert "Import a list" in board   # the rest of the Add menu stays
+    resp = client.get("/leadpursuit/startups")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/leadpursuit")
+    assert client.get("/leadpursuit/startups", follow_redirects=True).status_code == 200
+    assert client.post("/leadpursuit/startups/add", data={"slug": "lumen"}).status_code == 404

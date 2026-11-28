@@ -113,14 +113,6 @@ its stage also updates in place.
 stage, and a note. "They reached out" logs their first message and starts
 the lead under Replied unless you pick another stage.
 
-### Find startups
-
-`/startups` lists Y Combinator companies currently marked as hiring, from the
-community mirror of YC's directory (`yc-oss.github.io`, no key; cached for 12
-hours in `instance/yc_hiring.json`). Filter by US / remote / anywhere, team
-size, batch year, and keywords. *Add to leads* creates the company (website
-and YC jobs page attached) as a company card under **To reach out**.
-
 ### Import
 
 `/import` takes a `.xlsx`/`.csv` upload or pasted rows. Columns: **Company**
@@ -165,5 +157,5 @@ from before each big change are in `../_backups/`.
 ```
 
 No network and an isolated temporary database: the board, stages, logging,
-history editing and follow-ups, the database upgrades, Find startups
-filtering, spreadsheet parsing and import, and every page rendering.
+history editing and follow-ups, the database upgrades, spreadsheet
+parsing and import, and every page rendering.

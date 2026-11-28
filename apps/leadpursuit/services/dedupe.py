@@ -4,6 +4,8 @@ Matching is the suite's (core/companies.py): an exact match on the normalised
 name, so "Stripe, Inc." and "stripe" land on the same row. Anything fuzzier is
 left to you, via the merge box on the company page.
 """
+from urllib.parse import urlparse
+
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import Company, Contact, LeadActivity
 from core import companies
@@ -88,3 +90,9 @@ def merge_companies(source_id, target_id):
         db.session.rollback()
         raise
     return db.session.get(Company, target_id)
+
+
+def domain_of(website):
+    """A company's domain from its website: "https://www.acme.io/jobs" -> "acme.io"."""
+    host = (urlparse(website or "").netloc or "").lower()
+    return host[4:] if host.startswith("www.") else host or None

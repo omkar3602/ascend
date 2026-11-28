@@ -18,10 +18,9 @@ PAGES = [
     ("/autoapply/swipe", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
     ("/autoapply/history", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
     ("/autoapply/history/auto/runs", "/autoapply/swipe", None, ["Swipe mode", "History", "Auto History"]),
-    ("/leadpursuit", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
-    ("/leadpursuit/discover", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
-    ("/leadpursuit/import", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
-    ("/leadpursuit/startups", "/leadpursuit", None, ["Leads", "Discover", "Find"]),
+    ("/leadpursuit", "/leadpursuit", None, ["Leads", "Discover"]),
+    ("/leadpursuit/discover", "/leadpursuit", None, ["Leads", "Discover"]),
+    ("/leadpursuit/import", "/leadpursuit", None, ["Leads", "Discover"]),
     ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Resume", "Reachout", "Base resume"]),
     ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Resume", "Reachout", "Base resume"]),
     ("/dreamlist/", "/dreamlist/", None, []),
@@ -30,8 +29,6 @@ PAGES = [
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    from apps.leadpursuit.services import startup_search
-    monkeypatch.setattr(startup_search, "_load", lambda: [])  # no network: an empty YC list
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=False)
     with app.app_context():
         db.create_all()
