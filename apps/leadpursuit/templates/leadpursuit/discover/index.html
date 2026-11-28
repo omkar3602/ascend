@@ -57,7 +57,7 @@ Datadog,Data Engineer,,,,,"></textarea>
 
   {% if inbox %}
   <p class="dv-inbox{% if inbox.last and not inbox.last.ok %} dv-inbox-bad{% endif %}">
-    Duet's file comes in by itself from <strong>{{ inbox.repo }}</strong>, checked every hour.
+    Duet's file comes in by itself from <strong>{{ inbox.repo }}</strong>, checked once a day at {{ inbox.at }}.
     {%- if inbox.last %} Last check {{ inbox.last.checked_at | leads_local_dt('%b %-d, %-I:%M %p') }}: {{ inbox.last.message }}.
     {%- else %} Not checked yet.{% endif %}
   </p>

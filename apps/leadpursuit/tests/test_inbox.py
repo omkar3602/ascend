@@ -11,7 +11,7 @@ import pytest
 from apps.leadpursuit import config
 from apps.leadpursuit.models import Candidate, Company, Contact, InboxFile
 from apps.leadpursuit.services import inbox
-from core.daily import IntervalJob
+from core.daily import DailyJob
 
 DAY_ROWS = [
     {"Company": "Versana", "Opening title": "DevOps Engineer", "Opening link": "https://jobs.lever.co/versana/1",
@@ -131,10 +131,11 @@ def test_a_file_it_cant_read_is_recorded_once_and_you_hear_about_it(app, client,
     assert sorted((r.path, bool(r.error)) for r in records) == [("inbox/2026-11-27.json", True), ("inbox/leads.json", True)]
     assert "Not valid JSON" in next(r.error for r in records if r.path.endswith("27.json"))
     assert "YYYY-MM-DD" in next(r.error for r in records if r.path.endswith("leads.json"))
-    assert Candidate.query.count() == 0 and inbox.check() == []          # not retried every hour
-    assert len(pushes) == 1 and "Couldn't read" in pushes[0][1]          # one push, not one an hour
+    assert Candidate.query.count() == 0 and inbox.check() == []          # not retried every day
+    assert len(pushes) == 1 and "Couldn't read" in pushes[0][1]          # one push, not one a day
     assert inbox.status()["ok"] is False and "inbox/2026-11-27.json" in inbox.status()["message"]   # still said
-    assert "dv-inbox-bad" in client.get("/leadpursuit/discover").get_data(as_text=True)
+    page = client.get("/leadpursuit/discover").get_data(as_text=True)
+    assert "dv-inbox-bad" in page and "checked once a day at 10 AM" in page   # #41
     github.put("2026-11-27.json", DAY_ROWS, sha="fixed")                 # fixed in the repo: a new sha
     github.files.pop("leads.json")
     (record,) = inbox.check()
@@ -182,17 +183,25 @@ def test_off_until_the_repo_and_token_are_set(app, client, monkeypatch, github):
     assert "dv-inbox" not in client.get("/leadpursuit/discover").get_data(as_text=True)
 
 
-def test_the_hourly_clock():
+def test_the_inbox_is_read_once_a_day_after_duet(tmp_path, monkeypatch):
+    """#41: once a day at 10 AM New York time (Duet runs at 9), late after a sleeping Mac, never twice a day."""
+    from zoneinfo import ZoneInfo
+    from apps.leadpursuit import config as lp_config
+    assert (lp_config.LEADS_INBOX_HOUR, lp_config.LEADS_INBOX_MINUTE) == (10, 0)
+    assert lp_config._clock("10:30", (10, 0)) == (10, 30) and lp_config._clock("25:00", (10, 0)) == (10, 0)
+    assert lp_config._clock("soon", (10, 0)) == (10, 0)
+
+    ny = ZoneInfo("America/New_York")
     ran = []
-    job = IntervalJob("t", minutes=60, job=lambda: ran.append(1))
-    start = datetime(2026, 11, 27, 9, 0)
+    job = DailyJob("leads inbox", hour=10, minute=0, tz=ny, state_file=str(tmp_path / "daily.json"), job=lambda: ran.append(1))
 
     class App:
         class logger:
             exception = staticmethod(lambda *a: None)
 
-    assert job.tick(App, start)                                    # once at start
-    assert not job.tick(App, start + timedelta(minutes=59))
-    assert job.tick(App, start + timedelta(minutes=60))
-    assert job.tick(App, start + timedelta(hours=9))               # after the Mac slept: runs on waking
-    assert len(ran) == 3
+    assert not job.tick(App, datetime(2026, 11, 28, 9, 59, tzinfo=ny))   # before 10: Duet may still be writing
+    assert job.tick(App, datetime(2026, 11, 28, 10, 0, tzinfo=ny))
+    assert not job.tick(App, datetime(2026, 11, 28, 15, 0, tzinfo=ny))   # once a day
+    assert job.tick(App, datetime(2026, 11, 29, 13, 5, tzinfo=ny))       # the Mac slept through 10: runs on waking
+    assert len(ran) == 2
+

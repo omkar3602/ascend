@@ -3,11 +3,13 @@ download or upload by you.
 
 Duet ends its daily task by saving inbox/YYYY-MM-DD.json to a private GitHub
 repo (LEADS_INBOX_REPO). Duet can't reach the Mac, but the Mac can reach
-GitHub, so nothing on the laptop is exposed. Every hour the worker lists that
-folder with a read-only token and runs each new file through /import's own
+GitHub, so nothing on the laptop is exposed. Once a day (LEADS_INBOX_AT, 10 AM
+by default, after Duet's 9 AM run) the worker lists that folder with a
+read-only token and runs each new file through the import's own
 parser (services/import_sheet.py) into Discover under the file's day, never
 straight onto the board. Each file is recorded by path and git sha
-(InboxFile), so nothing imports twice. /import stays the manual fallback.
+(InboxFile), so nothing imports twice. Discover's Import a list stays the
+manual fallback.
 
 The file: a JSON list of rows (or {"rows": [...]}), each an object with the
 daily sheet's 7 columns as keys, exactly as /import knows them:
