@@ -335,7 +335,6 @@ cmd_status() {
   printf 'http:\n'
   check_http AutoApply /autoapply/jobs/jobright
   check_http LeadPursuit /leadpursuit
-  check_http DreamList /dreamlist/
   check_http TailorKit /tailorkit/resume/
 
   if command -v tailscale >/dev/null 2>&1; then
