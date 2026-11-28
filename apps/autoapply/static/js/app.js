@@ -191,11 +191,14 @@
   }
 })();
 
-// Phone nav is a sideways-scrolling strip: bring the current tab into view.
+// When the tabs don't fit (a narrow window or a phone), the row scrolls sideways:
+// bring the current tab into view, centred. Measured within the row itself, not
+// the whole header, so the brand's width doesn't push it too far (#89).
 (function () {
   const tabs = document.querySelector(".tabs");
   const active = tabs && tabs.querySelector(".tab-link.active");
   if (active && tabs.scrollWidth > tabs.clientWidth) {
-    tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
+    const row = tabs.getBoundingClientRect(), tab = active.getBoundingClientRect();
+    tabs.scrollLeft += (tab.left - row.left) - (row.width - tab.width) / 2;
   }
 })();
