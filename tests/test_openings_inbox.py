@@ -55,7 +55,7 @@ def app(tmp_path, monkeypatch):
 @pytest.fixture
 def repo(monkeypatch):
     fake = FakeRepo()
-    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/leads-inbox")
+    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/ascend-inbox")
     monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
     monkeypatch.setattr(github_inbox, "list_files", fake.list_files)
     monkeypatch.setattr(github_inbox, "download", fake.download)
@@ -113,10 +113,16 @@ def test_off_without_a_repo_and_token(app, monkeypatch):
 
 
 def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
+    from apps.autoapply import web as autoapply_web
+    from apps.tailorkit.services import jobs as tailor_jobs
     from core.daily import DailyJob
     started = []
+    # No real background work in a test: stub every starter, as tests/test_worker.py does.
+    for name in ("start_apply_worker", "start_daily_reminder", "start_auto_apply_schedule"):
+        monkeypatch.setattr(autoapply_web, name, lambda app, name=name: started.append(name))
+    monkeypatch.setattr(tailor_jobs, "start_runners", lambda app: started.append("tailoring runners"))
     monkeypatch.setattr(DailyJob, "start", lambda self, app: started.append((self.name, self.hour, self.minute)))
-    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/leads-inbox")
+    monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/ascend-inbox")
     monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
     url = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
     create_app(url)
@@ -127,3 +133,12 @@ def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
     assert github_inbox.check_time() == (10, 30)
     monkeypatch.setenv("LEADS_INBOX_AT", "soon")
     assert github_inbox.check_time() == (10, 0)
+
+
+
+def test_openings_with_sheet_style_headers_read_too(app, repo, pushes):
+    """#81: both inbox readers take either header style."""
+    repo.put("2026-11-30.json", {"rows": [{"Company": "Meta", "Role": "Data Engineer", "Location": "Chicago, IL",
+                                           "Link": "https://www.metacareers.com/profile/job_details/9/", "Date posted": "2026-11-29"}]}, sha="c1")
+    inbox.check()
+    assert saved() == [("Meta", "Data Engineer")]

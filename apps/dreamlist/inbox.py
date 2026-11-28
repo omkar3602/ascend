@@ -1,6 +1,7 @@
 """Duet's daily openings (Red 1b, #40): no download or upload by you.
 
-Duet saves openings/YYYY-MM-DD.json to the private inbox repo at 9 AM:
+Duet saves openings/YYYY-MM-DD.json to the private inbox repo (ascend-inbox) at 9 AM,
+in the same shape as the leads file (#81):
 
     {"rows": [{"company": "Databricks", "role": "Software Engineer",
                "location": "San Francisco, CA", "link": "https://...",
@@ -71,11 +72,14 @@ def to_csv(data):
     rows = doc.get("rows") if isinstance(doc, dict) else doc
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         raise ValueError('Expected {"rows": [...]}, each row an object')
+    headers = []
+    for row in rows:
+        headers.extend(k for k in row if k not in headers)
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(COLUMNS)
+    writer.writerow(headers or COLUMNS)   # Import openings matches headers loosely: "date_posted", "Date posted"
     for row in rows:
-        writer.writerow([str(row.get(c) or "") for c in COLUMNS])
+        writer.writerow(["" if row.get(h) is None else str(row.get(h)) for h in headers])
     return out.getvalue().encode()
 
 

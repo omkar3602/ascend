@@ -19,7 +19,7 @@ Open the Duet task that builds the daily leads file and check that it can write 
 
 Add this as the task's last step:
 
-> When today's leads are done, save them to the GitHub repo `omkar3602/leads-inbox` as `inbox/YYYY-MM-DD.json`, with today's date in New York time. The file is a JSON list with one object per lead, and every object has exactly these 7 keys: `Company`, `Opening title`, `Opening link`, `Recruiter name`, `Recruiter title`, `Recruiter email`, `Recruiter LinkedIn`. Keep the LinkedIn links. Use an empty string for anything you didn't find. Commit it to the default branch. If today's file is already there, replace it with the whole day's list.
+> When today's leads are done, save them to the GitHub repo `omkar3602/ascend-inbox` as `leads/YYYY-MM-DD.json`, with today's date in New York time. The file is a JSON list with one object per lead, and every object has exactly these 7 keys: `Company`, `Opening title`, `Opening link`, `Recruiter name`, `Recruiter title`, `Recruiter email`, `Recruiter LinkedIn`. Keep the LinkedIn links. Use an empty string for anything you didn't find. Commit it to the default branch. If today's file is already there, replace it with the whole day's list.
 
 An `.xlsx` with the same 7 columns in the same folder works too (first sheet only, as on `/import`), if that's easier for Duet. The day always comes from the file name.
 
@@ -33,7 +33,7 @@ On GitHub: Settings → Developer settings → Fine-grained personal access toke
 Then add two lines to `.env` yourself (never paste the token into chat):
 
 ```bash
-LEADS_INBOX_REPO=omkar3602/leads-inbox
+LEADS_INBOX_REPO=omkar3602/ascend-inbox
 LEADS_INBOX_TOKEN=<the token>
 ```
 
@@ -55,7 +55,7 @@ The worker's log says `[leads inbox] background thread started` (or `off: set LE
 
 A day's Duet file appears in the Discover queue within an hour of Duet finishing, with no download or upload by you:
 
-1. Let Duet's task run (or run it by hand). Its file lands in `leads-inbox/inbox/`.
+1. Let Duet's task run (or run it by hand). Its file lands in `ascend-inbox/leads/`.
 2. Within the hour your phone gets "N new leads from Duet are waiting in Discover."
 3. LeadPursuit → Discover shows that day's tab with the rows, and the line under the title says when the inbox was last checked and what came in. Nothing is on the board until you Keep it.
 
@@ -71,6 +71,16 @@ For a quicker check, `./ascend restart worker` checks straight away.
 ## Turning it off
 
 Remove `LEADS_INBOX_TOKEN` from `.env` and `./ascend restart worker`. The manual import at `/leadpursuit/import` works either way.
+
+## Renamed Nov 28 (#81): `ascend-inbox`, with `leads/` and `openings/`
+
+The repo `leads-inbox` became **`ascend-inbox`** and its `inbox/` folder became **`leads/`**, next to `openings/`. Both files now have one shape: `{"rows": [...]}` with short lowercase keys, and `{"rows": []}` on a day with nothing.
+
+- Leads keys: `company`, `opening_title`, `opening_link`, `recruiter_name`, `recruiter_title`, `recruiter_email`, `recruiter_linkedin`.
+- Openings keys: `company`, `role`, `location`, `link`, `date_posted`.
+- The readers still take the older shapes (a bare list, the sheet's own headers).
+- `.env` needs `LEADS_INBOX_REPO=omkar3602/ascend-inbox`. The token is tied to the repo, not its name, so it keeps working. The variable names stay `LEADS_INBOX_*`.
+- A file is known by its name and git sha, so the days already imported from `inbox/` aren't read again from `leads/`. Older steps below still say `leads-inbox` and `inbox/`; read them as the new names.
 
 ## DreamList's openings (Red 1b, #40)
 
