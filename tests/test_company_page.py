@@ -59,9 +59,9 @@ def test_one_company_page_shows_leads_openings_resumes_and_applications(app, acm
     assert "Backend Engineer" in applications and "Applied" in applications and "AutoApply" in applications
     assert "Sales Lead" not in applications                    # passed on: not an application
     job = Job.query.filter_by(external_id="a1").one()
-    assert f'href="/autoapply/jobs/simplify/{job.id}"' in applications
+    assert f'href="/autoapply/jobs/simplify/{job.id}?back=' in applications
     resumes = page.split('id="resumes"')[1].split("</section>")[0]
-    assert f'href="/tailorkit/resume/jobs/{RUN_ID}"' in resumes and "Software Engineer resume" in resumes
+    assert f'href="/tailorkit/resume/jobs/{RUN_ID}?back=' in resumes and "Software Engineer resume" in resumes
 
 
 def test_the_other_apps_link_to_the_company_page(app, acme):
@@ -69,7 +69,7 @@ def test_the_other_apps_link_to_the_company_page(app, acme):
     job = Job.query.filter_by(external_id="a1").one()
     assert job.company_id == acme.id                           # "Acme, Inc." matched "Acme"
     page = client.get(f"/autoapply/jobs/simplify/{job.id}").get_data(as_text=True)
-    assert f'href="/leadpursuit/companies/{acme.id}"' in page
+    assert f'href="/leadpursuit/companies/{acme.id}?back=' in page
 
     folder = os.path.join(tailorkit_config.OUTPUTS_DIR, RUN_ID)
     os.makedirs(folder, exist_ok=True)
@@ -79,7 +79,7 @@ def test_the_other_apps_link_to_the_company_page(app, acme):
                    "error": "x", "changes": [], "notes": []}, fh)
     try:
         page = client.get(f"/tailorkit/resume/jobs/{RUN_ID}").get_data(as_text=True)
-        assert f'href="/leadpursuit/companies/{acme.id}"' in page
+        assert f'href="/leadpursuit/companies/{acme.id}?back=' in page
     finally:
         import shutil
         shutil.rmtree(folder)

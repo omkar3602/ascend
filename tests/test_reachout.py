@@ -96,7 +96,7 @@ def test_without_the_prompt_nothing_is_written(client, lead, monkeypatch, tmp_pa
 
 def test_a_linkedin_note_for_a_lead_then_logged_in_leadpursuit(client, lead, prompt):
     page = client.get(f"/leadpursuit/{lead.id}").get_data(as_text=True)
-    assert f'href="/tailorkit/reachout/?lead={lead.id}"' in page   # LeadPursuit's Write reachout
+    assert f'href="/tailorkit/reachout/?lead={lead.id}&amp;back=' in page   # LeadPursuit's Write reachout (#45: and back)
     form = client.get(f"/tailorkit/reachout/?lead={lead.id}").get_data(as_text=True)
     assert "To, filled in from LeadPursuit" in form and "David Kamp" in form and "CTO" in form
     resp = client.post("/tailorkit/reachout/", data={"lead": lead.id, "job_description": JD, "channel": "linkedin", "tone": "direct"})

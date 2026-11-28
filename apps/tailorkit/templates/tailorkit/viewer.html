@@ -3,7 +3,7 @@
 {% block content %}
 <div class="viewer">
   <div class="viewer-bar">
-    <a class="btn btn-secondary viewer-back" href="{{ url_for('tailorkit.show_job', job_id=job.id) }}">← Back to resume</a>
+    <a class="btn btn-secondary viewer-back" href="{{ keep_back(url_for('tailorkit.show_job', job_id=job.id)) }}">← Back to resume</a>
       {% include "tailorkit/_save_buttons.html" %}
   </div>
   <h1 class="viewer-title">{{ job.company or 'Tailored resume' }}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>

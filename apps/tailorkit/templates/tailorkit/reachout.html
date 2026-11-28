@@ -1,6 +1,7 @@
 {% extends "tailorkit/base.html" %}
 {% block title %}Reachout · TailorKit{% endblock %}
 {% block content %}
+{%- set back_to, back_name = back_link() %}{% if back_to %}<p class="back-line small"><a href="{{ back_to }}">← {{ back_name }}</a></p>{% endif %}
 <header class="ro-head">
   <p class="ro-eyebrow">TailorKit</p>
   <h1>Write a reachout</h1>
@@ -14,7 +15,7 @@
       {% if lead %}
       <input type="hidden" name="lead" value="{{ lead.id }}">
       <div class="ro-to"><span class="ro-label">To, filled in from LeadPursuit</span>
-        <strong><a href="{{ lead.url }}">{{ lead.name }}</a>{% if lead.title %}, {{ lead.title }}{% endif %} · {{ lead.company }}</strong></div>
+        <strong><a href="{{ with_back(lead.url) }}">{{ lead.name }}</a>{% if lead.title %}, {{ lead.title }}{% endif %} · {{ lead.company }}</strong></div>
       {% else %}
       <div class="ro-label">To</div>
       <div class="ro-recipient">

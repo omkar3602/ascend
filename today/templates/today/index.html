@@ -81,7 +81,7 @@
       <thead><tr><th>What</th><th>Who or where</th></tr></thead>
       <tbody>
         {%- for what, who, url in items %}
-        <tr><td><a href="{{ url }}">{{ what }}</a></td><td>{{ who }}</td></tr>
+        <tr><td><a href="{{ with_back(url) }}">{{ what }}</a></td><td>{{ who }}</td></tr>
         {%- endfor %}
       </tbody>
     </table>

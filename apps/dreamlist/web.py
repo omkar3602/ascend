@@ -208,6 +208,11 @@ def delete(card_id):
 
 def init_app(app, background):
     app.register_blueprint(bp)
+    # How its pages are named in another page's "←" link (#45).
+    from core import web as core_web
+    core_web.back_label(app, "dreamlist.card", lambda card_id: getattr(getattr(db.session.get(Application, card_id), "posting", None), "company_name", None))
+    core_web.back_label(app, "dreamlist.targets", "Target companies")
+    core_web.back_label(app, "dreamlist.index", "DreamList")
 
     @app.template_filter("ats_label")
     def ats_label(url):

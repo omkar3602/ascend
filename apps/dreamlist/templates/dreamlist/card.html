@@ -2,9 +2,9 @@
 {% block title %}{{ card.posting.title }}{% endblock %}
 {% block content %}
 {%- set p = card.posting %}
-{%- set company_page = app_url('companies.detail', company_id=p.company_id) if p.company_id else None %}
+{%- set company_page = with_back(app_url('companies.detail', company_id=p.company_id)) if p.company_id else None %}
 {%- set leads = leads_at(card) %}
-<a class="back-link" href="{{ url_for('dreamlist.index', stage=card.status) }}">← DreamList</a>
+{%- set back_to, back_name = back_link(url_for('dreamlist.index', stage=card.status), 'DreamList') %}<a class="back-link" href="{{ back_to }}">← {{ back_name }}</a>
 <header class="dl-head">
   <div>
     <p class="dl-eyebrow">{% if company_page %}<a href="{{ company_page }}">{{ p.company_name }}</a>{% else %}{{ p.company_name }}{% endif %}</p>
@@ -33,7 +33,7 @@
       {% if p.url %}<li><a href="{{ p.url }}" target="_blank" rel="noopener">The posting ↗</a>{% if p.board_label %} <span class="muted small">· {{ p.board_label }}</span>{% endif %}</li>{% endif %}
       {% if company_page %}<li><a href="{{ company_page }}">{{ p.company_name }} in LeadPursuit</a> <span class="muted small">· people, roles, applications, resumes</span></li>{% endif %}
       {% for r in resumes %}
-      {%- set run_page = app_url('tailorkit.show_job', job_id=r.run_id) %}
+      {%- set run_page = with_back(app_url('tailorkit.show_job', job_id=r.run_id)) %}
       <li>{% if run_page %}<a href="{{ run_page }}">Tailored resume, {{ r.created_at | dl_date }}</a>{% else %}Tailored resume, {{ r.created_at | dl_date }}{% endif %}
         <span class="muted small">· {{ 'sent with the application' if r.id == card.resume_version_id else r.status }}</span></li>
       {% endfor %}
@@ -51,7 +51,7 @@
       </select>
       <button class="btn btn-secondary" type="submit">Save</button>
     </form>
-    <ul class="dl-links">{% for lead in leads %}<li><a href="{{ lead.url }}">{{ lead.name }}</a>{% if lead.title %} <span class="muted small">· {{ lead.title }}</span>{% endif %}</li>{% endfor %}</ul>
+    <ul class="dl-links">{% for lead in leads %}<li><a href="{{ with_back(lead.url) }}">{{ lead.name }}</a>{% if lead.title %} <span class="muted small">· {{ lead.title }}</span>{% endif %}</li>{% endfor %}</ul>
     {% else %}
     <p class="muted small">No contacts at {{ p.company_name }} yet.{% if company_page %} <a href="{{ company_page }}">Add one in LeadPursuit</a>.{% endif %}</p>
     {% endif %}

@@ -97,7 +97,7 @@ Datadog,Data Engineer,,,,,"></textarea>
             <button class="btn btn-secondary" type="submit" name="action" value="dismiss:{{ c.id }}">Dismiss</button>
             {% elif c.status == 'kept' %}
             <span class="dv-chip dv-chip-kept">Kept</span>
-            {% if c.contact_id %}<a class="btn btn-secondary" href="{{ url_for('leads.lead', contact_id=c.contact_id) }}">Open lead</a>{% elif c.company_id %}<a class="btn btn-secondary" href="{{ url_for('companies.detail', company_id=c.company_id) }}">Open company</a>{% endif %}
+            {% if c.contact_id %}<a class="btn btn-secondary" href="{{ with_back(url_for('leads.lead', contact_id=c.contact_id)) }}">Open lead</a>{% elif c.company_id %}<a class="btn btn-secondary" href="{{ with_back(url_for('companies.detail', company_id=c.company_id)) }}">Open company</a>{% endif %}
             {% else %}
             <span class="dv-chip" title="Deleted at midnight">Dismissed</span> <button class="dv-restore" type="submit" name="action" value="restore:{{ c.id }}">Restore</button>
             {% endif %}

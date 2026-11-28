@@ -3,9 +3,10 @@
 {% block content %}
 <div class="layout">
   <section class="card">
+    <p class="back-line small">{%- set back_to, back_name = back_link(url_for('tailorkit.index'), 'Resume') %}<a href="{{ back_to }}">← {{ back_name }}</a></p>
     <div class="job-head">
       <div>
-        <h1>{% if company_page %}<a href="{{ company_page }}" title="Everything the suite knows about {{ job.company }}">{{ job.company }}</a>{% else %}{{ job.company or 'Tailored resume' }}{% endif %}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
+        <h1>{% if company_page %}<a href="{{ with_back(company_page) }}" title="Everything the suite knows about {{ job.company }}">{{ job.company }}</a>{% else %}{{ job.company or 'Tailored resume' }}{% endif %}{% if job.role %} <span class="muted">· {{ job.role }}</span>{% endif %}</h1>
         <p class="muted small">From <strong>{{ job.base_label }}</strong>{% if job.email %} · {{ job.email }}{% endif %} · {{ job.created_at | when }}{% if job.parent_id %} · revision of <a href="{{ url_for('tailorkit.show_job', job_id=job.parent_id) }}">an earlier version</a>{% endif %}</p>
       </div>
       {% if job.status == 'done' %}
@@ -23,10 +24,10 @@
     {% else %}
     {% if job.pages and job.pages > 1 %}<div class="flash flash-error">This came out at {{ job.pages }} pages. Ask for fewer projects or bullets below.</div>{% endif %}
     <iframe class="pdf" src="{{ url_for('tailorkit.job_pdf', job_id=job.id) }}#view=FitH" title="Tailored resume"></iframe>
-    <a class="small muted pdf-link" href="{{ url_for('tailorkit.view_pdf', job_id=job.id) }}">Open the PDF ↗</a>
+    <a class="small muted pdf-link" href="{{ keep_back(url_for('tailorkit.view_pdf', job_id=job.id)) }}">Open the PDF ↗</a>
     {#- Phones: an inline PDF frame works badly in iPhone Safari, so Open PDF shows it as page images, with a back button. #}
     <div class="pdf-phone">
-      <a class="btn btn-primary" href="{{ url_for('tailorkit.view_pdf', job_id=job.id) }}">Open PDF</a>
+      <a class="btn btn-primary" href="{{ keep_back(url_for('tailorkit.view_pdf', job_id=job.id)) }}">Open PDF</a>
       <span class="muted small">Shows the resume with a way back. Save PDF or Save Word above keeps a copy.</span>
     </div>
 

@@ -106,9 +106,9 @@ def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(cli
 
     # 3. The card links to the company's contacts in LeadPursuit, and you can mark the referral.
     page = client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
-    assert f'href="/leadpursuit/companies/{card.posting.company_id}"' in page
-    assert f'href="/leadpursuit/{contact.id}"' in page and "Denis Yarats" in page
-    assert 'href="/tailorkit/resume/jobs/20261127-090000-abcd"' in page and "sent with the application" in page
+    assert f'href="/leadpursuit/companies/{card.posting.company_id}?back=' in page
+    assert f'href="/leadpursuit/{contact.id}?back=' in page and "Denis Yarats" in page
+    assert 'href="/tailorkit/resume/jobs/20261127-090000-abcd?back=' in page and "sent with the application" in page
     client.post(f"/dreamlist/cards/{card.id}/referral", data={"contact_id": contact.id})
     assert _card().referral_name == "Denis Yarats"
     client.post(f"/dreamlist/cards/{card.id}/referral", data={"contact_id": 999})   # not a lead there: cleared
@@ -117,7 +117,7 @@ def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(cli
     # And LeadPursuit's company page lists it as sent by you, linked to the card.
     company_page = client.get(f"/leadpursuit/companies/{card.posting.company_id}").get_data(as_text=True)
     applications = company_page.split('id="applications"')[1].split("</section>")[0]
-    assert "DreamList" in applications and f'href="/dreamlist/cards/{card.id}"' in applications
+    assert "DreamList" in applications and f'href="/dreamlist/cards/{card.id}?back=' in applications
 
 
 def test_tailorkit_ties_the_run_to_the_posting(client, app, monkeypatch):

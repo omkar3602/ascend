@@ -123,3 +123,5 @@ def index():
 
 def init_app(app):
     app.register_blueprint(bp)
+    from core import web as core_web
+    core_web.back_label(app, "today.index", "Today")   # another page's "←" link (#45)

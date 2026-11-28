@@ -20,7 +20,7 @@
       <li>
         <div>
           {% set page = app_url('companies.detail', company_id=c.id) %}
-          <strong>{% if page %}<a href="{{ page }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>
+          <strong>{% if page %}<a href="{{ with_back(page) }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</strong>
           <div class="muted small">{% if c.careers_url %}<a href="{{ c.careers_url }}" target="_blank" rel="noopener">Careers ↗</a> · {{ c.careers_url | ats_label }}{% else %}No careers page{% endif %}{% if c.target_notes %} · {{ c.target_notes }}{% endif %}</div>
         </div>
         <form method="post" action="{{ url_for('dreamlist.remove_target', company_id=c.id) }}" data-confirm="Take {{ c.name }} off the list? AutoApply may apply there again.">
