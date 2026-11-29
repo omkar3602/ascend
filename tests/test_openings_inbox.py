@@ -128,7 +128,7 @@ def test_the_worker_reads_it_each_weekday_at_9_55(tmp_path, monkeypatch):
     create_app(url)
     assert ("openings inbox", 9, 55) not in started                                    # never the website
     create_app(url, background=True)
-    assert weekdays == {"leads inbox": True, "openings inbox": True, "daily summary": False, "dismissed cleanup": False}   # #109
+    assert weekdays == {"leads inbox": True, "openings inbox": True, "daily summary": True, "dismissed cleanup": False}   # #109
     assert ("openings inbox", 9, 55) in started
     monkeypatch.setenv("LEADS_INBOX_AT", "10:30")
     assert github_inbox.check_time() == (10, 30)

@@ -176,10 +176,9 @@ def daily_summary(cards):
 
 
 def send_daily_summary():
-    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push.
-    On a weekend it still sums up what's waiting, but doesn't read Duet's files (#109)."""
+    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push
+    (Monday to Friday, #109)."""
     from core import push, settings
-    from core.daily import is_weekday
     if not settings.get("today.summary"):
         return None
     # Duet's files first, in case both jobs fire together after the Mac slept through
@@ -187,7 +186,7 @@ def send_daily_summary():
     # itself when it's off in Settings or not set up).
     from apps.dreamlist import inbox as openings_inbox
     from apps.leadpursuit.services import inbox as leads_inbox
-    for check in (leads_inbox.check, openings_inbox.check) if is_weekday(datetime.now(TZ)) else ():
+    for check in (leads_inbox.check, openings_inbox.check):
         try:
             check()
         except Exception:
@@ -211,6 +210,7 @@ def init_app(app, background=False):
         import os
         from core.daily import DailyJob
         DailyJob("daily summary", hour=SUMMARY_HOUR, minute=SUMMARY_MINUTE, tz=TZ,
-                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary).start(app)
+                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary,
+                 weekdays_only=True).start(app)
     from core import web as core_web
     core_web.back_label(app, "today.index", "Today")   # another page's "←" link (#45)

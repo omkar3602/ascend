@@ -32,11 +32,11 @@ class Switch:
 # In the order the settings page shows them.
 SWITCHES = [
     Switch("today.summary", "today", "10 AM daily summary",
-           "One push at 10 AM with what's waiting across the apps.",
-           "At 10 AM, after Duet's leads and openings come in at 9:55 (weekdays), one push sums up what's waiting: follow-ups "
+           "Weekdays at 10 AM: one push with what's waiting across the apps.",
+           "At 10 AM, Monday to Friday, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
            "due, new leads to review, roles to apply to, nudges due, applications needing your answers and jobs "
            "to swipe. Apps with nothing waiting are left out, and on a day with nothing at all there's no push. "
-           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next morning.",
+           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next weekday morning.",
            "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
            "Weekdays, hourly, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
