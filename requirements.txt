@@ -10,6 +10,8 @@ python-dotenv
 playwright
 pywebpush
 mcp==2.3.0
+# Job descriptions (core/job_page.py, #107)
+trafilatura==2.4.0
 # LeadPursuit
 requests
 openpyxl

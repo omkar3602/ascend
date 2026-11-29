@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/d7d61dc3-e2db-4225-a2be-a13617d25e09
 **Stack:** Python · Flask · SQLAlchemy · Playwright · Tsenta's MCP server
 
 **Interesting problems:** a crash-safe apply queue,
-description fetching across 8+ ATS layouts with graceful fallback,
+description fetching from 8 job sites' feeds with graceful fallback,
 selectors matched against captured DOM to survive redeploys.
 
 Triage is per-board card tabs or **Swipe mode** (the landing page - drag or flick a card, or use the
@@ -24,15 +24,15 @@ Job boards wired up so far:
   `listings.json` published by
   [SimplifyJobs/New-Grad-Positions](https://github.com/SimplifyJobs/New-Grad-Positions)'s
   bot - no login needed for that part. It has no job-description field
-  though, so for each listing the sync also opens the real application URL
-  (Workday/Greenhouse/Lever/Ashby/iCIMS/SmartRecruiters/Workable/BambooHR, or
-  a generic fallback) in a throwaway headless Chrome tab and scrapes the
-  description from there (`scrapers/description_fetch.py`); a failure there
-  just leaves the description blank rather than failing the sync, and a
-  description already captured is never re-fetched on a later sync. That
-  makes a sync with many new listings noticeably slower than a plain JSON
-  fetch - a first-time backfill across an existing "new" queue took ~12
-  minutes in practice.
+  though, so for each listing the sync reads it with the suite's one reader
+  (`core/job_reader.py`, #107): the job site's official feed, found from the
+  link (Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Workable, Oracle,
+  Eightfold), else the posting's page in a throwaway headless Chrome
+  (`scrapers/description_fetch.py`), opened only when it's needed. A text that
+  is an application form, a cookie notice, a closed posting or a bot check is
+  no description, and the log says why (`[description]`). A description already
+  captured is never re-fetched on a later sync; one saved before #107 that
+  isn't a description is read again while its job is still waiting.
 - **Zapply** (`scrapers/zapplyjobs.py`) and **SpeedyApply** (`scrapers/speedyapply.py`) — the
   Markdown tables in their GitHub repos. Browsing only: the hourly run doesn't use them.
 - **Tsenta's own feed** (`automation/tsenta_mcp.py`) — read only by the hourly run; it has no tab.
