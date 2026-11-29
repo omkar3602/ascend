@@ -13,6 +13,7 @@ from core import backup, github_inbox
 NOT_FOR_ENV = {
     "PORT", "TZ", "VAPID_CONTACT_EMAIL",   # ./ascend writes them into the launchd plists, which win over .env
     "ASCEND_DEBUG",                        # by hand only
+    "FLASK_RUN_FROM_CLI",                  # set by the flask command itself (core/env.py)
     "ASCEND_SETTINGS_FILE", "AUTOAPPLY_INSTANCE_DIR", "LEADPURSUIT_INSTANCE_DIR", "TAILORKIT_INSTANCE_DIR",   # tests
 }
 

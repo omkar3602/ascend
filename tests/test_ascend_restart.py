@@ -135,6 +135,13 @@ def test_stop_waits_and_says_so_if_it_cant(fake):
     assert done.returncode == 1 and "still stopping after 2s: web" in done.text and fake.state(WORKER) == "gone"
 
 
+def test_status_has_a_line_for_every_app(fake):
+    """#106: DreamList was missing."""
+    text = fake.run("status").text
+    for app in ("AutoApply", "LeadPursuit", "DreamList", "TailorKit"):
+        assert re.search(rf"^  {app} +responding", text, re.M), (app, text)
+
+
 def test_ascend_says_nothing_about_dry_run(fake):
     """The mode is Settings' (#52): ./ascend neither controls it nor reports it."""
     (fake.repo / "instance" / "settings.json").write_text('{"autoapply.live": true}')

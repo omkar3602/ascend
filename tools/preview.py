@@ -108,7 +108,7 @@ def main():
         if not args.empty:
             seed()
     print(f"[preview] http://127.0.0.1:{args.port}  (throwaway data in {TMP}; Ctrl+C to stop)")
-    app.run(host="127.0.0.1", port=args.port, use_reloader=False)
+    app.run(host="127.0.0.1", port=args.port, use_reloader=False, load_dotenv=False)   # never a parent folder's .env (#104)
 
 
 if __name__ == "__main__":
