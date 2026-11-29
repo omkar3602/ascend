@@ -34,7 +34,7 @@ SWITCHES = [
     Switch("today.summary", "today", "10 AM daily summary",
            "Weekdays at 10 AM: one push with what's waiting across the apps.",
            "At 10 AM, Monday to Friday, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
-           "due, new leads to review, roles to apply to, nudges due, applications needing your answers and jobs "
+           "due, new leads and openings to review, roles to apply to, nudges due, applications needing your answers and jobs "
            "to swipe. Apps with nothing waiting are left out, and on a day with nothing at all there's no push. "
            "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next weekday morning.",
            "no 10 AM summary"),
@@ -77,9 +77,9 @@ SWITCHES = [
            "Off: no tags and no count; the cards themselves don't change.",
            "no nudges on Applied cards"),
     Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 9:55 AM",
-           "Brings Duet's daily openings in under To apply.",
-           "At 9:55 AM, Monday to Friday, the openings Duet found at your target companies come in under To apply (target companies "
-           "only, no duplicates), and the 10 AM summary counts them. Off: the 9:55 check is skipped; Import "
+           "Brings Duet's daily openings into Discover.",
+           "At 9:55 AM, Monday to Friday, the openings Duet found at your target companies come into DreamList's Discover (target companies "
+           "only, no duplicates), and the 10 AM summary counts them. Nothing goes in Applications until you Keep it. Off: the 9:55 check is skipped; Discover's Import "
            "openings still works. Turned back on after 9:55, the next check is the next weekday morning, and it catches "
            "up on any days missed.",
            "Duet's openings aren't imported"),

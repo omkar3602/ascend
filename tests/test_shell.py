@@ -23,7 +23,8 @@ PAGES = [
     ("/leadpursuit/discover?import=1", "/leadpursuit", None, ["Leads", "Discover"]),
     ("/tailorkit/resume/", "/tailorkit/resume/", None, ["Resume", "Reachout"]),
     ("/tailorkit/resume/library", "/tailorkit/resume/", None, ["Resume", "Reachout"]),
-    ("/dreamlist/", "/dreamlist/", None, ["Board", "Import openings"]),
+    ("/dreamlist/", "/dreamlist/", None, ["Applications", "Discover"]),
+    ("/dreamlist/discover", "/dreamlist/", None, ["Applications", "Discover"]),
 ]
 
 

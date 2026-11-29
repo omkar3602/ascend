@@ -10,7 +10,7 @@ in the same shape as the leads file (#81):
 Once each weekday (LEADS_INBOX_AT, 9:55 AM by default; #109) the worker reads each file it
 hasn't seen, through Import openings' own code (imports.import_openings):
 target companies only, AutoApply's role rules, and no duplicates (the same
-link is the same card). New openings go under To apply. Each file is recorded by
+opening is listed once). New openings wait in Discover (#112), under the file's day. Each file is recorded by
 path and git sha in instance/openings_inbox.json, so a file imports once; a
 rewritten file (a new sha) is read again and adds only openings not seen yet.
 """
@@ -19,6 +19,7 @@ import io
 import json
 import logging
 import os
+import re
 from datetime import datetime
 
 from flask import current_app
@@ -26,12 +27,13 @@ from flask import current_app
 from core import github_inbox
 from core.db import db
 
-from apps.dreamlist import imports
+from apps.dreamlist import discover, imports
 
 log = logging.getLogger(__name__)
 
 FOLDER = "openings"
 STATE_FILE = "openings_inbox.json"
+DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 COLUMNS = ("company", "role", "location", "link", "date_posted")
 
 
@@ -56,7 +58,7 @@ def _save(state):
 
 
 def status():
-    """The last check, for the board: {checked_at (naive UTC), ok, message} or None."""
+    """The last check, for Discover: {checked_at (naive UTC), ok, message} or None."""
     last = _load().get("last_check")
     if not last:
         return None
@@ -99,7 +101,9 @@ def check(notify=True):
             record = {"sha": entry["sha"], "read_at": datetime.utcnow().isoformat(timespec="seconds")}
             report = error = None
             try:
-                report = imports.import_openings(entry["name"].rsplit(".", 1)[0] + ".csv", to_csv(github_inbox.download(entry["sha"])))
+                named = DAY_RE.search(entry["name"])
+                report = imports.import_openings(entry["name"].rsplit(".", 1)[0] + ".csv", to_csv(github_inbox.download(entry["sha"])),
+                                                 discover.parse_day(named and named.group(0)))
                 db.session.commit()   # one file at a time: a later failure keeps the earlier ones
                 record.update(added=len(report.added), already=len(report.already), skipped=len(report.skipped))
             except (ValueError, imports.SheetError) as exc:
@@ -129,7 +133,7 @@ def check(notify=True):
     _finish(state, ok=not still_broken, message=message)
     if notify and broken_now:   # new openings are in the 10 AM summary (#79); a file it can't read still pushes
         from core import push
-        push.send_to_all("DreamList", f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}.", "/dreamlist/")
+        push.send_to_all("DreamList", f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}.", "/dreamlist/discover")
     return done
 
 

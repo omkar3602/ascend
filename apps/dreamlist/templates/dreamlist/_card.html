@@ -46,7 +46,7 @@
     </form>
   </div>
   {%- if stage == 'saved' %}
-  <form class="kcard-delete" method="post" action="{{ url_for('dreamlist.delete', card_id=card.id) }}" data-confirm="Remove {{ p.title }} at {{ company }} from the board?">
+  <form class="kcard-delete" method="post" action="{{ url_for('dreamlist.delete', card_id=card.id) }}" data-confirm="Remove {{ p.title }} at {{ company }} from Applications?">
     <button class="btn-link small muted" type="submit">Not interested - remove</button>
   </form>
   {%- endif %}

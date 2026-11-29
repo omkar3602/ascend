@@ -30,7 +30,7 @@ sys.path.insert(0, ROOT)
 def seed():
     """A little of everything, so every page has something on it."""
     from apps.autoapply.models import Job
-    from apps.dreamlist import board, imports
+    from apps.dreamlist import board, discover as openings, imports
     from apps.leadpursuit.models import Contact, SearchRun
     from apps.leadpursuit.services import discover
     from apps.leadpursuit.services.import_sheet import Row
@@ -75,6 +75,9 @@ def seed():
         board.move(card, stage)
         if company == "Meta":   # old enough to be due a nudge
             card.status_changed_at = card.applied_at = datetime.utcnow() - timedelta(days=20)
+    for role, where, link in (("Software Engineer, New Grad", "San Francisco, CA", "https://jobs.example/dv/1"),
+                              ("Data Engineer I", "New York, NY", "https://jobs.example/dv/2"), ("Backend Engineer", "", "")):
+        openings.add("Databricks" if link else "Meta", role, where, link, datetime(today.year, today.month, today.day) if link else None, today)
     # AutoApply: jobs waiting in Swipe mode, and some history.
     for i, (title, company, status) in enumerate([
             ("Software Engineer I", "Affirm", "new"), ("Backend Engineer", "Ramp", "new"), ("Data Engineer", "Plaid", "new"),

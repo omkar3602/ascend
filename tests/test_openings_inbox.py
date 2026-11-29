@@ -1,4 +1,4 @@
-"""Red 1b (#40), done when: a day's Duet openings appear under To apply with no download or
+"""Red 1b (#40), done when: a day's Duet openings appear in Discover (#112; under To apply before) with no download or
 upload by you, with no duplicates."""
 import json
 import pathlib
@@ -6,9 +6,10 @@ import pathlib
 import pytest
 
 from app import create_app
-from apps.dreamlist import imports, inbox
+from apps.dreamlist import discover, imports, inbox
 from core import github_inbox, push
 from core.db import db
+from apps.dreamlist.models import DiscoveredOpening
 from core.models import Application
 from tests.dbutil import fresh_url
 
@@ -70,10 +71,11 @@ def pushes(monkeypatch):
 
 
 def saved():
-    return sorted((a.posting.company_name, a.posting.title) for a in Application.query.filter_by(channel="manual", status="saved"))
+    assert Application.query.count() == 0                                           # nothing in Applications until Keep
+    return sorted((o.company, o.role) for o in DiscoveredOpening.query)
 
 
-def test_a_days_openings_land_under_saved_once(app, repo, pushes):
+def test_a_days_openings_land_in_discover_once(app, repo, pushes):
     repo.put("2026-11-28.json", DAY, sha="a1")
     inbox.check()
     assert saved() == [("Databricks", "Software Engineer, Web Products"), ("Meta", "Data Engineer")]   # Stripe isn't a target
@@ -87,17 +89,20 @@ def test_a_days_openings_land_under_saved_once(app, repo, pushes):
     repo.put("2026-11-29.json", DAY, sha="b1")                                        # the next day lists them again
     inbox.check()
     assert len(saved()) == 3 and pushes == []                                       # no duplicates
-    assert "Duet's openings come in by themselves" in app.test_client().get("/dreamlist/").get_data(as_text=True)
+    assert [str(d) for d, _, _ in discover.days()] == ["2026-11-28"]                # the file's day; nothing new on the 29th
+    client = app.test_client()
+    assert "Duet's openings come in by themselves" in client.get("/dreamlist/discover").get_data(as_text=True)
+    assert "Duet's openings" not in client.get("/dreamlist/").get_data(as_text=True)
 
 
 def test_a_broken_file_is_flagged_until_fixed(app, repo, pushes):
     repo.put("2026-11-28.json", b"{not json", sha="bad")
     inbox.check()
-    assert saved() == [] and pushes == [("DreamList", "Couldn't read 2026-11-28.json.", "/dreamlist/")]
+    assert saved() == [] and pushes == [("DreamList", "Couldn't read 2026-11-28.json.", "/dreamlist/discover")]
     assert not inbox.status()["ok"] and "openings/2026-11-28.json" in inbox.status()["message"]
     inbox.check()
     assert len(pushes) == 1 and not inbox.status()["ok"]                             # one push, still flagged
-    assert "dl-inbox-bad" in app.test_client().get("/dreamlist/").get_data(as_text=True)
+    assert "dv-inbox-bad" in app.test_client().get("/dreamlist/discover").get_data(as_text=True)
     repo.put("2026-11-28.json", DAY, sha="fixed")
     inbox.check()
     assert inbox.status()["ok"] and len(saved()) == 2
@@ -109,7 +114,7 @@ def test_a_broken_file_is_flagged_until_fixed(app, repo, pushes):
 def test_off_without_a_repo_and_token(app, monkeypatch):
     monkeypatch.delenv("LEADS_INBOX_TOKEN", raising=False)
     assert inbox.check() == []
-    assert "dl-inbox" not in app.test_client().get("/dreamlist/").get_data(as_text=True)
+    assert "dv-inbox" not in app.test_client().get("/dreamlist/discover").get_data(as_text=True)
 
 
 def test_the_worker_reads_it_each_weekday_at_9_55(tmp_path, monkeypatch):
