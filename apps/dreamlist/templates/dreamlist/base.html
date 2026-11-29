@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('core.static', filename='base.css') }}">
   <link rel="stylesheet" href="{{ url_for('dreamlist.static', filename='dreamlist.css') }}">
   <link rel="stylesheet" href="{{ url_for('core.static', filename='kanban.css') }}">
+  <link rel="stylesheet" href="{{ url_for('core.static', filename='discover.css') }}">
 </head>
 <body>
 <div class="as-frame">
@@ -15,8 +16,8 @@
   <header class="topbar">
     <a class="brand as-with-logo" href="{{ url_for('dreamlist.index') }}">{{ shell.app_logo("dreamlist", 24) }}DreamList</a>
     <nav class="tabs">
-      <a class="tab-link {% if request.endpoint != 'dreamlist.import_openings' %}active{% endif %}" href="{{ url_for('dreamlist.index') }}">Board</a>
-      <a class="tab-link {% if request.endpoint == 'dreamlist.import_openings' %}active{% endif %}" href="{{ url_for('dreamlist.import_openings') }}">Import openings</a>
+      <a class="tab-link {% if request.endpoint != 'dreamlist.discover_page' %}active{% endif %}" href="{{ url_for('dreamlist.index') }}">Applications</a>
+      <a class="tab-link {% if request.endpoint == 'dreamlist.discover_page' %}active{% endif %}" href="{{ url_for('dreamlist.discover_page') }}">Discover</a>
     </nav>
   </header>
   <main class="content dl-content {% block content_class %}{% endblock %}">

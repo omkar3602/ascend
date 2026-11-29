@@ -156,7 +156,8 @@ def test_a_nudge_after_fourteen_quiet_days(client, app):
     db.session.commit()
     assert board.nudge_due(card)
     with app.test_request_context():
-        assert today.summary() == {"built": True, "to_apply": 0, "applied": 1, "nudges": 1, "url": "/dreamlist/"}
+        assert today.summary() == {"built": True, "to_review": 0, "discover_url": "/dreamlist/discover", "to_apply": 0,
+                                   "applied": 1, "nudges": 1, "url": "/dreamlist/"}
     assert "worth a nudge" in client.get(f"/dreamlist/cards/{card.id}").get_data(as_text=True)
 
 
@@ -222,11 +223,11 @@ def test_the_board_is_leadpursuits(client):
 
 def test_the_navbar_and_the_target_list_note(client):
     """#98: the suite's navbar with two tabs; the target-list note is on the Target companies page only."""
-    note = "AutoApply skips every company on your target list, so everything on this board was sent by you."
-    for path, active in (("/dreamlist/", "Board"), ("/dreamlist/targets", "Board"), ("/dreamlist/import", "Import openings")):
+    note = "AutoApply skips every company on your target list, so everything in Applications was sent by you."
+    for path, active in (("/dreamlist/", "Applications"), ("/dreamlist/targets", "Applications"), ("/dreamlist/discover", "Discover")):
         html = client.get(path).get_data(as_text=True)
         tabs = html[html.index('<nav class="tabs">'):].split("</nav>")[0]
-        assert tabs.count("<a ") == 2 and f'active" href="{"/dreamlist/import" if active != "Board" else "/dreamlist/"}">{active}<' in tabs, path
+        assert tabs.count("<a ") == 2 and f'active" href="{"/dreamlist/discover" if active == "Discover" else "/dreamlist/"}">{active}<' in tabs, path
     html = client.get("/dreamlist/").get_data(as_text=True)
     assert note not in html and "dl-info" not in html and "dl-banner" not in html
     head = html[html.index('class="tab-header board-header"'):]

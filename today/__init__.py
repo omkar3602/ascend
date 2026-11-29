@@ -52,6 +52,10 @@ def up_next(cards):
     for lead in leads.get("follow_ups", []):
         who = ", ".join(part for part in (lead["name"], lead["company"]) if part)
         rows.append(("Follow up", who, "leadpursuit", "LeadPursuit", lead["url"]))
+    dream = cards.get("dreamlist") or {}
+    if dream.get("to_review"):
+        n = dream["to_review"]
+        rows.append(("Review new openings", f"{n} waiting in Discover", "dreamlist", "DreamList", dream["discover_url"]))
     auto = cards.get("autoapply") or {}
     if auto.get("needs_you"):
         n = auto["needs_you"]
@@ -161,6 +165,8 @@ def daily_summary(cards):
         parts.append(_n(lp["follow_ups_due"], "follow-up"))
     if lp.get("to_review"):
         parts.append(_n(lp["to_review"], "new lead"))
+    if dl.get("to_review"):
+        parts.append(_n(dl["to_review"], "new opening"))
     if dl.get("to_apply"):
         parts.append(_n(dl["to_apply"], "role") + " to apply to")
     if dl.get("nudges"):

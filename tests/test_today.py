@@ -169,7 +169,7 @@ def test_dreamlist_is_the_board_since_red_2(client):
     resp = client.get("/dreamlist/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Applied by hand" in html and "Coming soon" not in html and 'href="/dreamlist/" aria-current="page"' in html
+    assert "<h1>Applications</h1>" in html and "Applied by hand" not in html and "Coming soon" not in html and 'href="/dreamlist/" aria-current="page"' in html
     assert "0 roles to apply to" in client.get("/").get_data(as_text=True)
 
 
