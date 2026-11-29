@@ -94,7 +94,7 @@ override for quick tests. The automated tests run against fake servers and never
 
 ### The hourly run
 
-`automation/auto_apply_schedule.py` is the clock (hourly, 6am-11pm New York, every day; a run missed while
+`automation/auto_apply_schedule.py` is the clock (hourly, 6am-11pm New York, Monday to Friday; a run missed while
 the Mac slept happens late, never not at all) and `automation/auto_apply_run.py` is one pass: every source's postings newest first (best match breaks ties); the rules in `automation/filters.py`; at most 10
 applications per run and 60 per day; never twice to the same job, and at most one application per company per New York day; one push per run. Two passes can't
 overlap (a lock shared with the manual tool). Every candidate and why it passed or was skipped is kept

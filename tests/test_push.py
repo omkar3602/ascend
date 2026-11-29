@@ -99,6 +99,17 @@ def test_a_daily_job_runs_once_a_day_even_across_restarts(app, tmp_path):
     assert runs == [1, 1]
 
 
+def test_a_weekday_job_skips_the_weekend_and_runs_on_monday(app, tmp_path):
+    """#109. A run missed on Friday (the Mac asleep) isn't made up on Saturday; Monday's comes as usual."""
+    runs = []
+    job = DailyJob("inbox", hour=9, minute=55, tz=NY, state_file=str(tmp_path / "s.json"), job=lambda: runs.append(1), weekdays_only=True)
+    assert job.tick(app, datetime(2026, 11, 26, 9, 55, tzinfo=NY))            # Thursday; Friday is slept through
+    for day, hour in ((28, 8), (28, 9), (28, 12), (29, 12), (29, 23)):        # Saturday and Sunday
+        assert not job.tick(app, datetime(2026, 11, day, hour, 58, tzinfo=NY))
+    assert not job.tick(app, datetime(2026, 11, 30, 9, 54, tzinfo=NY))
+    assert job.tick(app, datetime(2026, 11, 30, 9, 55, tzinfo=NY)) and len(runs) == 2
+
+
 def test_a_failing_job_still_counts_as_run(app, tmp_path):
     def boom():
         raise RuntimeError("push service down")

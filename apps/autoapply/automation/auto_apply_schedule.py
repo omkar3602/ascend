@@ -1,5 +1,5 @@
-"""When the auto-apply pass runs: hourly, 6am-11pm America/New_York, every day (widened 2026-11-25 so
-new postings are caught early; before that it was 9am-8pm weekdays).
+"""When the auto-apply pass runs: hourly, 6am-11pm America/New_York, Monday to Friday (#109;
+every day from 2026-11-25 to 2026-11-28, and 9am-8pm weekdays before that).
 
 What a pass does lives in automation/auto_apply_run.py; this file is only the clock.
 
@@ -26,7 +26,7 @@ from apps.autoapply.automation import auto_apply_run, schedule_state
 STATE_KEY = "auto_apply_last_fired_slot"
 
 SCHEDULE_TZ = ZoneInfo("America/New_York")
-SCHEDULE_DAYS = (0, 1, 2, 3, 4, 5, 6)               # Monday=0 ... Sunday=6
+SCHEDULE_DAYS = (0, 1, 2, 3, 4)                     # Monday=0 ... Friday=4 (#109)
 SCHEDULE_HOURS = tuple(range(6, 24))
 POLL_INTERVAL_S = 60
 

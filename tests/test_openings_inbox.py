@@ -112,22 +112,23 @@ def test_off_without_a_repo_and_token(app, monkeypatch):
     assert "dl-inbox" not in app.test_client().get("/dreamlist/").get_data(as_text=True)
 
 
-def test_the_worker_reads_it_daily_at_10(tmp_path, monkeypatch):
+def test_the_worker_reads_it_each_weekday_at_9_55(tmp_path, monkeypatch):
     from apps.autoapply import web as autoapply_web
     from apps.tailorkit.services import jobs as tailor_jobs
     from core.daily import DailyJob
-    started = []
+    started, weekdays = [], {}
     # No real background work in a test: stub every starter, as tests/test_worker.py does.
     for name in ("start_apply_worker", "start_auto_apply_schedule"):
         monkeypatch.setattr(autoapply_web, name, lambda app, name=name: started.append(name))
     monkeypatch.setattr(tailor_jobs, "start_runners", lambda app: started.append("tailoring runners"))
-    monkeypatch.setattr(DailyJob, "start", lambda self, app: started.append((self.name, self.hour, self.minute)))
+    monkeypatch.setattr(DailyJob, "start", lambda self, app: started.append((self.name, self.hour, self.minute)) or weekdays.update({self.name: self.weekdays_only}))
     monkeypatch.setenv("LEADS_INBOX_REPO", "omkar/ascend-inbox")
     monkeypatch.setenv("LEADS_INBOX_TOKEN", "token")
     url = {"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}
     create_app(url)
     assert ("openings inbox", 9, 55) not in started                                    # never the website
     create_app(url, background=True)
+    assert weekdays == {"leads inbox": True, "openings inbox": True, "daily summary": False, "dismissed cleanup": False}   # #109
     assert ("openings inbox", 9, 55) in started
     monkeypatch.setenv("LEADS_INBOX_AT", "10:30")
     assert github_inbox.check_time() == (10, 30)

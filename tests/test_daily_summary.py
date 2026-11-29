@@ -97,6 +97,28 @@ def test_the_worker_can_count_with_no_web_request(tmp_path, monkeypatch):
 
 
 
+@pytest.mark.parametrize("day, reads", [(27, True), (28, False), (29, False), (30, True)])   # Friday to Monday
+def test_on_a_weekend_the_summary_doesnt_read_duets_files(tmp_path, monkeypatch, day, reads):
+    """#109: it still sums up what's waiting."""
+    from datetime import datetime
+    from apps.dreamlist import inbox as openings_inbox
+    from apps.leadpursuit.services import inbox as leads_inbox
+    done = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, day, 10, 0, tzinfo=tz)
+    monkeypatch.setattr(today, "datetime", Clock)
+    monkeypatch.setattr(leads_inbox, "check", lambda: done.append("leads"))
+    monkeypatch.setattr(openings_inbox, "check", lambda: done.append("openings"))
+    monkeypatch.setattr(today, "_gather", lambda: done.append("count") or cards())
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
+    with app.app_context():
+        today.send_daily_summary()
+    assert done == (["leads", "openings"] if reads else []) + ["count"]
+
+
 def test_the_summary_reads_duets_files_first(tmp_path, monkeypatch):
     """If the Mac slept through 9:55 and 10:00, both jobs run on waking: the summary must still count Duet's files."""
     from apps.dreamlist import inbox as openings_inbox
@@ -105,6 +127,7 @@ def test_the_summary_reads_duets_files_first(tmp_path, monkeypatch):
     monkeypatch.setattr(leads_inbox, "check", lambda: order.append("leads"))
     monkeypatch.setattr(openings_inbox, "check", lambda: order.append("openings"))
     monkeypatch.setattr(today, "_gather", lambda: order.append("count") or cards())
+    monkeypatch.setattr("core.daily.is_weekday", lambda now: True)      # whatever day the tests run
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
     with app.app_context():
         today.send_daily_summary()
