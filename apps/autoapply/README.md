@@ -5,7 +5,7 @@ Part of [Ascend](../../README.md): its pages are under `/autoapply`, and setup, 
 It pulls new-grad job listings, lets you swipe through them, and applies through Tsenta: the jobs you
 pick, and (while **Apply for real** is on) the ones an hourly run finds and passes through its rules.
 
-https://github.com/user-attachments/assets/d7d61dc3-e2db-4225-a2be-a13617d25e09
+<img src="../../docs/images/swipe.gif" width="300" alt="Swiping a job left to pass and right to apply">
 
 **Stack:** Python · Flask · SQLAlchemy · Playwright · Tsenta's MCP server
 
