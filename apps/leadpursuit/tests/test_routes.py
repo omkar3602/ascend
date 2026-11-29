@@ -49,9 +49,9 @@ def test_ai_drafting_settings_and_resumes_are_gone(client, app):
             assert gone not in page, (url, gone)
 
 
-def test_everything_is_served_under_leads_without_a_prefix_middleware(app, client):
-    # Phase 1: one app serves LeadPursuit at /leads, so links and static files
-    # come out under /leads with no URL_PREFIX, and /leads/ still reaches the board.
+def test_everything_is_served_under_leadpursuit_without_a_prefix_middleware(app, client):
+    # One app serves LeadPursuit at /leadpursuit, so links and static files come out
+    # under it with no URL_PREFIX, and /leadpursuit/ still reaches the board.
     page = client.get("/leadpursuit")
     assert page.status_code == 200
     html = page.get_data(as_text=True)

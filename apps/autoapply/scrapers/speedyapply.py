@@ -25,7 +25,7 @@ REQUEST_TIMEOUT_S = 30
 
 
 def sync_jobs(app):
-    """Fetches NEW_GRAD_USA.md and upserts rows under 3 days old. Returns a
+    """Fetches NEW_GRAD_USA.md and upserts rows under 24 hours old. Returns a
     summary dict. Must be called inside an app context.
     """
     req = urllib.request.Request(cfg.SPEEDYAPPLY_USA_URL, headers={"User-Agent": "auto-apply"})

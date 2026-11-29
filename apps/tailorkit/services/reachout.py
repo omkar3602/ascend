@@ -4,9 +4,8 @@ yourself, then log it in LeadPursuit.
 
 The prompt is prompts/reachout.md, re-read on every call; git keeps each
 version, and each draft records the prompt's commit so reply rates per
-version come straight from LeadPursuit's history. Until that file exists (it
-starts from Omkar's Instagram prompt, read line by line first) the tab can't
-generate.
+version come straight from LeadPursuit's history. Without that file the tab
+can't generate.
 
 Facts come only from the base resume, never from a tailored one: a tailored
 resume may phrase work to fit a posting, and a recruiter shouldn't read a

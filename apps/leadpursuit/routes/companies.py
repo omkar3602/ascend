@@ -1,11 +1,11 @@
 """The company page: the people you know there (by stage, live like the
 board), what's happened with them, its roles, its import history, and
 merging. Since Phase 3 it also shows what the rest of the suite knows about
-the company: every posting, the applications sent (AutoApply's and, from red 2,
-DreamList's) and the resumes TailorKit tailored for it.
+the company: every posting, the applications sent (AutoApply's and DreamList's)
+and the resumes TailorKit tailored for it.
 
-Companies, contacts, and openings arrive from /import, Discover, or the
-leads board. This module only reads and acts on what those created.
+Companies, contacts, and openings arrive from Discover or the leads board. This
+module only reads and acts on what those created.
 """
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for

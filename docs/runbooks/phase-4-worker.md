@@ -1,5 +1,7 @@
 # Phase 4: start the worker
 
+**Done Nov 27, 2026.** "From now on" below still holds; the deploy steps are kept as a record. What has changed since: `DRY_RUN` is gone (#52; the worker's log says "Apply for real is off (report only…)" instead), and the two morning reminders became the 10 AM summary (#79).
+
 After the `phase-4-worker` PR is merged, and after Phase 3 is live (`docs/runbooks/phase-3-postgres.md`): the worker's queues are database rows.
 
 From Phase 4 on, Ascend is two launchd agents. `./ascend` installs and runs both:
@@ -7,7 +9,7 @@ From Phase 4 on, Ascend is two launchd agents. `./ascend` installs and runs both
 | Agent | Runs | Logs |
 | --- | --- | --- |
 | `com.ascend.server` | the website, `app.py` | `/tmp/ascend.log`, `/tmp/ascend.err.log` |
-| `com.ascend.worker` | `worker.py`: AutoApply's apply worker, daily reminder and hourly scheduler, LeadPursuit's 9 AM reminder, TailorKit's tailoring runs | `/tmp/ascend-worker.log`, `/tmp/ascend-worker.err.log` |
+| `com.ascend.worker` | `worker.py`: AutoApply's apply worker and hourly scheduler, Duet's two inboxes, the nightly clean-up of dismissed leads, the 10 AM summary, TailorKit's tailoring runs | `/tmp/ascend-worker.log`, `/tmp/ascend-worker.err.log` |
 
 Run outside 6 AM to 11 PM, after that hour's pass has finished. It takes a minute. The restart writes a second plist to `~/Library/LaunchAgents/com.ascend.worker.plist`.
 

@@ -4,7 +4,7 @@
 //    the full lead page they submit normally.
 //  - Cards move between columns by dragging the ⋮⋮ handle in their top-right
 //    corner (mouse or touch), or with the card's dropdown.
-//  - The board stays live: it polls /leads/live (which also moves due
+//  - The board stays live: it polls /leadpursuit/live (which also moves due
 //    follow-ups to Follow up) and swaps in fresh columns when anything
 //    changed - no page reload. It waits while you're in the middle of
 //    something (drawer open, a card form open or focused, a drag).

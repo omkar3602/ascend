@@ -1,6 +1,6 @@
-"""AutoApply inside Ascend: its pages (/swipe, /history, /jobs, /push,
-/settings), its static files at /static and its background threads. / is
-Today, the suite home (today/). Its tables are created and changed only by
+"""AutoApply inside Ascend: its pages under /autoapply (/autoapply/swipe, /jobs, /history
+and Swipe mode's own /settings), its static files at /autoapply/static and its background
+threads, which only the worker starts. Its tables are created and changed only by
 migrations/ (Flask-Migrate). The root app.py calls init_app()."""
 
 from datetime import timezone

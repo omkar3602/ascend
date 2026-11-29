@@ -121,7 +121,6 @@
             <div class="mini-run-head"><span>{{ 'Added by hand' if run.query_text == 'added by hand' else run.query_text }}</span></div>
             <div class="muted small">{{ run.started_at |leads_local_dt }}{% if run.contacts_found %} · {{ run.contacts_found }} {{ 'person' if run.contacts_found == 1 else 'people' }}{% endif %}{% if run.openings_found %} · {{ run.openings_found }} role{{ 's' if run.openings_found != 1 }}{% endif %}</div>
             {% if run.error_message %}<div class="error-msg">{{ run.error_message }}</div>{% endif %}
-            {% if run.step_log_lines %}<ul class="step-log">{% for line in run.step_log_lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
           </div>
           {% endfor %}
         </details>

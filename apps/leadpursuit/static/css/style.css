@@ -61,7 +61,7 @@ h1, h2, h3 { margin: 0; }
 
 /* A plain .btn (no -primary/-secondary) looks like a secondary one. */
 .btn:not(.btn-primary):not(.btn-danger) { background: var(--card); color: var(--text); border-color: var(--border-strong); }
-.btn-block { width: 100%; }
+
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 .btn.is-busy { position: relative; color: transparent; }
 .btn.is-busy::after {
@@ -84,16 +84,6 @@ h1, h2, h3 { margin: 0; }
   border: 1px solid var(--border);
   color: var(--muted);
 }
-.tag-dark { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
-.pill { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--hover); font-size: 13px; }
-
-.status-badge { display: inline-block; white-space: nowrap; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--hover); color: var(--text); text-transform: capitalize; }
-.status-draft { background: var(--c2-bg); }
-.status-sending, .status-running, .status-queued { background: var(--c5-bg); }
-.status-sent, .status-completed, .status-ok { background: var(--c0-bg); color: var(--success); }
-.status-completed_with_errors { background: var(--c4-bg); }
-.status-failed { background: var(--c1-bg); color: var(--error); }
-.status-passed { background: var(--hover); color: var(--muted); }
 
 .spinner {
   display: inline-block;
@@ -107,7 +97,6 @@ h1, h2, h3 { margin: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .error-msg { color: var(--error); font-size: 14px; padding: 10px 12px; background: var(--c1-bg); border: 1px solid var(--c1-border); border-radius: var(--btn-radius); margin: 8px 0; white-space: pre-wrap; }
-.empty-state { color: var(--muted); text-align: center; padding: 32px 16px; }
 
 .company { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .company-avatar {
@@ -129,14 +118,7 @@ h1, h2, h3 { margin: 0; }
 .history-table tr:last-child td { border-bottom: none; }
 .history-table.compact th, .history-table.compact td { padding: 8px 12px; }
 
-.filters { display: flex; gap: 8px; margin-bottom: 16px; }
-.filters select, .filters input { padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--btn-radius); font: inherit; background: var(--surface); }
-
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 12px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-.card-color-0 { background: var(--c0-bg); border-color: var(--c0-border); }
-.card-title { font-weight: 700; font-size: 16px; }
-.card-footer-inline { margin-top: auto; padding-top: 6px; }
 
 /* --- forms -------------------------------------------------------------- */
 .form-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 14px; }
@@ -156,32 +138,16 @@ h1, h2, h3 { margin: 0; }
 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; }
 
-.pane-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-
-/* --- search / confirm ---------------------------------------------------- */
-.search-page { max-width: 720px; margin: 24px auto; }
-.search-page h1 { font-size: 28px; margin-bottom: 8px; }
-.lede { color: var(--muted); font-size: 16px; line-height: 1.5; margin: 0 0 24px; }
-
 /* --- company detail ------------------------------------------------------ */
 .detail-page { max-width: 720px; }
-.detail-wide { max-width: 1000px; }
+
 .back-link { display: inline-block; color: var(--muted); text-decoration: none; margin-bottom: 12px; font-size: 14px; }
 .back-link:hover { color: var(--text); }
 .section-heading { font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin: 18px 0 8px; }
 
-.run-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 16px 18px; margin-bottom: 16px; }
-
 .run-highlight { border-color: var(--ink); }
-.run-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.run-title { font-weight: 700; font-size: 16px; }
 
-.step-log { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-
-/* --- settings ------------------------------------------------------------ */
-.card-grid-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-
-/* --- inbox ---------------------------------------------------------------- */
+/* --- lead pane ------------------------------------------------------------ */
 
 .pane { max-width: 760px; }
 
@@ -189,50 +155,22 @@ h1, h2, h3 { margin: 0; }
 .pane-to { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .pane-name { font-weight: 700; font-size: 16px; }
 
-/* --- phone -------------------------------------------------------------- */
-@media (max-width: 900px) {
-  /* Rows size to content; spare height must not be shared out to the folder strip. */
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-}
-
 @media (max-width: 640px) {
   .topbar { gap: 12px; padding: 12px 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .topbar::-webkit-scrollbar { display: none; }
   .tab-link { padding: 6px 10px; font-size: 14px; }
   .content { padding: 16px 16px 48px; }
-  
+
   .tab-header { flex-direction: column; }
   .history-table { display: block; overflow-x: auto; }
-    .search-page h1 { font-size: 24px; }
+
     .pane-header { flex-direction: column; }
-  
-  .pane-actions .btn { flex: 1; }
-  
-  
 }
 
-/* --- v2: recruiter + role selection ------------------------------------- */
+/* --- add-a-role box ----------------------------------------------------- */
 
 .add-role-box { margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--card-radius); }
 .add-role-box summary { cursor: pointer; font-weight: 600; }
-
-.chip-list { display: flex; gap: 6px; flex-wrap: wrap; }
 
 /* --- import ---------------------------------------------------------------- */
 .import-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 18px; margin-bottom: 20px; }
@@ -262,18 +200,10 @@ h1, h2, h3 { margin: 0; }
 .file-field::file-selector-button:hover { background: var(--hover); }
 .or-line { text-align: center; margin: 4px 0 10px; }
 
-/* --- v4: no-reveal recruiter table --------------------------------------- */
-
 /* --- leads board (kanban) ---------------------------------------------- */
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
 .tag-good { background: var(--c0-bg); border-color: var(--c0-border); color: var(--success); }
-.lead-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-.lead-card { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); }
-.lead-main { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
-.lead-text { min-width: 0; }
-.lead-name { font-weight: 600; }
-.lead-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lead-actions form { margin: 0; }
+
 .tab-icon { display: none; }
 
 /* The suite's bottom bar (core/static/shell.css) is the phone nav, so the
@@ -294,82 +224,53 @@ h1, h2, h3 { margin: 0; }
   .tab-header .btn { align-self: stretch; }
   h1 { font-size: 22px; }
 
-  .lead-card { flex-direction: column; align-items: stretch; }
-  .lead-actions .btn { width: 100%; }
-  
-  
-  /* One column per screen, swipe sideways; a sliver of the next one shows. */
-
   /* Wide tables become stacked cards instead of sideways scrolling. */
   .history-table, .history-table tbody, .history-table tr, .history-table td { display: block; width: 100%; }
   .history-table thead { display: none; }
   .history-table tr { padding: 10px 12px; border-bottom: 1px solid var(--border); }
   .history-table td { border: none; padding: 2px 0; }
-  
-  
-  
-  
-  
-  
-  
-  .pane-actions .btn { flex: 1 1 100%; }
+
   .form-grid { grid-template-columns: 1fr; }
-  .run-section { padding: 14px; }
-  .search-page { margin: 8px auto; }
-  
 }
 
-/* --- find startups / need email ------------------------------------------ */
-.startup-filters { flex-wrap: wrap; }
-.startup-filters input[type="search"] { flex: 1 1 240px; }
-.startup-pitch { margin: 2px 0; }
-.lead-card .lead-sub a { color: var(--text); }
+/* --- add-a-person form -------------------------------------------------- */
+
 .email-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .email-form input { font: inherit; padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: var(--btn-radius); background: var(--surface); min-width: 0; }
 .email-form input[name="name"] { width: 140px; }
 .email-form input[name="email"] { width: 200px; }
 @media (max-width: 640px) {
-  .startup-filters > * { flex: 1 1 100%; }
   .email-form { flex-direction: column; align-items: stretch; }
   .email-form input[name="name"], .email-form input[name="email"] { width: 100%; }
 }
 
 /* --- tags, badges and status ----------------------------------------- */
-.tag-dark { background: var(--hover); color: var(--text); border-color: var(--border-strong); }
+
 .tag { background: var(--card); border-color: var(--border-strong); color: var(--muted); }
-.pill { background: var(--hover); color: var(--text); }
-.status-badge { background: var(--hover); color: var(--text); font-weight: 500; }
-.status-sent, .status-completed, .status-ok { color: var(--success); }
-.status-draft { color: #D69E2E; }
-.status-sending, .status-running, .status-queued { color: var(--as-accent-text); }
-.status-completed_with_errors { color: var(--warn); }
-.status-passed { background: var(--hover); color: var(--muted); }
+
 .company-avatar { background: var(--border-strong); color: var(--text); }
 code { background: var(--hover); }
 
-.history-table, .run-section, .import-form, .card, .lead-card { background: var(--surface); border-color: var(--border); }
+.history-table, .import-form, .card { background: var(--surface); border-color: var(--border); }
 .history-table th { color: var(--faint); }
 
 .run-highlight { border-color: var(--ink); }
 .add-role-box { border-color: var(--border-strong); }
 
-.form-field input, .form-field textarea, .form-field select, .filters select, .filters input, .email-form input {
+.form-field input, .form-field textarea, .form-field select, .email-form input {
   background: var(--card); border-color: var(--border-strong); color: var(--text);
 }
-.form-field input:focus, .form-field textarea:focus, .filters input:focus, .email-form input:focus { outline: 2px solid var(--ink); outline-offset: -1px; border-color: var(--ink); }
+.form-field input:focus, .form-field textarea:focus, .email-form input:focus { outline: 2px solid var(--ink); outline-offset: -1px; border-color: var(--ink); }
 input[type="file"] { color: var(--muted); }
 input[type="file"]::file-selector-button, .file-field::file-selector-button { font: inherit; padding: 7px 12px; margin-right: 10px; border-radius: var(--btn-radius); border: 1px solid var(--border-strong); cursor: pointer; background: var(--card); border-color: var(--border-strong); color: var(--text); }
 .toast { background: var(--hover); color: var(--text); border: 1px solid var(--border-strong); }
 .toast.toast-error { background: var(--error); color: var(--on-ink); }
 
-/* inbox */
-
 /* kanban, Linear-style */
 .tag-warn { background: var(--c4-bg); border-color: var(--c4-border); color: var(--warn); }
 .tag-good { background: var(--c0-bg); border-color: var(--c0-border); color: var(--success); }
 
-
-/* --- leads board: add menu, bulk draft, review drawer ------------------- */
+/* --- leads board: the drawer -------------------------------------------- */
 
 .drawer { position: fixed; inset: 0; z-index: 60; }
 .drawer[hidden] { display: none; }
@@ -387,11 +288,6 @@ body.drawer-open { overflow: hidden; }
   .drawer-bar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }  /* below the iPhone's clock (#61) */
   .drawer-body { padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
 }
-
-.tag-bad { background: var(--c1-bg); border-color: var(--c1-border); color: var(--error); }
-
-
-/* --- resume library ------------------------------------------------------ */
 
 /* --- lead tracking -------------------------------------------------------- */
 .tag-via { text-decoration: none; }
@@ -472,8 +368,6 @@ body.drawer-open { overflow: hidden; }
 .mini-run { padding: 8px 0; border-top: 1px solid var(--border); display: grid; gap: 3px; }
 .mini-run-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
 
-.mini-run .step-log { margin: 4px 0 0; font-size: 12px; }
-
 /* The company page's suite sections (Phase 3): applications and tailored resumes. */
 .suite-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .suite-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); }
@@ -493,7 +387,6 @@ body.drawer-open { overflow: hidden; }
   .person-side .kcard-stage { flex: 1; }
   .person-side .kcard-stage select { width: 100%; }
   .inline-add-form { position: fixed; left: 16px; right: 16px; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); width: auto; z-index: 55; }  /* above the suite bar */
-  
 }
 .section-actions { display: flex; align-items: center; gap: 8px; }
 .section-actions > .btn { padding: 6px 12px; font-size: 13px; }
@@ -507,9 +400,6 @@ body.drawer-open { overflow: hidden; }
 .timeline-edit-form { display: grid; gap: 6px; margin-top: 6px; min-width: 240px; }
 .timeline-edit-form textarea { width: 100%; }
 .timeline-edit-form .btn { justify-self: start; padding: 5px 12px; font-size: 13px; }
-/* Person cards: the person leads, the company is the secondary line. */
-
-/* Clear all in the To reach out column header; each card's remove link reuses .btn-link like the company cards. */
 
 /* Discover (yellow 1), as in docs/design/mockups/*-discover-*: a table on
    laptops, a card per lead on phones. */

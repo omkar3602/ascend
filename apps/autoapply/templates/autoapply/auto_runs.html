@@ -1,7 +1,7 @@
 {% extends "autoapply/base.html" %}
 {% block title %}Hourly runs · AutoApply{% endblock %}
-{#- Laid out as docs/design/mockups/*-autoapply-*, with existing data only (Phase 1c adds no features):
-    no Pause or Run now buttons, and no never-apply list until red 1. -#}
+{#- Laid out as docs/design/mockups/*-autoapply-*, with existing data only (Phase 1c added no features):
+    no Pause or Run now buttons (the switches are on Settings, #52) and no never-apply card. -#}
 {% block content %}
 <div class="runs-page">
   <header class="runs-head">
@@ -14,7 +14,7 @@
 
   <div class="runs-stats">
     <div class="runs-stat runs-stat-hero">
-      <span class="runs-stat-label">{% if summary.dry_run %}Dry run: nothing is applied{% else %}Live: DRY_RUN off{% endif %}</span>
+      <span class="runs-stat-label">{% if summary.dry_run %}Dry run: nothing is applied{% else %}Live: Apply for real is on{% endif %}</span>
       <span class="runs-stat-value">{{ summary.applied_today }} of {{ summary.daily_cap }}</span>
       <span class="runs-stat-detail">applied today</span>
     </div>

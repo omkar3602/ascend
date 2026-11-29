@@ -76,7 +76,7 @@ def test_downgrade_to_nothing_and_back(app, url):
 def test_status_says_when_the_database_is_behind(app, caplog):
     caplog.set_level(logging.WARNING)
     current, head = migrations.status(app)
-    assert current is None and head == "0007_dreamlist_stages"
+    assert current is None and head == "0008_drop_run_leftovers"
     assert migrations.warn_if_behind(app) is True
     assert "run ./ascend migrate" in caplog.text
     caplog.clear()
@@ -86,7 +86,7 @@ def test_status_says_when_the_database_is_behind(app, caplog):
 
 
 def _env(tmp_path, url):
-    return {**os.environ, "DRY_RUN": "true", "DATABASE_URL": url,
+    return {**os.environ, "DATABASE_URL": url,
             "AUTOAPPLY_INSTANCE_DIR": str(tmp_path / "autoapply"),
             "LEADPURSUIT_INSTANCE_DIR": str(tmp_path / "leadpursuit"),
             "TAILORKIT_INSTANCE_DIR": str(tmp_path / "tailorkit")}
@@ -94,7 +94,6 @@ def _env(tmp_path, url):
 
 def test_flask_db_upgrade_builds_the_schema_on_a_fresh_machine(tmp_path, url):
     env = _env(tmp_path, url)
-    env.pop("AUTOAPPLY_NO_BACKGROUND", None)  # the CLI must not start threads even without it
     done = subprocess.run([sys.executable, "-m", "flask", "--app", "app", "db", "upgrade"],
                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
@@ -176,4 +175,29 @@ def test_0007_folds_dreamlists_seven_stages_into_five(app):
         assert run("SELECT text FROM application_activities").scalar() == "Saved → Tailoring"
         db.session.commit()
         flask_migrate.downgrade(revision="0006_inbox_files")   # nothing to undo, and it doesn't fail
+        flask_migrate.upgrade()
+
+
+def test_0008_drops_two_unused_columns_and_keeps_every_run(app):
+    """#82: drafts_created and step_log go; the runs, and the people who point at them, stay."""
+    import sqlalchemy as sa
+    from core.db import db
+    with app.app_context():
+        flask_migrate.upgrade(revision="0007_dreamlist_stages")
+        run = lambda sql: db.session.execute(sa.text(sql))
+        columns = lambda: {c["name"] for c in inspect(db.engine).get_columns("search_runs")}
+        run("INSERT INTO companies (id, name, normalized_name, on_leads_board, is_target, created_at, updated_at) VALUES (1, 'Acme', 'acme', TRUE, FALSE, '2026-11-27 10:00:00', '2026-11-27 10:00:00')")
+        run("INSERT INTO search_runs (id, company_id, kind, query_text, status, started_at, contacts_found, emails_found, openings_found, drafts_created) "
+            "VALUES (7, 1, 'import', 'leads.xlsx', 'completed', '2026-11-27 10:00:00', 1, 1, 0, 0)")
+        run("INSERT INTO contacts (id, company_id, first_surfaced_run_id, dedupe_key, full_name, created_at, stage, reached_out_by) "
+            "VALUES (3, 1, 7, 'name:jane', 'Jane', '2026-11-27 10:00:00', 'reach', 'you')")
+        db.session.commit()
+        flask_migrate.upgrade()
+        assert not {"drafts_created", "step_log"} & columns()
+        assert run("SELECT r.query_text, c.full_name FROM search_runs r JOIN contacts c ON c.first_surfaced_run_id = r.id").fetchall() == [("leads.xlsx", "Jane")]
+        db.session.commit()
+        flask_migrate.downgrade(revision="0007_dreamlist_stages")
+        assert {"drafts_created", "step_log"} <= columns()
+        assert run("SELECT drafts_created, step_log FROM search_runs").fetchall() == [(0, None)]
+        db.session.commit()
         flask_migrate.upgrade()

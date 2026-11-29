@@ -32,7 +32,6 @@ from datetime import date, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-os.environ.setdefault("AUTOAPPLY_NO_BACKGROUND", "1")
 
 from sqlalchemy import Boolean, Date, DateTime, func, insert, select, text  # noqa: E402
 
@@ -60,10 +59,16 @@ def _read(path, table):
         conn.close()
 
 
+# Dropped since (0008): the old files still have them, always empty.
+DROPPED = {("search_runs", "drafts_created"), ("search_runs", "step_log")}
+
+
 def _convert(table, row):
     """SQLite keeps datetimes as text and booleans as 0/1; give the target real values."""
     out = {}
     for name, value in row.items():
+        if (table.name, name) in DROPPED:
+            continue
         column = table.c.get(name)
         if column is None:
             raise KeyError(f"{table.name}.{name} has no column in the new schema")

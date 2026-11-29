@@ -7,9 +7,8 @@ from apps.autoapply.db import db
 from apps.autoapply.models import Job
 
 # Narrowed from 3 days to 1 (2026-10-19) - keep anything under 24 elapsed
-# hours. Applies site-wide, across all 5 sources' sync/browse tabs; the
-# auto-apply scheduler's own 48h window (automation/auto_apply_schedule.py)
-# no longer needs to be stricter than this to stay meaningfully tighter.
+# hours. Applies site-wide, across all 4 sources' sync/browse tabs. The hourly
+# run's own limit is tighter: 3 hours (automation/filters.py, MAX_AGE).
 MAX_JOB_AGE_SECONDS = 1 * 86400
 
 
@@ -19,8 +18,8 @@ def is_recent(seconds_old):
 
 def title_is_relevant(title):
     """True if `title` matches one of our target roles (config.
-    RELEVANT_TITLE_KEYWORDS - the same list automation/auto_apply_schedule.py
-    filters on for auto-apply). Sources whose own feed isn't title-scoped -
+    RELEVANT_TITLE_KEYWORDS; the hourly run has its own, longer list in
+    automation/filters.py). Sources whose own feed isn't title-scoped -
     zapplyjobs covers every early-career field, not just tech - use this at
     discovery time so the swipe/browse tabs don't fill up with irrelevant
     jobs either, not just auto-apply.

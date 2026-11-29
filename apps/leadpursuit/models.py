@@ -13,7 +13,8 @@ RUN_FAILED = "failed"
 RUN_ACTIVE_STATUSES = (RUN_QUEUED, RUN_RUNNING)
 
 
-# Lead stages, in board order. Set by hand - nothing moves a lead on its own.
+# Lead stages, in board order. Set by hand, except that logging a message moves the
+# lead along and a due Contacted lead moves to Follow up (services/follow_ups.py).
 STAGES = [
     ("reach", "To reach out", "People and companies you haven't contacted yet."),
     ("contacted", "Contacted", "You've reached out - waiting to hear back."),
@@ -60,13 +61,8 @@ class SearchRun(db.Model):
     contacts_found = db.Column(db.Integer, default=0, nullable=False)
     emails_found = db.Column(db.Integer, default=0, nullable=False)
     openings_found = db.Column(db.Integer, default=0, nullable=False)
-    drafts_created = db.Column(db.Integer, default=0, nullable=False)
     # Fatal error only - the reason a run went to "failed".
     error_message = db.Column(db.Text)
-    # Newline-joined notes about steps that degraded rather than aborted
-    # ("Hunter lookup failed for Jane Doe: 429"). Non-empty => the run ends
-    # as completed_with_errors so it's visibly imperfect on the company page.
-    step_log = db.Column(db.Text)
 
     # Adds company.runs (newest first) to the shared Company.
     company = db.relationship(Company, backref=db.backref("runs", order_by="desc(SearchRun.started_at)"))
@@ -79,17 +75,11 @@ class SearchRun(db.Model):
     def is_import(self):
         return self.kind == "import"
 
-    @property
-    def step_log_lines(self):
-        return [line for line in (self.step_log or "").splitlines() if line.strip()]
-
-    def append_step_log(self, line):
-        self.step_log = f"{self.step_log}\n{line}" if self.step_log else line
 
 class Contact(db.Model):
     __tablename__ = "contacts"
     # The same recruiter imported twice is the same row both times.
-    # dedupe_key is "email:<address>".
+    # dedupe_key is "email:<address>", else "linkedin:<url>", else "name:<name>".
     __table_args__ = (
         db.UniqueConstraint("company_id", "dedupe_key", name="uq_contact_company_dedupe_key"),
     )
@@ -114,7 +104,7 @@ class Contact(db.Model):
     email_source = db.Column(db.String(20))  # "import" | "manual"
     email_status = db.Column(db.String(30))  # "provided"
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    # --- lead tracking (all set by hand) ---
+    # --- lead tracking (the dates follow the history) ---
     stage = db.Column(db.String(20), nullable=False, default=STAGE_REACH, server_default=STAGE_REACH, index=True)
     via = db.Column(db.String(10))  # linkedin | email | both; None = worked out from what's on file
     reached_out_by = db.Column(db.String(10), nullable=False, default="you", server_default="you")

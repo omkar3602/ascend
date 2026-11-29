@@ -6,7 +6,7 @@ publishes a structured `listings.json` on the `dev` branch that already has
 everything we need, including the real employer application URL directly in
 `url` - no login, no scraping, no click-through required.
 
-Only pulls postings 0-2 days old (`common.is_recent`, using the exact
+Only pulls postings under 24 hours old (`common.is_recent`, using the exact
 `date_posted` unix timestamp) - the full active set is ~3,100 listings across
 every category, most of which are stale for a "what's new today" tab.
 """
@@ -69,9 +69,8 @@ def sync_jobs(app):
 
             # Commit per job instead of once at the end: fetch_description
             # above opens the real posting in a browser tab, so one
-            # transaction around the whole run would hold SQLite's write lock
-            # for the entire sync (~12 min on a cold backfill) and lock out
-            # the apply worker.
+            # transaction around the whole run would stay open, holding its row
+            # locks, for the entire sync (~12 min on a cold backfill).
             db.session.commit()
     return {"created": created, "updated": updated, "skipped": skipped, "too_old": too_old}
 

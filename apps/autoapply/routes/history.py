@@ -38,7 +38,7 @@ def history():
 
 @history_bp.get("/auto")
 def auto_history():
-    """Jobs automation/auto_apply_schedule.py queued, as opposed to a
+    """Jobs the hourly run (automation/auto_apply_run.py) applied to, as opposed to a
     manual swipe-right/Apply click (Job.applied_via - only set going
     forward from when that column was added, so applies from before then
     won't show up here even if they actually came from the scheduler).

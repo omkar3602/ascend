@@ -2,8 +2,8 @@
 
 It checks every minute instead of sleeping until the target time: a Mac that
 sleeps through the moment can leave a long sleep() hanging, so the job would
-silently vanish (AutoApply's reminder learned this; see
-apps/autoapply/automation/reminders.py). Checking each minute self-heals: the
+silently vanish (AutoApply learned this; see
+apps/autoapply/automation/auto_apply_schedule.py). Checking each minute self-heals: the
 job runs late, never not at all. The day it last ran is saved to a JSON file
 before the job runs, so a restart or a failing job never makes it run twice.
 """

@@ -2,6 +2,8 @@
 
 ## Verdict: one application that feels like a suite
 
+Written Nov 26, before the merge ("today" below is then). It was built this way, except that each app still calls its own outside services (AutoApply Tsenta, TailorKit Azure), `prompts/` stayed in `apps/tailorkit/`, and the worker is `worker.py` rather than a `workers/` folder.
+
 Yes, make it a suite called Ascend, and ship it as one application: a modular monolith with the apps in one menu and one shared core underneath. You already have the suite feel: three apps on one Tailscale hostname at `/`, `/leads` and `/resume`. What's missing is the shared part underneath.
 
 - **The value is in the links between apps.** A company should show its leads, openings, tailored resumes and applications together. Today that would take three databases and a resume folder, with company names spelled differently in each.

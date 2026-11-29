@@ -140,7 +140,7 @@ def test_keep_selected_adds_one_upload_together(client, app):
     stripe_ids = [c.id for c in Candidate.query.filter_by(company="Stripe")]
     decide(client, "keep-selected", stripe_ids)
     stripe = Company.query.filter_by(normalized_name="stripe").one()
-    assert SearchRun.query.filter_by(company_id=stripe.id).count() == 1        # one import, as /import made
+    assert SearchRun.query.filter_by(company_id=stripe.id).count() == 1        # one import
     assert JobOpening.query.filter_by(company_id=stripe.id).count() == 1
     assert sorted(c.full_name for c in Contact.query) == ["Jane Doe", "Sam Roe"]
     assert Candidate.query.filter_by(company="Cova").one().status == "pending"

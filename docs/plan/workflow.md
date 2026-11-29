@@ -4,7 +4,7 @@ Nov 26, 2026 · @Omkar Jahagirdar
 
 ## Original drawing
 
-The hand-drawn daily workflow this doc is based on. The tables below use the drawing's names; see Name changes for the final app names.
+The hand-drawn daily workflow this doc is based on. The tables below use the drawing's names; see Name changes for the final app names. The lanes describe the drawing; what runs now is in `docs/automations.md`.
 
 &#91;image: Hand-drawn daily workflow: Auto-Apply to Tsenta hourly; Claude Artifact to Leads Tracker to Reachout; Openings Scraper to Applications Tracker to Manual Apply; Resume Tailor and Reachout Generator; notes yellow 1, red 1 to 3, and item 4\]
 
@@ -35,20 +35,20 @@ Three lanes run every day: an hourly auto-apply lane, an outreach lane and a man
 
 | Component | Built by | Marker | Feeds into | Link |
 | --- | --- | --- | --- | --- |
-| Auto-Apply | In-house |  | Tsenta, hourly 6 AM to 11 PM | [github.com/omkar3602/auto-apply](https://github.com/omkar3602/auto-apply) |
+| Auto-Apply | In-house |  | Tsenta, hourly 6 AM to 11 PM | `apps/autoapply` (was [auto-apply](https://github.com/omkar3602/auto-apply)) |
 | Tsenta | Third-party |  | Sends tailored applications | [tsenta.com](https://tsenta.com) |
 | Claude Artifact | Claude Duet | Yellow star, 1 | Leads Tracker (Excel file) | [NYC Startup Leads](https://claude.ai/artifact/TWWsVGSSjccsBWrj3vRfZ7) (Actual LinkedIn links are not added to the artifact due to guardrails, so Claude generates a file every day with the links in the chat) |
-| Leads Tracker | In-house |  | Reachout | [github.com/omkar3602/](https://github.com/omkar3602/leads-tracker)[leads-tracker](https://github.com/omkar3602/leads-tracker) |
-| Reachout Generator | In-house, Azure API | Red star, 3 | Reachout | TO START |
-| Resume Tailor | In-house, Azure API |  | Reachout and Manual Apply | [github.com/omkar3602/resume-tailor](https://github.com/omkar3602/resume-tailor) |
-| Openings Scraper | Claude Duet (maybe) | Red star, 1 | Manual Application Tracker (Excel file) | TO START |
-| Manual Application Tracker | In-house | Red star, 2 | Manual Apply | TO START |
+| Leads Tracker | In-house |  | Reachout | `apps/leadpursuit` (was [leads-tracker](https://github.com/omkar3602/leads-tracker)) |
+| Reachout Generator | In-house, Azure API | Red star, 3 | Reachout | Built: TailorKit's Reachout tab |
+| Resume Tailor | In-house, Azure API |  | Reachout and Manual Apply | `apps/tailorkit` (was [resume-tailor](https://github.com/omkar3602/resume-tailor)) |
+| Openings Scraper | Claude Duet | Red star, 1 | Manual Application Tracker (a daily JSON file) | Built: Duet's openings (Red 1b) |
+| Manual Application Tracker | In-house | Red star, 2 | Manual Apply | Built: DreamList |
 
 ## Name changes
 
-The drawing's boxes become four apps in one suite, Ascend, with final names (agreed Nov 26, 2026).
+The drawing's boxes become four apps in one suite, Ascend, with final names (agreed Nov 26, 2026). As built they share one repo (`ascend`) and one script (`./ascend`), each in `apps/<name>`.
 
-| In the drawing | Final app | Repo and script | What changes |
+| In the drawing | Final app | Name in the plan | What changes |
 | --- | --- | --- | --- |
 | Auto-Apply | AutoApply | `autoapply`, `./autoapply` | Nothing; target companies go on its never-apply list |
 | Leads Tracker, Claude Artifact intake | LeadPursuit | `leadpursuit`, `./leadpursuit` | Renamed from leads-tracker (script `./emailsender`); adds the Discover stage |
@@ -63,9 +63,9 @@ Yellow 1 and red 1 are one job done in order: move the Claude artifact into Lead
 | Marker | Note as written | Applies to | What it means | Status |
 | --- | --- | --- | --- | --- |
 | Yellow 1 | "Can ask Claude to maybe add to my website. Maybe add new stage to LEADS TRACKER." | Claude Artifact | Bring the daily lead artifact into your website as a new stage of Leads Tracker | Built Nov 26: the Discover tab in LeadPursuit |
-| Red 1 | "Let's do yellow 1 first and use similar architecture." | Openings Scraper | Ship yellow 1 first, then bring openings into DreamList the same way, as an .xlsx import with no scraper for now, for target companies applied to by hand | Not started |
-| Red 2 | "Todo: make like the LEADS TRACKER." | Manual Application Tracker | A board for applications you submit by hand, built like the Leads Tracker and kept apart from automated applications | Not started |
-| Red 3 | "Use the Claude prompt (found on Instagram)." | Reachout Generator | Generate messages from that prompt | Not started |
+| Red 1 | "Let's do yellow 1 first and use similar architecture." | Openings Scraper | Ship yellow 1 first, then bring openings into DreamList the same way, as an .xlsx import with no scraper for now, for target companies applied to by hand | Built Nov 27; Duet's openings come in by themselves since Nov 28 (Red 1b) |
+| Red 2 | "Todo: make like the LEADS TRACKER." | Manual Application Tracker | A board for applications you submit by hand, built like the Leads Tracker and kept apart from automated applications | Built Nov 27: DreamList |
+| Red 3 | "Use the Claude prompt (found on Instagram)." | Reachout Generator | Generate messages from that prompt | Built Nov 27: TailorKit's Reachout tab |
 | 4 | "Login feature and BYOK (bring your own key). Only after thorough testing." | Whole suite | User accounts plus users' own LLM keys, gated on testing | Not started |
 
 The Build plan tab covers how to implement each row. The Suite decision tab answers whether this should become one app or several, and the Migration plan tab covers merging them.

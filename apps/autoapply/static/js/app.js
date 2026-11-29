@@ -143,7 +143,7 @@
     });
   }
 
-  // Gear-icon settings panel (every page, top nav) - keyboard mode and
+  // The sliders icon's panel (Swipe mode only) - keyboard mode and
   // which sources feed swipe mode. Persisted server-side (routes/
   // settings.py) rather than localStorage: this app is used from more
   // than one device (laptop, phone over tailscale), and a preference set

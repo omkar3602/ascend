@@ -1,4 +1,4 @@
-"""The three model calls (read a base resume, tailor, shorten) and the
+"""The Resume tab's three model calls (read a base resume, tailor, shorten) and the
 one-page loop that ties tailoring to the Word/PDF render.
 
 Prompts live in prompts/*.md and are re-read on every call.

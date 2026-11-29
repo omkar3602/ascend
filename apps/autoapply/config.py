@@ -19,8 +19,8 @@ SIMPLIFY_LISTINGS_URL = "https://raw.githubusercontent.com/SimplifyJobs/New-Grad
 
 # Shared target-role keyword list: a job's title must contain one of these
 # phrases (case-insensitive) to count as relevant. Used by
-# scrapers/common.title_is_relevant (scrape-time filtering) and
-# automation/auto_apply_schedule.py (the scheduler's own selection filter).
+# scrapers/common.title_is_relevant (scrape-time filtering, zapplyjobs only);
+# the hourly run's own title rule is in automation/filters.py.
 # Originally scoped to Dice's own search (removed 2026-10-26 - its real
 # apply success rate never recovered from 0/154, even after building and
 # fixing a logged-in redirect resolver: only ~1 in 6 postings had an
@@ -62,7 +62,7 @@ SPEEDYAPPLY_USA_URL = "https://raw.githubusercontent.com/speedyapply/2027-AI-Col
 
 # --- auto-apply through Tsenta's MCP server (see automation/tsenta_mcp.py) ---
 TSENTA_MCP_URL = os.environ.get("TSENTA_MCP_URL", "https://api.autojobs.me/api/v1/mcp")
-# The one-time browser login (tools/tsenta_login.py) stores the OAuth tokens here.
+# The one-time browser login (apps/autoapply/tools/tsenta_login.py) stores the OAuth tokens here.
 # instance/ is git-ignored, so no token ever lands in the repo.
 TSENTA_OAUTH_FILE = os.path.join(INSTANCE_DIR, "tsenta_oauth.json")
 

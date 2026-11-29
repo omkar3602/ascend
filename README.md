@@ -1,18 +1,18 @@
 # Ascend
 
-Omkar's job-search suite: four apps in one Flask process, on one port, behind one Tailscale HTTPS address.
+Omkar's job-search suite: four apps in one Flask app on one port (the website, plus a worker for background work), behind one Tailscale HTTPS address.
 
 | App | Path | Folder | Data |
 |---|---|---|---|
 | Today | `/` | `today/` | none: the suite home reads each app's `apps/<app>/today.py` summary and writes nothing |
-| AutoApply | `/swipe`, `/history`, … | `apps/autoapply` | `apps/autoapply/instance/jobs.db`, `tsenta_oauth.json`, VAPID key; `apps/autoapply/browser_profiles/` |
-| LeadPursuit | `/leads` | `apps/leadpursuit` | `apps/leadpursuit/instance/emailsender.db` |
-| TailorKit | `/resume` | `apps/tailorkit` | `apps/tailorkit/instance/` (base resume, one folder per run) |
-| DreamList | `/dream` | `apps/dreamlist` | a placeholder page until Phase 5 |
+| AutoApply | `/autoapply` | `apps/autoapply` | the database; `apps/autoapply/instance/` (`tsenta_oauth.json`, VAPID key); `apps/autoapply/browser_profiles/` |
+| LeadPursuit | `/leadpursuit` | `apps/leadpursuit` | the database; `apps/leadpursuit/instance/` (its daily jobs' and inbox's last run) |
+| TailorKit | `/tailorkit` | `apps/tailorkit` | the database; `apps/tailorkit/instance/` (base resume, one folder per run) |
+| DreamList | `/dreamlist` | `apps/dreamlist` | the database |
 
-- `app.py`: the one app factory. Each app's `web.py` has an `init_app()`; both SQLite files are Flask-SQLAlchemy binds (`autoapply`, `leadpursuit`) on one `db` in `core/db.py`.
-- `core/`: code every app may use: the shared `db`, migrations status, and the suite shell every page uses (`core/static/shell.css`: the design tokens and the sidebar / bottom bar, namespaced `--as-*` / `.as-*`; `core/templates/core/macros.html`: `head()`, `sidebar()`, `bottombar()`, `scripts()`), the installable app's manifest and icons (`python -m core.make_icons`), the one service worker at `/sw.js`, web push for every app (`core/push.py`, with the bell in `core/static/push.js`) and once-a-day background jobs (`core/daily.py`). **An app may import from `core`, never from another app.**
-- `ascend`: the one launchd control script (replaces `./autoapply`, `./emailsender`, `./resumetailor`).
+- `app.py`: the one app factory. Each app's `web.py` has an `init_app()`; every table is in the one database (`DATABASE_URL`, Postgres) on one `db` in `core/db.py`. `worker.py` runs the background work in its own process.
+- `core/`: code every app may use: the shared `db`, migrations status, and the suite shell every page uses (`core/static/shell.css`: the design tokens and the sidebar / bottom bar, namespaced `--as-*` / `.as-*`; `core/templates/core/macros.html`: `head()`, `sidebar()`, `bottombar()`, `scripts()`), the installable app's manifest and icons (`python -m core.make_icons`), the one service worker at `/sw.js`, web push for every app (`core/push.py`, with the bell in `core/static/push.js`) once-a-day background jobs (`core/daily.py`), the Settings switches (`core/settings.py`), the shared tables (`core/models.py`) and the reader for Duet's inbox repo (`core/github_inbox.py`). **An app may import from `core`, never from another app.**
+- `ascend`: the one launchd control script, for both agents (replaces `./autoapply`, `./emailsender`, `./resumetailor`).
 - `.env`: the one file for secrets and settings. `.env.example` lists everything it can hold: what each is for, which are needed, and the defaults (a test keeps the list complete). `PORT`, `TZ` and `VAPID_CONTACT_EMAIL` go in the launchd plists via `./ascend` and win over `.env`. AutoApply's live/dry-run mode is "Apply for real" on the Settings page (`/settings`), not an environment variable.
 - The plan is in `docs/plan/`; progress in `docs/PROGRESS.md`.
 
@@ -23,7 +23,7 @@ Omkar's job-search suite: four apps in one Flask process, on one port, behind on
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/playwright install chrome
 cp .env.example .env    # then fill it in
-.venv/bin/flask --app app db upgrade   # a fresh machine: build both databases from migrations/
+.venv/bin/flask --app app db upgrade   # a fresh machine: build the schema from migrations/
 ```
 
 ## Run
@@ -31,7 +31,7 @@ cp .env.example .env    # then fill it in
 ```bash
 ./ascend start                  # AutoApply reports, applies nothing, until "Apply for real" is on in Settings
 ./ascend restart                # pick up new code; the Settings switches stay as they are
-./ascend status                 # all three apps responding?
+./ascend status                 # website and worker running? apps responding?
 ./ascend logs
 ```
 

@@ -1,11 +1,10 @@
-"""Parse a spreadsheet of recruiters into draft-batch groups.
+"""Parse a spreadsheet of recruiters into rows, grouped by company and opening.
 
 Accepts .xlsx (openpyxl) or .csv / pasted CSV text. Columns are matched by
 header name, loosely: "Opening link", "Job URL", "link" all mean the URL.
 If no header matches, an unrecognized column whose values look like links
 is used anyway (see _guess_url_column) - a header we've never seen before
-isn't a good reason to silently draft general outreach for every row when
-the link was right there. Each row is one recruiter; rows are then grouped
+isn't a good reason to lose the opening's link when it was right there. Each row is one recruiter; rows are then grouped
 by (company, opening URL). Only the company is required: a row with no
 email is still added (as a name and/or LinkedIn link), and a row with no
 person at all adds just the company and its opening.
@@ -40,9 +39,8 @@ PLACEHOLDERS = {"none", "none found", "not found", "n/a", "na", "n.a.", "unknown
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # If no header matches the "url" aliases above, fall back to sniffing an
 # unmatched column's actual values - a sheet with a column literally titled
-# "Job Posting" or something we've never seen isn't a reason to silently
-# fall back to general outreach when the values themselves are obviously
-# links. See _guess_url_column().
+# "Job Posting" or something we've never seen isn't a reason to drop the
+# opening's link when the values themselves are obviously links. See _guess_url_column().
 URL_LIKE_RE = re.compile(r"^https?://|^www\.|\.[a-z]{2,}/", re.I)
 
 
@@ -117,7 +115,7 @@ def _guess_url_column(headers, sample_rows, taken):
     """A header we don't recognize is not proof the column isn't the
     opening link - only that we've never seen that exact wording. If most
     of an unmatched column's values look like URLs, use it rather than
-    silently drafting general outreach for every row."""
+    losing the link for every row."""
     best_idx, best_hits = None, 0
     for idx in range(len(headers)):
         if idx in taken:

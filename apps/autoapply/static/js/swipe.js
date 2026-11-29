@@ -26,9 +26,9 @@
 
   let dragging = null; // { card, startX, startY, dx, dy, samples, rafId, axis }
 
-  // Off by default, toggled from the gear-icon panel in the top nav
-  // (templates/base.html, static/js/app.js) and persisted server-side -
-  // window.SWIPE_KEYBOARD_MODE is set inline by templates/swipe.html from
+  // Off by default, toggled from the sliders icon's panel in the top nav
+  // (templates/autoapply/base.html, static/js/app.js) and persisted server-side -
+  // window.SWIPE_KEYBOARD_MODE is set inline by templates/autoapply/swipe.html from
   // that same persisted value, so it's already correct on the very first
   // keypress instead of racing a fetch.
   const keyboardMode = window.SWIPE_KEYBOARD_MODE === true;

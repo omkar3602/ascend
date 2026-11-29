@@ -171,7 +171,7 @@ def test_a_refused_token_records_nothing_and_says_why(app, client, github, pushe
     assert inbox.check() == []
     assert InboxFile.query.count() == 0 and Candidate.query.count() == 0 and pushes == []
     assert "refused the token" in inbox.status()["message"]
-    github.status = 200   # fixed: the next hour picks the file up
+    github.status = 200   # fixed: the next check picks the file up
     assert len(inbox.check()) == 1
 
 

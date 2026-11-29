@@ -39,7 +39,7 @@
 <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1217" media="(prefers-color-scheme: dark)">
 <script>
-  // Today's light/dark choice (core/static/theme.js), applied before anything
+  // The saved light/dark choice (core/static/theme.js), applied before anything
   // draws so a page never flashes the other theme. No choice: follow the system.
   try {
     var asTheme = localStorage.getItem("ascend-theme");
@@ -102,9 +102,9 @@
     });
   }
 </script>
-{#- The reminders bell: drives any button with class="as-notif-btn" on the page. #}
+{#- The notifications bell: drives any button with class="as-notif-btn" on the page. #}
 <script src="{{ url_for('core.static', filename='push.js') }}"></script>
-{#- The light/dark toggle: drives any button with class="as-theme-toggle" (only Today has one). #}
+{#- The light/dark toggle: drives any button with class="as-theme-toggle" (only Settings has one). #}
 <script src="{{ url_for('core.static', filename='theme.js') }}"></script>
 {#- Back links: a page opened with ?back= keeps it across its own form saves (#45). #}
 <script src="{{ url_for('core.static', filename='back.js') }}"></script>

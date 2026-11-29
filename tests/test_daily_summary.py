@@ -49,7 +49,7 @@ def test_it_pushes_once_opening_today_and_not_when_off(tmp_path, monkeypatch):
         assert today.send_daily_summary() is None and len(sent) == 1                  # nothing waiting
 
 
-def test_it_runs_at_10_05_in_the_worker_and_the_old_reminders_are_gone(tmp_path, monkeypatch):
+def test_it_runs_at_10_in_the_worker_and_the_old_reminders_are_gone(tmp_path, monkeypatch):
     import importlib.util
     from apps.autoapply import web as autoapply_web
     from apps.leadpursuit.services import follow_ups

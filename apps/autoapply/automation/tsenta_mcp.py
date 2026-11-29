@@ -14,7 +14,7 @@ event-loop thread. Everything that can cost money goes through `apply_*`, which:
 
 Credentials, in order: the TSENTA_MCP_TOKEN environment variable (a raw bearer
 token, e.g. for a quick test; it expires and is never refreshed), else the stored
-browser login from tools/tsenta_login.py (refreshed automatically, see
+browser login from apps/autoapply/tools/tsenta_login.py (refreshed automatically, see
 automation/tsenta_oauth.py). With neither, `is_configured()` is False and callers
 fall back to the browser flow.
 

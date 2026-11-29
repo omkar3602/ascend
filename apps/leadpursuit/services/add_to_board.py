@@ -1,6 +1,5 @@
-"""Put spreadsheet rows on the board as leads under To reach out: the "Add to
-leads" code that /import's confirm step always ran. Discover's Keep runs the
-same code for one row at a time.
+"""Put spreadsheet rows on the board as leads under To reach out. Discover's
+Keep runs this, for one row or for the ticked rows.
 
 Companies are matched on the normalised name, openings on their link (or, with
 no link, the company + title), and people on email, LinkedIn link or (with

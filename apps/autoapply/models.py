@@ -43,7 +43,7 @@ class Job(db.Model):
     application_created_at = column_property(_applications.c.created_at)
     company = column_property(_postings.c.company_name)   # the name as the source spelled it
     job_url = column_property(_postings.c.url)
-    # Set when a job is queued, "auto" (automation/auto_apply_schedule.py)
+    # Set when a job is queued, "auto" (automation/auto_apply_run.py)
     # or "manual" (routes/jobs.py's apply_job - a swipe-right/Apply click).
     # None for a job that's never been queued at all. Exists so the
     # auto-apply history page (routes/history.py) can show only what the

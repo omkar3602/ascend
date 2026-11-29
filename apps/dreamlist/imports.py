@@ -1,5 +1,5 @@
 """DreamList's two spreadsheet imports (build plan red 1), .xlsx by default
-(the first sheet only, like LeadPursuit's /import) or .csv:
+(the first sheet only, like LeadPursuit's Import a list) or .csv:
 
   target companies   columns company, careers_url, notes. Re-uploading updates
                      the companies instead of duplicating them.

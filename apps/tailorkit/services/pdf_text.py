@@ -3,7 +3,7 @@
 Plain text extraction loses the bold keywords in the bullets, and those are
 part of how the resume reads. So words come out with their font, and runs of
 bold words are wrapped in **double asterisks** - the same markup the model
-writes back and the LaTeX template turns into \\textbf{}.
+writes back and document.py turns into bold in the Word file.
 
 A wide horizontal gap (a right-aligned date or location) becomes " || " so
 the model can tell "Software Engineering Intern || Jan. 2024 - Jun. 2024"

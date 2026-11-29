@@ -1,6 +1,6 @@
 # Ascend design tokens
 
-Use these for Phase 1b (one mobile app) and any new screens (DreamList, Discover, Reachout).
+Every page uses these (since Phase 1c); use them for any new screen too. In code: `core/static/shell.css`.
 Mockups: "Ascend: App Screens" canvas on claude.ai (phone + laptop, light "Original" and dark "Midnight").
 
 ## Fonts
@@ -36,7 +36,7 @@ Sidebar and bottom-bar items stay neutral; only labels and headings use app colo
 - Radius 14–16 px on cards, 10 px on buttons
 - Touch targets at least 44 px
 - Phone: bottom bar with Today, LeadPursuit, DreamList, TailorKit, AutoApply
-- Laptop: left sidebar (logo + "Ascend"), same five items
+- Laptop: left sidebar (logo + "Ascend"), same five items, with Settings at the bottom
 - Check every page at 360 and 390 px wide with no sideways page scroll
 
 ## Logo

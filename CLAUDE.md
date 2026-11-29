@@ -2,12 +2,12 @@
 
 Ascend is Omkar's job-search suite: four Flask apps merged into one modular monolith.
 
-| App | Comes from | Path (`/autoapply`, `/leadpursuit`, `/dreamlist`, `/tailorkit` after Phase 1d) | Does |
+| App | Comes from | Path | Does |
 |---|---|---|---|
-| AutoApply | auto-apply (port 8000, `./autoapply`) | `/` | Hourly auto-apply through Tsenta, 6 AM to 11 PM |
-| LeadPursuit | leads-tracker (port 8001, `./emailsender`) | `/leads` | Lead CRM; gains a Discover stage (yellow 1) |
-| DreamList | new | `/dream` | Manual applications to target companies (red 1, red 2) |
-| TailorKit | resume-tailor (port 8002, `./resumetailor`) | `/resume` | Resume and Reachout tabs (red 3) |
+| AutoApply | auto-apply (port 8000, `./autoapply`) | `/autoapply` | Hourly auto-apply through Tsenta, 6 AM to 11 PM |
+| LeadPursuit | leads-tracker (port 8001, `./emailsender`) | `/leadpursuit` | Lead CRM, with a Discover tab (yellow 1) |
+| DreamList | new | `/dreamlist` | Manual applications to target companies (red 1, red 2) |
+| TailorKit | resume-tailor (port 8002, `./resumetailor`) | `/tailorkit` | Resume and Reachout tabs (red 3) |
 
 ## The plan is in docs/plan/
 
@@ -24,7 +24,7 @@ If the plan and the code disagree, stop and say so. Don't guess.
 
 ## Where the old repos are
 
-Since the Phase 1 cutover (Nov 26) the suite runs from this folder as one launchd agent, `com.ascend.server`, started by `./ascend` on port 8000; the three old agents are uninstalled. The old repos are kept, untouched, as the rollback (`docs/runbooks/phase-1-cutover.md`).
+Since the Phase 1 cutover (Nov 26) the suite runs from this folder, started by `./ascend` on port 8000: since Phase 4 as two launchd agents, `com.ascend.server` (the website) and `com.ascend.worker` (the background work); the three old agents are uninstalled. The old repos are kept, untouched, as the rollback (`docs/runbooks/phase-1-cutover.md`).
 
 - auto-apply: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/auto-apply`
 - leads-tracker: `/Volumes/Personal/Projects/_NEW_August_2026/job-automation/leads-tracker`
@@ -37,7 +37,7 @@ They were the live apps until the cutover. Read them freely; don't change them.
 1. **Never submit a real application.** Never turn on "Apply for real" (Settings, `instance/settings.json`; it replaced `DRY_RUN` in #52), and keep it off in any process you start. Never run an apply pass, `send-ready-applications`, or the hourly scheduler against the live Tsenta account unless Omkar says so in this session.
 2. **Live-app window.** auto-apply runs hourly 6 AM to 11 PM. Do schema changes, service restarts and cutover steps only outside that window, or while "Apply for real" is off.
 3. **Secrets stay put.** Never print, copy into chat, commit or edit `.env`, `instance/tsenta_oauth.json`, VAPID keys or `browser_profiles/`. To move them in Phase 1, tell Omkar the exact `cp` commands and let him run them.
-4. **Live databases.** Never write to `jobs.db` or `emailsender.db` directly. Work on copies. Migrations on the live files run only after a backup and Omkar's go-ahead.
+4. **Live databases.** Never write directly to the live Postgres database (`DATABASE_URL`, since Phase 3), or to the old `jobs.db` and `emailsender.db` (kept as the rollback). Work on copies. Migrations on the live files run only after a backup and Omkar's go-ahead.
 5. **launchd.** Use `launchctl bootout`/`bootstrap` (stop, then start) for env changes. Never `kickstart -k` after editing a plist; it does not reload the env.
 6. **Cutover.** Stop and uninstall the old `autoapply` agent before the new one starts, so the hourly scheduler never runs twice.
 7. **Ask first** before any `launchctl`, `tailscale serve`, `rm`, `git push --force`, or anything touching `~/Library/LaunchAgents`.
@@ -47,15 +47,15 @@ They were the live apps until the cutover. Read them freely; don't change them.
 - One branch and one PR per phase or feature (`phase-0-ci`, `phase-1-merge`, `yellow-1-discover`, …). Never push to `master`/`main`.
 - A step is done only when its "Done when" line in the plan is met and the full test suite passes (669 tests at the start: auto-apply 569, leads-tracker 62, resume-tailor 38; 706 on Nov 26; the count only goes up).
 - Python 3.12 (Homebrew). Each app keeps its own tests; run them all before every PR.
-- Schema changes ship as Flask-Migrate migrations in `migrations/` (`flask --app app db migrate -m "..."`, then review the revision). The app never creates or changes tables at startup. On the live files they run only through `./ascend migrate` (it backs up both databases first), after Omkar's go-ahead.
+- Schema changes ship as Flask-Migrate migrations in `migrations/` (`flask --app app db migrate -m "..."`, then review the revision). The app never creates or changes tables at startup. On the live files they run only through `./ascend migrate` (it backs up the database first), after Omkar's go-ahead.
 - Rule from the plan: an app may import from `core`, never from another app.
 - After each PR, update the matching checkbox in `docs/plan/migration-plan.md` or `build-plan.md`, and add a line to `docs/PROGRESS.md` (date, what merged, what's next, anything Omkar must do on the Mac).
 
 ## Known traps (from the plan's Risks table)
 
 - AutoApply applies for real only with "Apply for real" on in Settings (`instance/settings.json`, #52); it's off by default and turning it on asks first. `DRY_RUN` is gone: `./ascend` no longer reads it or writes it into the plists, and its output says nothing about it (Settings and Today show the mode; the worker logs it when it starts). Before #52 a restart without `DRY_RUN=false` once silently stopped real applying (Nov 26); that's why it moved to a setting that survives restarts.
-- `mcp==2.3.0` and Playwright must install cleanly on 3.12 before auto-apply moves.
-- Company names: auto-apply's are free text; use leads-tracker's normaliser and review unmatched names.
+- `mcp==2.3.0` is pinned; it and Playwright install cleanly on 3.12 (checked in Phase 0).
+- Company names: AutoApply's are free text; match them with the suite's normaliser (`core/companies.py`) and review unmatched names.
 - All datetimes are naive UTC. Keep them that way until a later, separate migration.
 - The live service runs from this folder's working tree. Switching branches here changes the code launchd is running, and live data sits in `apps/*/instance/`. Keep this checkout on `master` and do feature work in a git worktree (for example `.worktrees/<branch>`, which is git-ignored); `./ascend restart` after pulling.
-- `prompts/tailor.md` adds skills the base resume doesn't support. Fix it before Reachout quotes the resume (red 3).
+- `prompts/tailor.md` limits skills to ones the base resume shows (fixed in red 3; it used to add others). Reachout quotes only the base resume. Keep both that way.

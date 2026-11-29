@@ -1,5 +1,7 @@
 # Phase 1 cutover: from three services to one
 
+**Done Nov 26, 2026; kept as a record and for the rollback.** What has changed since: `DRY_RUN` is gone (live or dry run is "Apply for real" in Settings, #52), each app's path is its name (Phase 1d), the data is in Postgres (Phase 3) and `./ascend` runs two agents (Phase 4).
+
 Run this yourself on the Mac **outside 6 AM to 11 PM** (AutoApply's hourly window), after the `phase-1-merge` PR is merged. It takes about 15 minutes. Nothing here deletes the old repos or their data, so rollback stays one step away.
 
 ## 0. Note the current mode

@@ -7,7 +7,7 @@
 
 What it does: registers this app with Tsenta as an OAuth client, opens Tsenta's
 approval page in your browser, catches the answer on http://127.0.0.1:<port>/callback,
-and saves the resulting tokens to instance/tsenta_oauth.json (git-ignored, mode 600).
+and saves the resulting tokens to apps/autoapply/instance/tsenta_oauth.json (git-ignored, mode 600).
 It never prints a token. After that, tokens refresh by themselves; you only come
 back here if the refresh token is revoked or expires (the scheduler will tell you).
 

@@ -1,6 +1,6 @@
 """Web Push for the whole suite: one subscription per device, and any app can
-send to every device (AutoApply's run summaries and daily reminder,
-LeadPursuit's follow-up reminder). Moved here from AutoApply in Phase 1b so
+send to every device (the 10 AM summary, AutoApply's run summaries and daily-cap
+notice, and a file from Duet that can't be read). Moved here from AutoApply in Phase 1b so
 apps can share it without importing each other.
 
 VAPID (RFC 8292) is how this server proves to Apple/Google/Mozilla's push
@@ -10,8 +10,7 @@ app.config["VAPID_PRIVATE_KEY_FILE"] (AutoApply's instance/vapid_private.pem,
 set in app.py), generated on first use. It must never change: every existing
 subscription is tied to it.
 
-Subscriptions stay in jobs.db, in the push_subscriptions table AutoApply
-created, until Phase 3 moves shared tables to Postgres.
+Subscriptions are in the suite's database, in the push_subscriptions table.
 """
 import json
 import logging
@@ -33,7 +32,7 @@ VAPID_CLAIMS = {"sub": os.environ.get("VAPID_CONTACT_EMAIL", "mailto:auto-apply@
 
 
 class PushSubscription(db.Model):
-    """One row per browser/device reminders are on for (a reinstall or a
+    """One row per browser/device notifications are on for (a reinstall or a
     second device adds another row; endpoint is unique per subscription, so
     re-subscribing the same one updates it in place)."""
 

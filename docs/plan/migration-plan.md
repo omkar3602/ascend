@@ -2,20 +2,22 @@
 
 Stay on Flask. All three apps are already Flask with the same patterns, so the migration merges the three repos, plus DreamList once it exists, into one Flask app rather than rewriting anything. Read from auto-apply `bce7cd2`, leads-tracker `9073cb0` and resume-tailor `285d3bb`.
 
+Written before the merge. Each ticked item describes what was built at the time; "(Since …)" notes say what has changed. `README.md` describes the suite as it is now.
+
 **Final names:**
 
-| App | Repo and script | Today |
+| App | Name in the plan | Before the merge |
 | --- | --- | --- |
 | AutoApply | `autoapply`, `./autoapply` | auto-apply |
 | LeadPursuit | `leadpursuit`, `./leadpursuit` | leads-tracker (script `./emailsender`) |
 | DreamList | `dreamlist`, `./dreamlist` | new |
 | TailorKit | `tailorkit`, `./tailorkit` | resume-tailor (script `./resumetailor`) |
 
-DreamList starts after Phase 1, directly as `apps/dreamlist`, still separate from AutoApply's code and tables. TailorKit's two tabs, Resume and Reachout, are one app and move together as `apps/tailorkit`.
+(As built: one repo, `ascend`, and one script, `./ascend`, for all four.) DreamList starts after Phase 1, directly as `apps/dreamlist`, still separate from AutoApply's code and tables. TailorKit's two tabs, Resume and Reachout, are one app and move together as `apps/tailorkit`.
 
-## The three repos today
+## The three repos before the merge
 
-The three apps already run as a suite on one Tailscale hostname: auto-apply at `/`, leads-tracker at `/leads`, resume-tailor at `/resume`. They share a stack and habits, but no code or data.
+Before Phase 1 the three apps ran as a suite on one Tailscale hostname: auto-apply at `/`, leads-tracker at `/leads`, resume-tailor at `/resume`. They shared a stack and habits, but no code or data.
 
 |  | auto-apply | leads-tracker | resume-tailor |
 | --- | --- | --- | --- |
@@ -54,7 +56,7 @@ Stay on Flask. The repos make the case more strongly than before: three working 
 
 ## Plan of action
 
-Each phase leaves every app working. Make schema and service changes outside auto-apply's 6 AM to 11 PM window, or with `DRY_RUN=true`.
+Each phase leaves every app working. Make schema and service changes outside auto-apply's 6 AM to 11 PM window, or while "Apply for real" is off in Settings (`DRY_RUN=true` until #52).
 
 **Phase 0: Safety net (1 day)**
 
@@ -88,7 +90,7 @@ Today AutoApply and LeadPursuit work well on a phone, TailorKit only partly, and
 - [x] Move AutoApply's manifest and service worker into the shared `base.html`; it is already served from `/sw.js`, so it covers the whole suite. Rename the installed app to Ascend (now core's: `core/static/manifest.json` named Ascend, icons drawn from the logo by `python -m core.make_icons`, and one service worker at `/sw.js` that caches only the icons, so a CSS change is never stuck behind a stale cache)
 - [x] One way to move around, with five items in this order: Today, LeadPursuit, DreamList, TailorKit, AutoApply. On phones it's LeadPursuit's bottom tab bar; on laptops, a left sidebar with the Ascend logo. Until DreamList is built (Phase 5), its item links to a placeholder page at `/dream`, served from `apps/dreamlist`, that says it's coming. Keep each app's own tabs (TailorKit's Resume and Reachout) at the top, and no third layer
   (done: every page of every app has the sidebar and bottom bar from `core/templates/core/macros.html`; the shell CSS is namespaced (`--as-*`, `.as-*`) so it never clashes with an app's own; AutoApply's pages force the light theme and LeadPursuit's and TailorKit's the dark one, so the shell matches each app; LeadPursuit's phone tabs moved from the bottom to the top)
-- [x] Reuse AutoApply's web push for LeadPursuit follow-ups and DreamList nudges, with one subscription per device (push is core's now, `core/push.py`, same table in jobs.db and the same VAPID key; LeadPursuit sends a 9 AM "N follow-ups due today" push through `core/daily.py`; the bell is on Today and in AutoApply's header. DreamList's nudge arrives with red 2, when there is a DreamList to nudge about)
+- [x] Reuse AutoApply's web push for LeadPursuit follow-ups and DreamList nudges, with one subscription per device (push is core's now, `core/push.py`, same table in jobs.db and the same VAPID key; LeadPursuit sends a 9 AM "N follow-ups due today" push through `core/daily.py`; the bell is on Today and in AutoApply's header. DreamList's nudge arrives with red 2, when there is a DreamList to nudge about) (Since Phase 7: one 10 AM summary replaced the morning pushes, nudges included, #79; subscriptions are in Postgres; the bell is on Settings, #52)
 - [x] TailorKit on phones: replace the PDF iframe with a page image or an Open PDF button, and wrap tables so they scroll sideways (an Open PDF button that opens the phone's own viewer; Download PDF and Word stay at the top)
 - [x] Check every page at 360 and 390 px wide, as AutoApply's were, with no sideways page scroll (19 pages at 360 and 390 px in both themes and at 1440 px, on copies of the live data: none scroll sideways. Fixed on the way: AutoApply's history tables now scroll inside their box at every width, and the phone swipe deck leaves room for the bottom bar)
 
@@ -102,7 +104,7 @@ Phase 1b gave every page the same frame (sidebar, bottom bar, logo, installed ap
 
 - [x] One stylesheet base on the tokens (`--as-*` in `core/static/shell.css`; the base is `core/static/base.css`, plus error and success colours added to the tokens): fonts, colours, cards, buttons, tables, forms and flashes that every app's pages use, in light ("Original") and dark ("Midnight") following the system; each app's own CSS keeps only what is specific to it
 - [x] AutoApply on the tokens: swipe, the source tabs, History, Auto History and runs (mockups `phone-autoapply-*`, `laptop-autoapply-*`) (the runs page follows the mockup's layout with existing data only: no Pause or Run now, and no never-apply card until red 1)
-- [x] LeadPursuit on the tokens: the board, lead and company pages, Find startups, Import, and Discover matched to its mockups (`phone-discover-*`, `laptop-discover-*`) (its own variables point at the tokens, generic rules moved to `core/static/base.css`; Discover is a table on laptops and a card per lead on phones, as in the mockups, keeping the plan's checkboxes and LeadPursuit's own tabs)
+- [x] LeadPursuit on the tokens: the board, lead and company pages, Find startups and Import (both since removed, #42 and #36), and Discover matched to its mockups (`phone-discover-*`, `laptop-discover-*`) (its own variables point at the tokens, generic rules moved to `core/static/base.css`; Discover is a table on laptops and a card per lead on phones, as in the mockups, keeping the plan's checkboxes and LeadPursuit's own tabs)
 - [x] TailorKit on the tokens: Tailor, a tailored resume, and Base resume (on `core/static/base.css`, following the system's light or dark)
 - [x] Drop the per-app theme forcing (`as-theme-light` / `as-theme-dark`): every page follows the system's light or dark setting
 - [x] Check every page at 360, 390 and 1440 px in both themes, with no sideways page scroll, as in Phase 1b (all 19 pages, 114 checks, on copies of the live data)
@@ -124,8 +126,8 @@ Each app's address matches its name, and four small changes Omkar asked for afte
 - [x] Move every app to its new prefix: blueprints, `url_for` targets, each app's static files (`/autoapply/static`, `/leadpursuit/static`, `/tailorkit/static`), the paths AutoApply's JavaScript calls directly (`/settings`, `/jobs/…`), the nav, Today's links and the push notification links (`/autoapply/swipe`, `/autoapply/history/auto/runs/<id>`, `/leadpursuit`). Shared paths stay put: `/` (Today), `/sw.js`, `/core/static/…` and `/push/…`
 - [x] Permanent redirects (301) from every old path to its new one (`/swipe` → `/autoapply/swipe`, `/leads/…` → `/leadpursuit/…`, `/dream` → `/dreamlist`, `/resume/…` → `/tailorkit/resume/…`, with the rest of the path and the query string kept), so bookmarks, the installed app and links in past notifications keep working
 - [x] TailorKit: a back button on the PDF viewer. Open PDF goes to a TailorKit page that shows the resume with "← Back to resume" at the top (back to that tailored resume), instead of a bare PDF in a new tab with no way back, which matters most in the installed app on an iPhone
-- [x] A light / dark toggle, shown only on Today, at the top right next to the bell. Until it's used, every page follows the system; once set, the choice is remembered on that device and applies to every page (an `as-theme-light` / `as-theme-dark` class on `<html>`, set before the page draws so it never flashes the wrong theme)
-- [x] AutoApply: remove the bell from AutoApply's header; reminders are turned on and off from Today's bell. Keep the gear (keyboard mode and swipe sources), which stays on the swipe screen only
+- [x] A light / dark toggle, shown only on Today, at the top right next to the bell. Until it's used, every page follows the system; once set, the choice is remembered on that device and applies to every page (an `as-theme-light` / `as-theme-dark` class on `<html>`, set before the page draws so it never flashes the wrong theme) (Since #52 it's on Settings)
+- [x] AutoApply: remove the bell from AutoApply's header; reminders are turned on and off from Today's bell. Keep the gear (keyboard mode and swipe sources), which stays on the swipe screen only (Since #52: the bell is on Settings, and the gear is a sliders icon)
 - [x] Tests for the new paths and every redirect, the theme toggle and the PDF back button; check every page again at 360, 390 and 1440 px in both themes
 
 Done when: every app answers at its new prefix, every old path redirects to the same page, the theme toggle on Today switches every page and is remembered, the PDF viewer has a working back button on the iPhone, and AutoApply's header has the gear (on swipe) but no bell. 
@@ -135,7 +137,7 @@ Met on Nov 26: deployed at 9:36 PM; Omkar checked on the iPhone that old bookmar
 **Phase 2: Real migrations (1 day)**
 
 - [x] Create `migrations/` with Flask-Migrate; baseline each database, and `stamp` the live ones (one multi-database chain, revision `0001_baseline`; a stamped copy of each live database matched the models with 0 differences; both live databases stamped on Nov 26 at 6:20 PM after a backup, per `docs/runbooks/phase-2-stamp.md`)
-- [x] Delete both `db_upgrade.py` files; every later model change ships as a migration. The app no longer creates or changes tables at startup; it logs a warning when a database is behind, and live changes run through `./ascend migrate`, which backs up both databases first. A test fails if a model changes without a migration
+- [x] Delete both `db_upgrade.py` files; every later model change ships as a migration. The app no longer creates or changes tables at startup; it logs a warning when a database is behind, and live changes run through `./ascend migrate`, which backs up both databases first (since Phase 3, the one Postgres database). A test fails if a model changes without a migration
 
 Done when: `flask db upgrade` builds both schemas on a fresh machine.
 
@@ -153,7 +155,7 @@ Done when: one company page shows its leads, openings, tailored resumes and appl
 
 **Phase 4: Background work out of the web process (2 to 3 days)** (done Nov 27: PR #24 merged, live as two agents, `com.ascend.server` and `com.ascend.worker`)
 
-- [x] A `worker` entry point and second launchd agent run the apply worker, reminder, hourly scheduler, Tsenta loop and resume-tailoring jobs (`worker.py`, agent `com.ascend.worker`; LeadPursuit's 9 AM reminder too. The website starts no background work. `./ascend` starts, stops and restarts both, `./ascend restart web` only the website, and both always get the same DRY_RUN)
+- [x] A `worker` entry point and second launchd agent run the apply worker, reminder, hourly scheduler, Tsenta loop and resume-tailoring jobs (`worker.py`, agent `com.ascend.worker`; LeadPursuit's 9 AM reminder too. The website starts no background work. `./ascend` starts, stops and restarts both, `./ascend restart web` only the website, and both always got the same DRY_RUN) (Since Phase 7: the reminders became the 10 AM summary, #79, and Apply for real in Settings replaced DRY_RUN, #52)
 - [x] Keep the queue as database rows (auto-apply's `queued` status, resume-tailor's job records); no Redis yet (TailorKit's records are the Phase 3 `resume_versions` rows: the website queues a run, two runners in the worker claim them oldest first)
 - [x] Keep the poll-loop clock, which already survives the Mac sleeping
 
@@ -161,14 +163,14 @@ Done when: restarting the website doesn't interrupt an apply pass or a tailoring
 
 **Phase 4b: Automatic lead intake from Claude Duet (after the merge; 1 to 2 days)** (done Nov 27: PR #32 merged, live per `docs/runbooks/phase-4b-inbox.md`)
 
-Until then, keep the manual .xlsx import. Afterwards, Duet drops each day's file into a private GitHub repo and the suite's worker picks it up. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on your laptop is exposed.
+Until then, the manual .xlsx import. Now Duet drops each day's file into a private GitHub repo and the suite's worker picks it up. Duet can't reach the Mac, but the Mac can reach GitHub, so nothing on your laptop is exposed.
 
 - [x] Confirm the Duet task can push to a GitHub repo; if not, use the fallback below (Nov 27: Duet committed a test file to the private `omkar3602/leads-inbox`, as Omkar; 5 rows with exactly the 7 keys, 4 with real `/in/` LinkedIn profile links, none made up; the inbox code read it from GitHub into a throwaway database's Discover queue, and a second check added nothing. Duet says the daily task can run with no approval from Omkar; the first real day, the Done when below, shows it)
 - [x] Create a private `leads-inbox` repo (renamed `ascend-inbox`, with `inbox/` renamed `leads/`, in Phase 7, #81); the Duet task ends by saving `inbox/YYYY-MM-DD.json` with the 7 import columns, LinkedIn links included (Omkar: runbook steps 1 and 3, with the text for the end of the Duet task. The file is a JSON list of objects keyed by the 7 column headers; an .xlsx with the same columns works too)
-- [x] Add a worker job (hourly at first; once a day at 10 AM since Phase 7, #41) that lists new files in `inbox/`, runs them through the existing import code, and records each imported file so nothing imports twice (`apps/leadpursuit/services/inbox.py`, `core.daily.DailyJob`; each file by path and git sha in `inbox_files`, migration `0006_inbox_files`; a rewritten file imports again and adds only new rows; a file it can't read gets one push and stays flagged on Discover until fixed)
-- [x] Send imported rows to LeadPursuit's Discover review queue (yellow 1), not straight onto the board (under the file's day; a push says how many are waiting; Discover shows the last check)
+- [x] Add a worker job (hourly at first; once a day since Phase 7, at 10 AM in #41 and 9:55 AM since #79) that lists new files in `inbox/`, runs them through the existing import code, and records each imported file so nothing imports twice (`apps/leadpursuit/services/inbox.py`, `core.daily.DailyJob`; each file by path and git sha in `inbox_files`, migration `0006_inbox_files`; a rewritten file imports again and adds only new rows; a file it can't read gets one push and stays flagged on Discover until fixed)
+- [x] Send imported rows to LeadPursuit's Discover review queue (yellow 1), not straight onto the board (under the file's day; a push said how many are waiting, and since #79 the 10 AM summary does; Discover shows the last check)
 - [x] Store a fine-grained GitHub token, read-only for that one repo, in `.env` (Omkar: runbook step 4, `LEADS_INBOX_REPO` and `LEADS_INBOX_TOKEN`; the check is off until both are set)
-- [x] Keep `/import` as the manual fallback (unchanged)
+- [x] Keep `/import` as the manual fallback (since #36 it's Discover's Import a list)
 
 Fallback: expose only `/api/import` over Tailscale Funnel with a secret token, and have Duet send the file there. This makes one endpoint on your Mac public.
 
@@ -179,7 +181,7 @@ Done when: a day's Duet file appears in the Discover queue within an hour of Due
 Done Nov 27: yellow 1 (Nov 26), red 2 and red 1 (PRs #26, #27), red 3 with Omkar's prompt (PR #29). Item 4 isn't part of this box.
 
 - [x] Yellow 1, red 2, red 1, red 3 (Build plan tab). All four start right after Phase 1, inside ascend/, and can run alongside Phases 1b to 4: yellow 1 in LeadPursuit, red 1 and red 2 in DreamList, red 3 in TailorKit. Order agreed Nov 26: yellow 1 (done), then Phase 1c (one look, done), then Phase 1d (names in the URLs and small fixes), then red 2, red 1 and red 3. Red 3 needs the Instagram prompt from Omkar (in `docs/inputs/`) and the `prompts/tailor.md` fix first; it can move earlier if the prompt arrives sooner
-- Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview. Re-uploading a day's file adds only new rows
+- Yellow 1 (Discover) was built after Phase 2, on Nov 26: two new tables in migration `0002_discover`. Decided: the plan as written, so `/import` reads only the first sheet of the daily file (the newest day) and dates it today, with the date changeable in the preview (since #36 there's no preview; the panel has a day picker). Re-uploading a day's file adds only new rows
 
 **Phase 6: Login and BYOK**
 
@@ -195,7 +197,7 @@ The items live in the repo's GitHub issues, not in this plan: [github.com/omkar3
 
 | Risk | Where it bites | Guard |
 | --- | --- | --- |
-| `DRY_RUN` silently flips (closed in Phase 7, #52: live is now "Apply for real" in Settings, kept in a file, not the plist) | auto-apply defaults it to true; a new plist without `DRY_RUN=false` stops real applying with no error | Log the effective value at startup and in each run's push summary |
+| `DRY_RUN` silently flips (closed in Phase 7, #52: live is now "Apply for real" in Settings, kept in a file, not the plist) | auto-apply defaults it to true; a new plist without `DRY_RUN=false` stops real applying with no error | Settings and Today show the mode, the worker logs it when it starts, and each run's push says "[DRY RUN]" |
 | launchd ignores env changes | leads-tracker's and resume-tailor's scripts restart with `kickstart -k` (auto-apply's already does stop then start), which doesn't re-read the plist | Use `stop` then `start` for env changes; fix this once in the merged script |
 | Lost logins and keys | `instance/tsenta_oauth.json`, `browser_profiles/`, the VAPID keys and resume-tailor's `.env` are git-ignored and won't move with the repo | Copy them by hand in Phase 1; then run `tools/tsenta_login.py --check` and a test push |
 | Double applies at cutover | Old and new services both run the hourly scheduler | Stop and uninstall the old `autoapply` agent before starting the new one |
