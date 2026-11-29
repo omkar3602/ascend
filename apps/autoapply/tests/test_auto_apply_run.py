@@ -662,13 +662,16 @@ def clock(monkeypatch, tmp_path):
     return saved
 
 
-def test_runs_every_day_from_6am_to_11pm(clock):
+def test_runs_on_weekdays_from_6am_to_11pm(clock):
     assert sched._due_slot(datetime(2026, 11, 25, 6, 0, tzinfo=NY)) is not None
     assert sched._due_slot(datetime(2026, 11, 25, 23, 59, tzinfo=NY)) is not None
     assert sched._due_slot(datetime(2026, 11, 25, 5, 59, tzinfo=NY)) is None
     assert sched._due_slot(datetime(2026, 11, 25, 0, 30, tzinfo=NY)) is None
-    assert sched._due_slot(datetime(2026, 11, 28, 12, 0, tzinfo=NY)) is not None  # Saturday
-    assert sched._due_slot(datetime(2026, 11, 29, 12, 0, tzinfo=NY)) is not None  # Sunday
+    assert sched._due_slot(datetime(2026, 11, 27, 23, 59, tzinfo=NY)) is not None  # Friday night
+    for hour in (0, 6, 12, 23):                                                    # #109: not at the weekend
+        assert sched._due_slot(datetime(2026, 11, 28, hour, 0, tzinfo=NY)) is None
+        assert sched._due_slot(datetime(2026, 11, 29, hour, 0, tzinfo=NY)) is None
+    assert sched._due_slot(datetime(2026, 11, 30, 6, 0, tzinfo=NY)) is not None    # Monday
 
 
 def test_each_hour_fires_once_and_a_missed_one_runs_late(app, clock, monkeypatch):
@@ -679,7 +682,7 @@ def test_each_hour_fires_once_and_a_missed_one_runs_late(app, clock, monkeypatch
     assert len(calls) == 1
     sched.tick(app, datetime(2026, 11, 25, 11, 40, tzinfo=NY))                    # woke from sleep 40 minutes into the hour
     assert len(calls) == 2
-    sched.tick(app, datetime(2026, 11, 28, 3, 0, tzinfo=NY))                     # 3am: not scheduled
+    sched.tick(app, datetime(2026, 11, 26, 3, 0, tzinfo=NY))                     # 3am: not scheduled
     assert len(calls) == 2
 
 

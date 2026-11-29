@@ -59,12 +59,12 @@ def init_app(app, background):
         DailyJob("dismissed cleanup", hour=0, minute=0, tz=DISPLAY_TZ, state_file=state_file,
                  job=lambda: _delete_dismissed(app)).start(app)
         # Phase 4b: Claude Duet's daily file from the leads inbox repo, into Discover.
-        # Once a day after Duet's 9 AM run (#41); a Mac asleep at that time
+        # Once each weekday after Duet's 9 AM run (#41, #109); a Mac asleep at that time
         # checks on waking, and every imported file is recorded, so none twice.
         if inbox.configured():
             hour, minute = github_inbox.check_time()
             DailyJob("leads inbox", hour=hour, minute=minute,
-                     tz=DISPLAY_TZ, state_file=state_file, job=inbox.check).start(app)
+                     tz=DISPLAY_TZ, state_file=state_file, job=inbox.check, weekdays_only=True).start(app)   # #109
         else:
             app.logger.info("[leads inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")
 

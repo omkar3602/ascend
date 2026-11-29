@@ -32,15 +32,15 @@ class Switch:
 # In the order the settings page shows them.
 SWITCHES = [
     Switch("today.summary", "today", "10 AM daily summary",
-           "One push at 10 AM with what's waiting across the apps.",
-           "At 10 AM, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
+           "Weekdays at 10 AM: one push with what's waiting across the apps.",
+           "At 10 AM, Monday to Friday, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
            "due, new leads to review, roles to apply to, nudges due, applications needing your answers and jobs "
            "to swipe. Apps with nothing waiting are left out, and on a day with nothing at all there's no push. "
-           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next morning.",
+           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next weekday morning.",
            "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
-           "Every hour, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
-           "Every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
+           "Weekdays, hourly, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
+           "Monday to Friday, every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
            "in the last 3 hours and runs them through its rules. Whether it then applies is the Apply for real "
            "switch below; while that's off, it doesn't scrape Simplify and JobRight. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
            "Turned back on within the hour, that hour still runs.",
@@ -66,9 +66,9 @@ SWITCHES = [
            "due leads stay under Contacted"),
     Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 9:55 AM",
            "Brings Duet's daily leads into Discover.",
-           "At 9:55 AM, the leads Duet saved that morning come into Discover, and the 10 AM summary counts "
+           "At 9:55 AM, Monday to Friday, the leads Duet saved that morning come into Discover, and the 10 AM summary counts "
            "them. Nothing goes on the board until you Keep it. Off: the 9:55 check is skipped; Discover's Import "
-           "a list still works. Turned back on after 9:55, the next check is the next morning, and it catches up "
+           "a list still works. Turned back on after 9:55, the next check is the next weekday morning, and it catches up "
            "on any days missed.",
            "Duet's leads aren't imported"),
     Switch("dreamlist.nudge", "dreamlist", "Nudge on Applied cards",
@@ -78,9 +78,9 @@ SWITCHES = [
            "no nudges on Applied cards"),
     Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 9:55 AM",
            "Brings Duet's daily openings in under To apply.",
-           "At 9:55 AM, the openings Duet found at your target companies come in under To apply (target companies "
+           "At 9:55 AM, Monday to Friday, the openings Duet found at your target companies come in under To apply (target companies "
            "only, no duplicates), and the 10 AM summary counts them. Off: the 9:55 check is skipped; Import "
-           "openings still works. Turned back on after 9:55, the next check is the next morning, and it catches "
+           "openings still works. Turned back on after 9:55, the next check is the next weekday morning, and it catches "
            "up on any days missed.",
            "Duet's openings aren't imported"),
 ]

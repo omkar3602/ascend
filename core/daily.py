@@ -6,6 +6,8 @@ silently vanish (AutoApply learned this; see
 apps/autoapply/automation/auto_apply_schedule.py). Checking each minute self-heals: the
 job runs late, never not at all. The day it last ran is saved to a JSON file
 before the job runs, so a restart or a failing job never makes it run twice.
+A weekdays_only job (#109) skips Saturday and Sunday; one missed on Friday isn't
+made up on the weekend, it runs on Monday.
 """
 import json
 import os
@@ -16,8 +18,14 @@ from datetime import date, datetime
 POLL_INTERVAL_S = 60
 
 
+def is_weekday(now):
+    """Monday to Friday. `now` is a local time (New York)."""
+    return now.weekday() < 5
+
+
 class DailyJob:
-    def __init__(self, name, *, hour, minute, tz, state_file, job):
+    def __init__(self, name, *, hour, minute, tz, state_file, job, weekdays_only=False):
+        self.weekdays_only = weekdays_only
         self.name, self.hour, self.minute, self.tz = name, hour, minute, tz
         self.state_file, self.job = state_file, job
         self._started = False
@@ -44,6 +52,8 @@ class DailyJob:
         os.replace(tmp, self.state_file)
 
     def is_due(self, now):
+        if self.weekdays_only and not is_weekday(now):
+            return False
         return (now.hour, now.minute) >= (self.hour, self.minute) and now.date() != self.last_run()
 
     def tick(self, app, now=None):

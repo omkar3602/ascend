@@ -4,7 +4,7 @@ Ascend is Omkar's job-search suite: four Flask apps merged into one modular mono
 
 | App | Comes from | Path | Does |
 |---|---|---|---|
-| AutoApply | auto-apply (port 8000, `./autoapply`) | `/autoapply` | Hourly auto-apply through Tsenta, 6 AM to 11 PM |
+| AutoApply | auto-apply (port 8000, `./autoapply`) | `/autoapply` | Hourly auto-apply through Tsenta, weekdays 6 AM to 11 PM |
 | LeadPursuit | leads-tracker (port 8001, `./emailsender`) | `/leadpursuit` | Lead CRM, with a Discover tab (yellow 1) |
 | DreamList | new | `/dreamlist` | Manual applications to target companies (red 1, red 2) |
 | TailorKit | resume-tailor (port 8002, `./resumetailor`) | `/tailorkit` | Resume and Reachout tabs (red 3) |
@@ -35,7 +35,7 @@ They were the live apps until the cutover. Read them freely; don't change them.
 ## Hard rules
 
 1. **Never submit a real application.** Never turn on "Apply for real" (Settings, `instance/settings.json`; it replaced `DRY_RUN` in #52), and keep it off in any process you start. Never run an apply pass, `send-ready-applications`, or the hourly scheduler against the live Tsenta account unless Omkar says so in this session.
-2. **Live-app window.** auto-apply runs hourly 6 AM to 11 PM. Do schema changes, service restarts and cutover steps only outside that window, or while "Apply for real" is off.
+2. **Live-app window.** auto-apply runs hourly 6 AM to 11 PM, Monday to Friday (#109). Do schema changes, service restarts and cutover steps only outside that window, or while "Apply for real" is off.
 3. **Secrets stay put.** Never print, copy into chat, commit or edit `.env`, `instance/tsenta_oauth.json`, VAPID keys or `browser_profiles/`. To move them in Phase 1, tell Omkar the exact `cp` commands and let him run them.
 4. **Live databases.** Never write directly to the live Postgres database (`DATABASE_URL`, since Phase 3), or to the old `jobs.db` and `emailsender.db` (kept as the rollback). Work on copies. Migrations on the live files run only after a backup and Omkar's go-ahead.
 5. **launchd.** Use `launchctl bootout`/`bootstrap` (stop, then start) for env changes. Never `kickstart -k` after editing a plist; it does not reload the env.

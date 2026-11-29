@@ -97,6 +97,21 @@ def test_the_worker_can_count_with_no_web_request(tmp_path, monkeypatch):
 
 
 
+@pytest.mark.parametrize("day, due", [(27, True), (28, False), (29, False), (30, True)])   # Friday to Monday
+def test_the_summary_comes_on_weekdays_only(tmp_path, monkeypatch, day, due):
+    """#109: the job the worker really starts."""
+    from apps.autoapply import web as autoapply_web
+    from core.daily import DailyJob
+    jobs = {}
+    for name in ("start_apply_worker", "start_auto_apply_schedule"):
+        monkeypatch.setattr(autoapply_web, name, lambda app: None)
+    monkeypatch.setattr("apps.tailorkit.services.jobs.start_runners", lambda app: None)
+    monkeypatch.setattr(DailyJob, "start", lambda self, app: jobs.update({self.name: self}))
+    monkeypatch.setattr(DailyJob, "last_run", lambda self: None)
+    create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=True)
+    assert jobs["daily summary"].is_due(datetime(2026, 11, day, 10, 0)) is due
+
+
 def test_the_summary_reads_duets_files_first(tmp_path, monkeypatch):
     """If the Mac slept through 9:55 and 10:00, both jobs run on waking: the summary must still count Duet's files."""
     from apps.dreamlist import inbox as openings_inbox

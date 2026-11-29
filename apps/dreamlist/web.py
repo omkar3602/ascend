@@ -226,7 +226,7 @@ def init_app(app, background):
     core_web.back_label(app, "dreamlist.index", "DreamList")
 
     if background:
-        # Red 1b (#40): Duet's daily openings, read once a day after its 9 AM run.
+        # Red 1b (#40): Duet's daily openings, read once each weekday after its 9 AM run.
         import os
         from zoneinfo import ZoneInfo
         from core import github_inbox
@@ -235,7 +235,7 @@ def init_app(app, background):
         if github_inbox.configured():
             hour, minute = github_inbox.check_time()
             DailyJob("openings inbox", hour=hour, minute=minute, tz=ZoneInfo(os.environ.get("TZ", "America/New_York")),
-                     state_file=os.path.join(app.instance_path, "dreamlist_daily_jobs.json"), job=inbox.check).start(app)
+                     state_file=os.path.join(app.instance_path, "dreamlist_daily_jobs.json"), job=inbox.check, weekdays_only=True).start(app)   # #109
         else:
             app.logger.info("[openings inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")
 

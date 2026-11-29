@@ -176,7 +176,8 @@ def daily_summary(cards):
 
 
 def send_daily_summary():
-    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push."""
+    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push
+    (Monday to Friday, #109)."""
     from core import push, settings
     if not settings.get("today.summary"):
         return None
@@ -209,6 +210,7 @@ def init_app(app, background=False):
         import os
         from core.daily import DailyJob
         DailyJob("daily summary", hour=SUMMARY_HOUR, minute=SUMMARY_MINUTE, tz=TZ,
-                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary).start(app)
+                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary,
+                 weekdays_only=True).start(app)
     from core import web as core_web
     core_web.back_label(app, "today.index", "Today")   # another page's "←" link (#45)
