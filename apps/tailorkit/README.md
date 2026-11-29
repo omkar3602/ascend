@@ -34,8 +34,7 @@ dates), so a tailored resume looks like your own. The website queues a run and t
    can change.
 4. **Build the Word file and fit one page** (`services/document.py`). Write
    `resume.docx`, convert it to PDF with LibreOffice, and count the pages.
-   Consecutive roles at the same company are grouped under it, like
-   JPMorgan on your base resume. If it runs over, the model is told what spilled onto
+   Consecutive roles at the same company are grouped under it. If it runs over, the model is told what spilled onto
    page two and trims (`prompts/shorten.md`), up to 3 passes. Tighter spacing,
    then slightly smaller type, are the last resort. Every step is listed under "Fitting
    and checks" on the result page.

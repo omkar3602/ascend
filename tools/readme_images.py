@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-# Before .env is read (it never overrides these): nothing of Omkar's can reach a picture.
+# Before .env is read (it never overrides these): nothing real can reach a picture.
 os.environ.update(RESUME_EMAILS="jane@example.com", AZURE_OPENAI_ENDPOINT="https://sample.invalid", AZURE_OPENAI_API_KEY="sample",
                   AZURE_OPENAI_DEPLOYMENT="sample-model", DEFAULT_PROJECTS="transit,recipe", VAPID_CONTACT_EMAIL="jane@example.com")
 from tools import preview  # noqa: E402 - sets its own temporary database, settings and instance folders

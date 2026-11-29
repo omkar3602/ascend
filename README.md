@@ -1,6 +1,6 @@
 # Ascend
 
-Omkar's job-search suite: four apps in one Flask app on one port (the website, plus a worker for background work), behind one Tailscale HTTPS address. It installs on a phone as one app and works the same on a laptop.
+A job-search suite: four apps in one Flask app on one port (the website, plus a worker for background work), behind one Tailscale HTTPS address. It installs on a phone as one app and works the same on a laptop.
 
 <table>
   <tr>

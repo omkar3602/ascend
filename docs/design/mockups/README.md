@@ -16,4 +16,4 @@ Sample data (Versana, Hugging Face, David Kamp…) comes from the NYC Startup Le
 
 `-light` = Original theme, `-dark` = Midnight. Phone files are 390 px wide, laptop files 1440 px.
 
-Where a mockup and the plan disagree, the plan wins; ask Omkar.
+Where a mockup and the plan disagree, the plan wins.

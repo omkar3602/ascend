@@ -27,3 +27,9 @@ def test_every_picture_and_link_exists(readme):
 def test_no_picture_is_left_over():
     used = set().union(*(pictures(r) for r in READMES))
     assert {os.path.join("docs", "images", name) for name in os.listdir(os.path.join(ROOT, "docs", "images")) if not name.startswith(".")} == used
+
+
+@pytest.mark.parametrize("readme", READMES + ("docs/design/mockups/README.md",))
+def test_the_readmes_name_no_one(readme):
+    with open(os.path.join(ROOT, readme)) as fh:
+        assert not re.search(r"omkar|jahagirdar", fh.read(), re.I)
