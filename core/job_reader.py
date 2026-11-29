@@ -21,6 +21,7 @@ class Reading:
     title: str = ""                # a feed's, when there was one
     location: str = ""
     posted: str = ""
+    company: str = ""
     tried: list = field(default_factory=list)   # why each thing tried gave nothing
 
     @property
@@ -62,14 +63,15 @@ def from_feed(url, html="", reading=None):
         reading.tried.append(f"feed: {exc}")
         return reading
     return Reading(text=posting.text, source=f"{posting.feed} feed", title=posting.title, location=posting.location,
-                   posted=posting.posted, tried=reading.tried)
+                   posted=posting.posted, company=posting.company, tried=reading.tried)
 
 
 def from_page(url, html="", main_text="", title="", reading=None):
     """A Reading from a page that's been opened (its final address, HTML and
     main text): a feed the page leads to, else its own text if that's a job."""
     reading = reading or Reading()
-    if job_feeds.find(url, html) is not None and not any("rate limited" in t or "not found" in t for t in reading.tried):
+    asked = any(t.startswith("feed:") and "no feed for this site" not in t for t in reading.tried)
+    if not asked and job_feeds.find(url, html) is not None:
         found = from_feed(url, html, reading)
         if found.text:
             return found

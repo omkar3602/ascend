@@ -219,6 +219,8 @@ def delete(card_id):
 
 def init_app(app, background):
     app.register_blueprint(bp)
+    from apps.dreamlist import clip      # the Chrome extension's side (Red 1c, #39)
+    app.register_blueprint(clip.bp)
     # How its pages are named in another page's "←" link (#45).
     from core import web as core_web
     core_web.back_label(app, "dreamlist.card", lambda card_id: getattr(getattr(db.session.get(Application, card_id), "posting", None), "company_name", None))

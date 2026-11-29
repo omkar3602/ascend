@@ -2,7 +2,9 @@
 hand, from To apply to Applied and on. A card is an application with channel
 "manual" on a job posting (both core tables); every move is logged in
 application_activities."""
+import re
 from datetime import datetime, timedelta
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from apps.dreamlist.models import (
     ACT_NOTE,
@@ -13,7 +15,7 @@ from apps.dreamlist.models import (
     STAGES,
     ApplicationActivity,
 )
-from core import companies
+from core import companies, job_reader
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application, JobPosting, ResumeVersion
 
@@ -39,13 +41,59 @@ def columns():
     return by_stage
 
 
+_TRACKING = re.compile(r"utm_.*|gh_src|gclid|fbclid|ref|refid|referrer|src|source|lever-source.*|trk|trackingid|embed|mobile|needsredirect|in_iframe|ats|icims", re.I)
+_LOCALE = re.compile(r"^/[a-z]{2}-[A-Z]{2}(?=/)")
+
+
+def link_key(url):
+    """What makes two links the same posting (#39): no www., tracking, application form
+    or trailing slash, and nothing after the "?" when the path has the job's number."""
+    try:
+        parts = urlsplit(job_reader.page_url((url or "").strip()))
+        host = (parts.hostname or "").removeprefix("www.")
+    except ValueError:
+        return url
+    path = parts.path.rstrip("/")
+    if host.endswith(("myworkdayjobs.com", "myworkdaysite.com")):
+        path = _LOCALE.sub("", path)
+    query = ""
+    if not re.search(r"\d{6,}|[0-9a-f]{8}-[0-9a-f]{4}-", path):
+        query = urlencode(sorted((k, v) for k, v in set(parse_qsl(parts.query)) if not _TRACKING.fullmatch(k)))
+    fragment = parts.fragment if "/" in parts.fragment else ""     # a site that keeps the job after the #
+    return f"{host}{path}?{query}#{fragment}".lower()
+
+
+def find_posting(url):
+    """DreamList's posting with this link, however the link was written, or None."""
+    exact = JobPosting.query.filter_by(source=SOURCE, url=url).first()
+    if exact is not None:
+        return exact
+    key = link_key(url)
+    rows = db.session.query(JobPosting.id, JobPosting.url).filter(JobPosting.source == SOURCE, JobPosting.url.isnot(None))
+    found = next((i for i, u in rows if link_key(u) == key), None)
+    return db.session.get(JobPosting, found) if found else None
+
+
+def fill_blanks(posting, location="", description="", posted_at=None):
+    """Add what a posting was missing; never overwrite. Returns what was filled."""
+    filled = []
+    for name, value in (("location", location), ("description", description), ("posted_at", posted_at)):
+        if value and not getattr(posting, name):
+            setattr(posting, name, value)
+            filled.append(name)
+    return filled
+
+
 def add_opening(company, title, url="", location="", description="", posted_at=None):
     """A role you'll apply to by hand: a posting and its card under To apply.
-    Returns (card, created). The same link twice is the same card."""
+    Returns (card, created). The same link twice is the same card, with its blanks
+    filled in from the second time."""
     company_row = companies.get_or_create(company)
     posting = None
     if url:
-        posting = JobPosting.query.filter_by(source=SOURCE, url=url).first()
+        posting = find_posting(url)
+        if posting is not None:
+            fill_blanks(posting, location, description, posted_at)
     if posting is None:
         posting = JobPosting(source=SOURCE, company_id=company_row.id, company_name=company.strip(), title=title,
                              url=url or None, location=location or None, description=description or None,

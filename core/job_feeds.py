@@ -47,6 +47,7 @@ class Posting:
     location: str = ""
     posted: str = ""        # as the site gives it
     text: str = ""          # the description, as plain text
+    company: str = ""       # its real name, from the feeds that give one
 
 
 # --- html to text -------------------------------------------------------------
@@ -165,7 +166,7 @@ def get_json(url, keep=False):
 def _greenhouse(board, job_id):      # its EU boards answer here too
     d = get_json(f"https://boards-api.greenhouse.io/v1/boards/{quote(board)}/jobs/{quote(job_id)}")
     return Posting("Greenhouse", d.get("title"), (d.get("location") or {}).get("name"),
-                   d.get("first_published") or "", html_to_text(d.get("content")))
+                   d.get("first_published") or "", html_to_text(d.get("content")), d.get("company_name") or "")
 
 
 def _lever(site, job_id, eu=False):
@@ -190,7 +191,7 @@ def _smartrecruiters(company, job_id):
     order = ("companyDescription", "jobDescription", "qualifications", "additionalInformation")
     parts = [f"{s.get('title') or ''}\n{html_to_text(s['text'])}" for s in (sections.get(k) or {} for k in order) if s.get("text")]
     place = d.get("location") or {}
-    return Posting("SmartRecruiters", d.get("name"), ", ".join(x for x in (place.get("city"), place.get("region")) if x), d.get("releasedDate") or "", _join(*parts))
+    return Posting("SmartRecruiters", d.get("name"), ", ".join(x for x in (place.get("city"), place.get("region")) if x), d.get("releasedDate") or "", _join(*parts), (d.get("company") or {}).get("name") or "")
 
 
 def _workable(account, code):
