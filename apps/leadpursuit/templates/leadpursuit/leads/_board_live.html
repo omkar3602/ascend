@@ -4,7 +4,7 @@
   {% for key, label, hint in stages %}<a href="#col-{{ key }}" class="col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ columns[key] | length }}</b></a>{% endfor %}
 </nav>
 
-<div class="kanban" id="kanban" style="--open-cols: {{ stages | length - 1 }}">
+<div class="kanban" id="kanban">
   {% for key, label, hint in stages %}
   {% set rows = columns[key] %}
   <section class="kanban-col col-{{ key }}" id="col-{{ key }}" data-stage="{{ key }}">

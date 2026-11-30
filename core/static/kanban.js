@@ -88,7 +88,7 @@ window.kanbanDrag = function (hooks) {
   document.addEventListener("pointercancel", function (e) { endDrag(e, true); });
 };
 
-// The Closed column: a strip until you open it (#118). The state is a class on <html>, so a
+// The Closed column: folded up under its header until you open it (#118). The state is a class on <html>, so a
 // board refresh keeps it, and it's remembered on this device for each app.
 (function () {
   var root = document.documentElement;

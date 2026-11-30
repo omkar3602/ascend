@@ -1,4 +1,4 @@
-{#- The boards' Closed column, collapsed until you open it (#118). Used by LeadPursuit and
+{#- The boards' Closed column, folded up under its header until you open it (#118). Used by LeadPursuit and
     DreamList; the styles and behaviour are core/static/kanban.css and kanban.js. -#}
 
 {#- Before the board: remembers, on this device and per app, whether Closed is open, before anything draws. -#}
@@ -9,9 +9,9 @@
 </script>
 {%- endmacro %}
 
-{#- In the Closed column's header. Collapsed, it covers the whole strip. -#}
+{#- In the Closed column's header; a click anywhere on the header works it. -#}
 {% macro closed_toggle() -%}
 <button class="kanban-toggle" type="button" data-toggle-closed aria-controls="cards-closed" aria-expanded="false" aria-label="Show or hide Closed" title="Show or hide Closed">
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg>
+  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
 </button>
 {%- endmacro %}
