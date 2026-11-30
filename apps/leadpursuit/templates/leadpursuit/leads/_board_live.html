@@ -1,9 +1,10 @@
+{%- from "core/kanban.html" import closed_toggle -%}
 {# The part of the board the live poll swaps in: stage chips and columns. #}
 <nav class="kanban-jump" aria-label="Jump to stage">
   {% for key, label, hint in stages %}<a href="#col-{{ key }}" class="col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ columns[key] | length }}</b></a>{% endfor %}
 </nav>
 
-<div class="kanban" id="kanban">
+<div class="kanban" id="kanban" style="--open-cols: {{ stages | length - 1 }}">
   {% for key, label, hint in stages %}
   {% set rows = columns[key] %}
   <section class="kanban-col col-{{ key }}" id="col-{{ key }}" data-stage="{{ key }}">
@@ -16,8 +17,9 @@
         <button class="btn-link small" type="submit" title="Delete every lead in this column">Clear all</button>
       </form>
       {% endif %}
+      {% if key == 'closed' %}{{ closed_toggle() }}{% endif %}
     </header>
-    <div class="kanban-cards">
+    <div class="kanban-cards" id="cards-{{ key }}">
       {% for row in rows %}
       {% if row.company %}
       {% set co = row.company %}

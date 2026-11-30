@@ -117,3 +117,23 @@ body.is-dragging .kanban-col { scroll-snap-align: none; }
 .kcard-delete { margin: 6px 0 0; }
 .kanban-clear { margin: 0 0 0 8px; }
 .kanban-head .kanban-count { margin-left: auto; }
+
+/* Closed is a narrow strip until you open it (#118). */
+.kanban-toggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transform: rotate(180deg); }
+.kanban-toggle:hover { background: var(--hover); color: var(--text); }
+.kanban-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.col-closed { position: relative; }
+html:not(.show-closed) .kanban { grid-template-columns: repeat(var(--open-cols), minmax(180px, 1fr)) 48px; }
+html:not(.show-closed) .kanban-col.col-closed { min-height: 220px; }
+html:not(.show-closed) .col-closed:hover { border-color: var(--border-strong); background: var(--hover); }
+html:not(.show-closed) .col-closed .kanban-cards { display: none; }
+html:not(.show-closed) .col-closed .kanban-head { flex-direction: column; padding: 12px 0; gap: 10px; }
+html:not(.show-closed) .col-closed .kanban-title { writing-mode: vertical-rl; }
+html:not(.show-closed) .col-closed .kanban-count { margin: 0; padding: 0; }
+html:not(.show-closed) .col-closed .kanban-toggle { margin: 0; order: -1; transform: none; }
+html:not(.show-closed) .col-closed .kanban-toggle::after { content: ""; position: absolute; inset: 0; }   /* the whole strip opens it */
+html:not(.show-closed) .col-closed .kanban-head { position: static; }
+@media (max-width: 640px) {
+  html:not(.show-closed) .kanban { grid-template-columns: repeat(var(--open-cols), 86vw) 56px; }
+  .kanban-toggle { width: 44px; height: 44px; margin: -14px -14px -14px 0; }
+}
