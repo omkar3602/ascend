@@ -176,6 +176,14 @@ def test_notes_and_removing_a_card(client):
     assert client.get(f"/dreamlist/cards/{card_id}").status_code == 404
 
 
+def test_removing_a_companys_last_card_leaves_no_company_behind(client):
+    """#117: DreamList's columns hold openings only, so nothing of the company stays in To apply."""
+    _add(client)
+    client.post(f"/dreamlist/cards/{_card().id}/delete")
+    client.get("/dreamlist/")                                        # shows the "Removed" message once
+    assert "Hugging Face" not in client.get("/dreamlist/").get_data(as_text=True)
+
+
 def test_five_stages_everywhere(client):
     """#98: five stages in the database, the columns and the dropdowns. The two folded ones can't be chosen, and
     read as what they became on a database that migration 0007 hasn't reached yet."""

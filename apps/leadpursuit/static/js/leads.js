@@ -48,6 +48,8 @@
       if (cards) colScroll[col.id] = cards.scrollTop;
     });
     return fetch(live.getAttribute("data-fragment-url"), { headers: { "X-Requested-With": "fetch" } }).then(function (r) {
+      // A company page whose last person was deleted: the company went too (#117).
+      if (r.status === 404) { window.location.href = "/leadpursuit"; return; }
       var sig = r.headers.get("X-Board-Signature");
       var due = r.headers.get("X-Follow-Ups-Due");
       return r.text().then(function (html) {
