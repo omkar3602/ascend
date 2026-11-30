@@ -251,15 +251,16 @@ def test_the_board_has_no_scrollbar_and_its_columns_share_the_width(client):
     assert ".kanban, .kanban-cards { scrollbar-width: none; }" in own and ".kanban::-webkit-scrollbar" in own
 
 
-def test_closed_is_a_strip_until_opened_on_both_boards(client):
-    """#118: collapsed by default (the styles hide its cards until <html> has show-closed), one button, only on Closed."""
-    for path, app_key, cols in (("/dreamlist/", "dreamlist", 4), ("/leadpursuit", "leadpursuit", 5)):
+def test_closed_is_folded_up_until_opened_on_both_boards(client):
+    """#118: folded under its header by default, as wide as the other columns (the styles hide its cards until <html> has show-closed), one button, only on Closed."""
+    for path, app_key in (("/dreamlist/", "dreamlist"), ("/leadpursuit", "leadpursuit")):
         html = client.get(path).get_data(as_text=True)
-        assert html.count("data-toggle-closed") == 1 and f'style="--open-cols: {cols}"' in html
+        assert html.count("data-toggle-closed") == 1
         closed = html[html.index('id="col-closed"'):]
         assert "data-toggle-closed" in closed[:closed.index("</header>")] and 'aria-controls="cards-closed"' in closed and 'id="cards-closed"' in closed
         assert html.index(f"ascend-closed-{app_key}") < html.index('id="board-live"')   # known before the board draws
     fragment = client.get("/leadpursuit/board-fragment").get_data(as_text=True)        # a live refresh keeps it
-    assert "data-toggle-closed" in fragment and "--open-cols: 5" in fragment
+    assert "data-toggle-closed" in fragment
     css = client.get("/core/static/kanban.css").get_data(as_text=True)
     assert "html:not(.show-closed) .col-closed .kanban-cards { display: none; }" in css
+    assert "grid-template-columns" not in css[css.index(".kanban {"):css.index(".kanban-col {")] and "--open-cols" not in css
