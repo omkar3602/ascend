@@ -58,7 +58,7 @@ class Resume(BaseModel):
 class TailorResult(BaseModel):
     company: str = Field("", description="Hiring company named in the job description, else empty")
     role: str = Field("", description="Job title from the job description, else empty")
-    changes: list[str] = Field(default=[], description="3-8 short notes on what you changed and why")
+    changes: list[str] = Field(default=[], description="3-8 short notes on what you changed and why, then one 'Added, not in your base: ...' note for every added bullet and metric")
     resume: Resume
 
 

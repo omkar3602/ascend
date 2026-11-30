@@ -159,15 +159,17 @@ def test_the_tailoring_prompt_adds_no_skill_you_havent_used():
     assert "Add 80% of the required" not in text
 
 
-def test_the_tailoring_prompt_keeps_to_the_base_resumes_work():
-    """A light touch (#130): it chooses and rewords, and adds no bullets, numbers, projects or summary."""
+def test_the_tailoring_prompt_lists_everything_it_adds():
+    """#130: milder, and every bullet or metric the base resume doesn't have is called out in `changes`."""
     with open(os.path.join(tk_config.PROMPTS_DIR, "resume_tailor.md"), encoding="utf-8") as fh:
         text = fh.read()
-    for rule in ("Work only with the base resume's bullets", "Never add or change a number", "Keep job titles exactly as they are",
-                 "Leave it empty if the base resume has none", "never pad it with new content"):
+    assert '"Added, not in your base: "' in text and "**every** bullet and **every** metric" in text
+    for rule in ("Don't recast work for another field", "Keep job titles exactly as they are", "Leave it empty if the base resume has none", "Never add one, and don't change what one was for"):
         assert rule in text
-    for old in ("maximise the match", "You may add bullets", "realistic, modest metrics", "You may adjust job titles"):
+    for old in ("maximise the match", "You may adjust job titles", "relavant", "refinding"):
         assert old not in text
+    from apps.tailorkit.services.schema import TailorResult
+    assert "Added, not in your base" in TailorResult.model_fields["changes"].description
 
 
 def _prompt(channel):
