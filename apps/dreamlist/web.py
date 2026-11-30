@@ -37,6 +37,27 @@ def _context():
             if card.posting.company_id else []}
 
 
+def _as_link(card):
+    return card and {"url": url_for("dreamlist.card", card_id=card.id), "stage": STAGE_LABELS[board.stage_of(card.status)]}
+
+
+def find_cards(company_ids):
+    """For other apps: a function (company_id, title, url) -> {url, stage} of that opening's card, or None."""
+    find = board.finder(company_ids)
+    return lambda *opening: _as_link(find(*opening))
+
+
+def add_from_another_app(company, title, url="", location="", description="", posted_at=None):
+    """For other apps: put an opening under To apply, unless it's already a card. Doesn't touch the target
+    list. Returns ({url, stage}, created); the caller commits."""
+    card = board.finder([company.id])(company.id, title, url)
+    created = card is None
+    if created:
+        card, created = board.add_opening(company.name, title, url or "", location or "", description or "", posted_at)
+        db.session.flush()
+    return _as_link(card), created
+
+
 @bp.route("/")
 def index():
     columns = board.columns()
@@ -286,6 +307,9 @@ def init_app(app, background):
     app.register_blueprint(bp)
     # How its pages are named in another page's "←" link (#45).
     from core import web as core_web
+    # What DreamList offers the other apps (LeadPursuit's openings, #131).
+    core_web.provide(app, "dreamlist_cards", find_cards)
+    core_web.provide(app, "add_to_dreamlist", add_from_another_app)
     core_web.back_label(app, "dreamlist.card", lambda card_id: getattr(getattr(db.session.get(Application, card_id), "posting", None), "company_name", None))
     core_web.back_label(app, "dreamlist.targets", "Target companies")
     core_web.back_label(app, "dreamlist.discover_page", "Discover")

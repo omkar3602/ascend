@@ -1,0 +1,12 @@
+{# One opening's place in DreamList (#131): Add to DreamList, or the card it has there. `state` is from
+   services/openings.states(); `here` is the page a card's "←" goes back to. #}
+{% macro dreamlist(opening, state, here) -%}
+{% if state is mapping %}
+{% if state.card %}<a class="btn-link small dl-in" href="{{ with_back(state.card.url, here) }}">In DreamList · {{ state.card.stage }}</a>
+{%- elif state.sent %}<span class="muted small">AutoApply · {{ state.sent }}</span>
+{%- else %}<form class="dl-add" method="post" action="{{ url_for('leads.to_dreamlist', opening_id=opening.id) }}" data-opening="{{ opening.id }}">
+  <input type="hidden" name="next" value="{{ here }}">
+  <button class="btn-link small" type="submit" title="Add {{ opening.title }} to DreamList, under To apply">+ DreamList</button>
+</form>{% endif %}
+{% endif %}
+{%- endmacro %}

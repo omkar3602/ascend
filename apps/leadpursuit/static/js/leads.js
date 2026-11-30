@@ -130,6 +130,9 @@
     if (e.target.closest("[data-close-drawer]")) close();
   });
 
+  // An opening added to DreamList from the drawer: the cards under it show it too (#131).
+  document.addEventListener("dreamlist-added", function () { if (drawer && !drawer.hidden) changed = true; });
+
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && drawer && !drawer.hidden) close();
   });

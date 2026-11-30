@@ -402,3 +402,12 @@ body.drawer-open { overflow: hidden; }
 .timeline-edit-form .btn { justify-self: start; padding: 5px 12px; font-size: 13px; }
 
 .pane-reachout { margin-top: 8px; min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+/* An opening's place in DreamList (#131), and the opening on a board card. */
+.dl-add { display: inline; margin: 0; }
+.dl-add .btn-link, .dl-in { color: var(--as-accent-text); text-decoration: none; white-space: nowrap; }
+.dl-in:hover { text-decoration: underline; }
+.kcard-opening { display: grid; gap: 2px; margin-top: 4px; font-size: 12.5px; }
+.kcard-opening-title { color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kcard-opening-do { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; }
+.kcard-opening-do .btn-link { min-height: 0; padding: 4px 0; }

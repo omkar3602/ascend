@@ -59,6 +59,10 @@ its stage also updates in place.
 stage, and a note. "They reached out" logs their first message and starts
 the lead under Replied unless you pick another stage.
 
+A card also shows the company's newest opening. **+ DreamList**, there, in a lead and on a company page, puts an
+opening in DreamList under To apply, in any stage; it then links to its card there. DreamList keeps its own copy, so
+deleting the lead doesn't remove the application.
+
 ### Import a list (on Discover)
 
 Every batch of leads lands in **Discover**: the leads inbox brings Duet's
