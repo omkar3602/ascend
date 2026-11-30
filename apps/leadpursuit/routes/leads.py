@@ -36,6 +36,7 @@ from apps.leadpursuit.models import (
 from apps.leadpursuit.services import dedupe, follow_ups
 from apps.leadpursuit.services import linkedin as linkedin_links
 from core import companies
+from core.models import ResumeVersion
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -328,16 +329,40 @@ def remove_company(company_id):
     company = db.session.get(Company, company_id) or abort(404)
     if company.contacts:
         return _done("That company has people on the board - remove them first.", ok=False, status=409)
-    # LeadPursuit's own roles for it (never a posting another app is applying to) and its imports.
-    JobOpening.query.filter(JobOpening.company_id == company.id, JobOpening.source.in_(LEAD_SOURCES),
-                            ~JobOpening.applications.any()).delete(synchronize_session=False)
-    SearchRun.query.filter_by(company_id=company.id).delete(synchronize_session=False)
-    if companies.references(company.id):
-        company.on_leads_board = False   # another app still knows it (an application, a tailored resume)
-    else:
-        db.session.delete(company)
+    name = company.name
+    _take_off_board(company)
     db.session.commit()
-    return _done(f"Removed {company.name}.")
+    return _done(f"Removed {name}.")
+
+
+def _take_off_board(company):
+    """Remove a company with no one left: LeadPursuit's own roles for it (never one another
+    app applies to or tailored a resume for) and its imports, then the company itself, unless
+    the suite still needs it (an application, a Discover row, your target list)."""
+    JobOpening.query.filter(JobOpening.company_id == company.id, JobOpening.source.in_(LEAD_SOURCES),
+                            ~JobOpening.applications.any(),
+                            ~db.exists().where(ResumeVersion.posting_id == JobOpening.id)).delete(synchronize_session=False)
+    SearchRun.query.filter_by(company_id=company.id).delete(synchronize_session=False)
+    if company.is_target or companies.references(company.id):
+        company.on_leads_board = False
+    else:
+        db.session.expire(company)   # its people and imports are gone
+        db.session.delete(company)
+
+
+def _delete_leads(contacts):
+    """Delete leads and their history, and any company that leaves with no one (#117).
+    Returns how many companies went."""
+    affected = {c.company_id: c.company for c in contacts}
+    for contact in contacts:
+        db.session.delete(contact)
+    db.session.flush()
+    empty = [company for company_id, company in affected.items()
+             if not Contact.query.filter_by(company_id=company_id).count()]
+    for company in empty:
+        _take_off_board(company)
+    db.session.commit()
+    return len(empty)
 
 
 @leads_bp.route("/<int:contact_id>/edit", methods=["POST"])
@@ -433,23 +458,21 @@ def edit_activity(activity_id):
 
 @leads_bp.route("/clear-reach", methods=["POST"])
 def clear_reach():
-    """Delete every lead still in To reach out (nobody contacted yet) - for clearing out a bad import."""
+    """Delete every lead still in To reach out (nobody contacted yet), and the companies that
+    leaves with no one - for clearing out a bad import."""
     contacts = Contact.query.filter_by(stage=STAGE_REACH).all()
-    for contact in contacts:
-        db.session.delete(contact)
-    db.session.commit()
+    _delete_leads(contacts)
     flash(f"Removed {len(contacts)} lead{'s' if len(contacts) != 1 else ''} from To reach out.", "info")
     return redirect(url_for("leads.board"))
 
 
 @leads_bp.route("/<int:contact_id>/delete", methods=["POST"])
 def delete(contact_id):
-    """Remove a lead and its history."""
+    """Remove a lead and its history, and their company too if no one else is there."""
     contact = _lead_or_404(contact_id)
     name, company = contact.display_name, contact.company.name
-    db.session.delete(contact)
-    db.session.commit()
+    text = f"Removed {name} and {company}." if _delete_leads([contact]) else f"Removed {name} at {company}."
     if _wants_json():
-        return jsonify({"ok": True, "message": f"Removed {name}.", "gone": True})
-    flash(f"Removed {name} at {company}.", "info")
+        return jsonify({"ok": True, "message": text, "gone": True})
+    flash(text, "info")
     return redirect(url_for("leads.board"))
