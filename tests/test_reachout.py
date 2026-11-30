@@ -159,6 +159,17 @@ def test_the_tailoring_prompt_adds_no_skill_you_havent_used():
     assert "Add 80% of the required" not in text
 
 
+def test_the_tailoring_prompt_keeps_to_the_base_resumes_work():
+    """A light touch (#130): it chooses and rewords, and adds no bullets, numbers, projects or summary."""
+    with open(os.path.join(tk_config.PROMPTS_DIR, "resume_tailor.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    for rule in ("Work only with the base resume's bullets", "Never add or change a number", "Keep job titles exactly as they are",
+                 "Leave it empty if the base resume has none", "never pad it with new content"):
+        assert rule in text
+    for old in ("maximise the match", "You may add bullets", "realistic, modest metrics", "You may adjust job titles"):
+        assert old not in text
+
+
 def _prompt(channel):
     with open(reachout.prompt_path(channel), encoding="utf-8") as fh:
         return fh.read()
