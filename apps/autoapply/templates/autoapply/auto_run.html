@@ -9,8 +9,8 @@
 <p>
   Started {{ run.started_at | local_dt or "—" }} · {{ run.status }} ·
   found {{ run.found }}, passed {{ run.passed }}{% if run.capped %} ({{ run.capped }} not applied because a cap was full){% endif %},
-  {{ "would apply " ~ run.would_apply if run.dry_run else "applied " ~ run.applied }},
-  failed {{ run.failed }}, needs you {{ run.needs_you }}
+  {{ "would apply " ~ run.would_apply if run.dry_run else "applied " ~ (run.applied + since.get("applied", 0)) }},
+  failed {{ run.failed + since.get("failed", 0) }}, needs you {{ run.needs_you + since.get("needs_you", 0) }}
   {% if run.median_age_min is not none %}· median age of chosen jobs {{ run.median_age_min }} min {% endif %}{% if run.balance_before is not none %}· applications left {{ run.balance_before }}{% if run.balance_after is not none %} → {{ run.balance_after }}{% endif %}{% endif %}
 </p>
 {% if run.message %}<p>{{ run.message }}</p>{% endif %}
@@ -40,7 +40,8 @@
       <td>{{ d.location or "—" }}</td>
       <td>{{ d.category or "—" }}</td>
       <td class="history-detail">{{ d.reason or "—" }}</td>
-      <td>{{ d.action.replace("_", " ") }}{% if d.message %}<br><small>{{ d.message }}</small>{% endif %}</td>
+      {% set action, message = latest.get(d.id, (d.action, d.message)) %}
+      <td>{{ action.replace("_", " ") }}{% if message %}<br><small>{{ message }}</small>{% endif %}</td>
     </tr>
     {% else %}
     <tr><td colspan="10" class="empty-state">No candidates recorded.</td></tr>

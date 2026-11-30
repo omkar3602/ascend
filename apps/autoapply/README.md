@@ -100,6 +100,10 @@ applications per run and 60 per day; never twice to the same job, and at most on
 overlap (a lock shared with the manual tool). Every candidate and why it passed or was skipped is kept
 for 14 days at **/autoapply/history/auto/runs**. A manual pass: `.venv/bin/python apps/autoapply/tools/auto_apply_run.py`.
 
+Every 5 minutes, at any hour, the worker also re-reads the applications that need you or are still being sent, so one
+answered in Tsenta leaves **Needs you**; a run's page and totals show where its applications stand now. It only
+reads, and makes no call while nothing is waiting.
+
 Live or dry run is **Apply for real** in the suite's Settings (`/settings`, kept in `instance/settings.json`),
 read on every run, so it changes with no restart; Settings and Today show it. While it's off, the hourly pass
 doesn't scrape Simplify and JobRight (#72); the Sync Jobs buttons and a manual pass still do. The hourly run and the

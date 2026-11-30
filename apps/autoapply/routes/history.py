@@ -1,3 +1,5 @@
+from collections import Counter
+
 from flask import Blueprint, abort, render_template, request
 
 from apps.autoapply.db import db
@@ -13,6 +15,31 @@ history_bp = Blueprint("history", __name__, url_prefix="/history")
 # The main history also lists applies that did not go through, so a failure never hides.
 HISTORY_STATUSES = DECIDED_STATUSES + ("apply_failed", "needs_review")
 AUTO_APPLY_HISTORY_STATUSES = ("applied", "apply_failed", "needs_review", "applying")
+
+
+# A job's status now -> the decision action it amounts to.
+_ACTION_NOW = {"applied": "applied", "applying": "pending", "apply_failed": "failed", "needs_review": "needs_you"}
+
+
+def _since_the_run(run_ids):
+    """Where the applications a run left waiting (on you, or on Tsenta) stand now (#129). The decisions
+    themselves keep what happened at the time: the daily and company caps count them.
+    Returns ({decision id: (action, message)}, {run id: Counter of the changes to its totals})."""
+    rows = (
+        db.session.query(AutoApplyDecision.id, AutoApplyDecision.run_id, AutoApplyDecision.action, Job.status, Job.status_message)
+        .join(Job, Job.id == AutoApplyDecision.job_id)
+        .filter(AutoApplyDecision.run_id.in_(run_ids), AutoApplyDecision.action.in_(("needs_you", "pending")))
+    )
+    latest, totals = {}, {}
+    for decision_id, run_id, before, status, message in rows:
+        after = _ACTION_NOW.get(status)
+        if after is None or after == before:
+            continue
+        latest[decision_id] = (after, message)
+        change = totals.setdefault(run_id, Counter())
+        change["applied" if before == "pending" else before] -= 1       # a run's "applied" includes the ones being sent
+        change["applied" if after == "pending" else after] += 1
+    return latest, totals
 
 
 @history_bp.get("")
@@ -67,7 +94,8 @@ def auto_runs():
     runs = AutoApplyRun.query.order_by(AutoApplyRun.started_at.desc()).limit(200).all()
     latest = runs[0] if runs else None
     skipped = sorted(latest.skipped.items(), key=lambda kv: -kv[1]) if latest else []
-    return render_template("autoapply/auto_runs.html", runs=runs, summary=today.summary(), skipped=skipped)
+    return render_template("autoapply/auto_runs.html", runs=runs, summary=today.summary(), skipped=skipped,
+                           since=_since_the_run([r.id for r in runs])[1])
 
 
 @history_bp.get("/auto/runs/<int:run_id>")
@@ -81,4 +109,6 @@ def auto_run(run_id):
     if verdict in ("pass", "skip"):
         query = query.filter(AutoApplyDecision.verdict == verdict)
     decisions = query.order_by(AutoApplyDecision.verdict.desc(), AutoApplyDecision.match_score.desc(), AutoApplyDecision.id).all()
-    return render_template("autoapply/auto_run.html", run=run, decisions=decisions, selected_verdict=verdict)
+    latest, totals = _since_the_run([run.id])
+    return render_template("autoapply/auto_run.html", run=run, decisions=decisions, selected_verdict=verdict,
+                           latest=latest, since=totals.get(run.id, {}))
