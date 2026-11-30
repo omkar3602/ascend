@@ -133,10 +133,11 @@ def seed_tailorkit():
         with open(jobs.path(job_id, "job.json"), "w") as fh:
             json.dump({"id": job_id, "status": "done", "company": company, "role": role, "base_label": "Software Engineer", "job_description": ABOUT,
                        "created_at": (datetime.now() - timedelta(days=n, hours=1)).isoformat(timespec="seconds"), "changes": [], "notes": []}, fh)
-    body = ("Hi Priya, I came across Harborline's Backend Engineer opening. I built a transit delay predictor in Python that serves "
-            "2,000 riders a day, and I'd love to bring that to your platform team. Would you be open to a quick chat?")
-    return reachout.save({"body": body, "subject": "", "characters": len(body), "prompt_version": "a1b2c3d", "lead": None, "channel": "linkedin",
-                          "tone": "direct", "facts_used": ["Transit delay predictor", "Python", "2,000 riders a day"], "job_description": ABOUT,
+    body = ("Hi Priya, I'm interested in the Backend Engineer opening at Harborline. It calls for Python services at scale, and I built "
+            "a Python transit delay predictor serving 2,000 riders a day. Would you be open to a quick chat about the role? Thanks, Jane")
+    return reachout.save({"body": body, "subject": "", "characters": len(body), "prompt_version": "a1b2c3d", "prompt_file": "reachout_linkedin.md",
+                          "message": "quick_chat", "template_file": "linkedin_quick_chat.md", "template_version": "d4e5f6a", "lead": None, "channel": "linkedin",
+                          "facts_used": ["Transit delay predictor", "Python", "2,000 riders a day"], "job_description": ABOUT,
                           "recipient": {"name": "Priya Nair", "title": "Head of Talent", "company": "Harborline"}}, run_id="2026-sample-0")
 
 

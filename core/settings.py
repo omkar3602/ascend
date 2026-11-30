@@ -85,7 +85,24 @@ SWITCHES = [
            "Duet's openings aren't imported"),
 ]
 BY_KEY = {s.key: s for s in SWITCHES}
-APP_LABELS = {"today": "Today", "autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList"}
+
+
+class Text:
+    """A line of text on the settings page (#75). Kept in the settings file, which git ignores,
+    so personal details stay out of the repo."""
+    def __init__(self, key, app, label, short, placeholder=""):
+        self.key, self.app, self.label, self.short, self.placeholder = key, app, label, short, placeholder
+
+
+TEXTS = [
+    Text("tailorkit.my_name", "tailorkit", "Your name in reachouts",
+         "Signs the LinkedIn notes and emails. Empty: your first name from the base resume.", "First name"),
+    Text("tailorkit.booking_link", "tailorkit", "Booking link",
+         "Where people pick a time, in the quick chat email. Empty: the draft marks it as missing.", "calendly.com/you"),
+]
+TEXT_BY_KEY = {t.key: t for t in TEXTS}
+TEXT_LIMIT = 200
+APP_LABELS = {"today": "Today", "autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList", "tailorkit": "TailorKit"}
 
 
 def path():
@@ -116,15 +133,31 @@ def all_values():
 def set(key, value):
     if key not in BY_KEY:
         raise KeyError(key)
+    _save(key, bool(value))
+    log.info("[settings] %s = %s", key, "on" if value else "off")
+
+
+def get_text(key):
+    """A text setting; "" when it was never set."""
+    value = _read().get(TEXT_BY_KEY[key].key)
+    return value if isinstance(value, str) else ""
+
+
+def set_text(key, value):
+    if key not in TEXT_BY_KEY:
+        raise KeyError(key)
+    _save(key, " ".join(value.split())[:TEXT_LIMIT])
+
+
+def _save(key, value):
     with _lock:
         data = _read()
-        data[key] = bool(value)
+        data[key] = value
         os.makedirs(os.path.dirname(path()), exist_ok=True)
         tmp = path() + ".tmp"
         with open(tmp, "w") as fh:
             json.dump(data, fh, indent=1, sort_keys=True)
         os.replace(tmp, path())
-    log.info("[settings] %s = %s", key, "on" if value else "off")
 
 
 def off(app):

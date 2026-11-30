@@ -43,7 +43,7 @@ def tailor(base, job_description, instructions, current=None):
         ))
     else:
         parts.append(_block("CANDIDATE INSTRUCTIONS", instructions or "(none)"))
-    return llm.complete_json(load_prompt("tailor"), "\n".join(parts), TailorResult, max_tokens=8000, temperature=0.3)
+    return llm.complete_json(load_prompt("resume_tailor"), "\n".join(parts), TailorResult, max_tokens=8000, temperature=0.3)
 
 
 def shorten(resume, job_description, instructions, pages, overflow):

@@ -28,7 +28,7 @@ def test_revision_prompt_carries_the_current_draft(monkeypatch):
     monkeypatch.setattr(tailor.llm, "complete_json", lambda system, user, schema, **kw: seen.update(system=system, user=user))
     tailor.tailor(sample_resume(), "JD text", "Put projects first", current={"name": "draft"})
     assert "CURRENT TAILORED DRAFT" in seen["user"] and "Put projects first" in seen["user"]
-    assert "one US Letter page" in seen["system"]  # prompts/tailor.md is what's sent
+    assert "one US Letter page" in seen["system"]  # prompts/resume_tailor.md is what's sent
 
 
 @needs_office

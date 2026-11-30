@@ -42,7 +42,7 @@ ascend/
     leadpursuit/   leads board, lead drawer, companies, Find startups, import
     dreamlist/     target companies, openings import, manual board
     tailorkit/     two tabs: resume (tailor, library, fitting) and reachout
-  prompts/         tailor.md, shorten.md, extract.md, reachout.md
+  prompts/         resume_tailor.md, shorten.md, extract.md, reachout_linkedin.md, reachout_email.md, templates/
   workers/
   tests/
 ```

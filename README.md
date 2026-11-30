@@ -76,7 +76,7 @@ More in [apps/leadpursuit](apps/leadpursuit/README.md).
 </table>
 
 - **Resume:** paste a job description, get a one-page PDF and Word file. Names, titles, dates and employers are always restored from the base resume.
-- **Reachout:** a LinkedIn note or an email from the base resume's facts, with the facts it used listed. You send it yourself.
+- **Reachout:** a LinkedIn note or an email, asking for a quick chat or a referral, from the base resume's facts, with the facts it used listed. You send it yourself.
 
 More in [apps/tailorkit](apps/tailorkit/README.md).
 

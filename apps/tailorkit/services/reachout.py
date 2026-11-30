@@ -2,10 +2,11 @@
 person about one role, copy-ready. TailorKit never sends anything: you send it
 yourself, then log it in LeadPursuit.
 
-The prompt is prompts/reachout.md, re-read on every call; git keeps each
-version, and each draft records the prompt's commit so reply rates per
-version come straight from LeadPursuit's history. Without that file the tab
-can't generate.
+Each channel has its own prompt, prompts/reachout_linkedin.md and
+prompts/reachout_email.md, with the rules for filling in one of its fixed
+messages in prompts/templates/, a quick chat or a referral. All are re-read on every call; git keeps each version, and each draft records the commits it was
+written with so reply rates per version come straight from LeadPursuit's
+history. Without all the files the tab can't generate.
 
 Facts come only from the base resume, never from a tailored one: a tailored
 resume may phrase work to fit a posting, and a recruiter shouldn't read a
@@ -26,24 +27,31 @@ from datetime import datetime
 from apps.tailorkit import config
 from apps.tailorkit.services import library, llm
 from apps.tailorkit.services.schema import ReachoutDraft
+from core import settings
 
-PROMPT = "reachout"
+PROMPTS = {"linkedin": "reachout_linkedin", "email": "reachout_email"}   # channel: its file in prompts/
 CHANNELS = [("linkedin", "LinkedIn note"), ("email", "Email")]
-TONES = [("direct", "Simple and direct"), ("warm", "Warm"), ("formal", "Formal")]
+MESSAGES = [("quick_chat", "Quick chat"), ("referral", "Referral")]   # each channel has a template for each; the first is the default
 LINKEDIN_NOTE_LIMIT = 300        # characters in a LinkedIn connection note (200 without Premium)
 
 
-def prompt_path():
-    return os.path.join(config.PROMPTS_DIR, f"{PROMPT}.md")
+def prompt_path(channel):
+    return os.path.join(config.PROMPTS_DIR, f"{PROMPTS[channel]}.md")
+
+
+def template_path(channel, message):
+    return os.path.join(config.PROMPTS_DIR, "templates", f"{channel}_{message}.md")
 
 
 def has_prompt():
-    return os.path.exists(prompt_path())
+    """Both channels' prompts and all their templates are there."""
+    return all(os.path.exists(prompt_path(channel)) and all(os.path.exists(template_path(channel, key)) for key, _ in MESSAGES)
+               for channel in PROMPTS)
 
 
-def prompt_version():
-    """The prompt's last commit (short hash), with "+edits" if the file has changed since."""
-    path, cwd = prompt_path(), os.path.dirname(prompt_path())
+def version(path):
+    """The file's last commit (short hash), with "+edits" if it has changed since."""
+    cwd = os.path.dirname(path)
     try:
         commit = subprocess.run(["git", "log", "-1", "--format=%h", "--", path], cwd=cwd,
                                 capture_output=True, text=True, timeout=10).stdout.strip()
@@ -57,24 +65,44 @@ def prompt_version():
 
 
 def _facts(base):
-    """The base resume as the model sees it: only what's really on it (contact is for an email's sign-off)."""
+    """The base resume as the model sees it: only what's really on it (contact is for a template with a blank for it)."""
     keep = {k: base.get(k) for k in ("name", "contact", "summary", "education", "skills", "experience", "projects")}
     return json.dumps(keep, indent=1)
 
 
-def generate(job_description, recipient, channel, tone, base=None):
-    """One draft. recipient: {name, title, company}. Returns a dict ready to save."""
-    if not has_prompt():
-        raise RuntimeError("There's no Reachout prompt yet (prompts/reachout.md).")
+def made_with(draft):
+    """What wrote a draft, e.g. "reachout_linkedin.md @ a1b2c3d, linkedin_referral.md @ d4e5f6a"."""
+    text = f"{draft.get('prompt_file') or 'reachout.md'} @ {draft['prompt_version']}"   # reachout.md: before #75
+    if draft.get("template_file"):
+        text += f", {draft['template_file']} @ {draft['template_version']}"
+    return text
+
+
+def _fill_settings(template):
+    """Fill the blanks that come from Settings, so personal details aren't in the prompts (#75).
+    With no name set, {my_name} is left for the model to take from the base resume."""
+    name = settings.get_text("tailorkit.my_name")
+    if name:
+        template = template.replace("{my_name}", name)
+    return template.replace("{booking_link}", settings.get_text("tailorkit.booking_link") or "[MISSING: booking_link]")
+
+
+def generate(job_description, recipient, channel, base=None, message=MESSAGES[0][0]):
+    """One draft. recipient: {name, title, company}; message: which template. Returns a dict ready to save."""
+    if not os.path.exists(prompt_path(channel)):
+        raise RuntimeError(f"There's no Reachout prompt yet (prompts/{PROMPTS[channel]}.md).")
     base = base or library.structured(library.current())
-    with open(prompt_path(), encoding="utf-8") as fh:
+    with open(prompt_path(channel), encoding="utf-8") as fh:
         system = fh.read()
     limit = (f"A LinkedIn connection note: at most {LINKEDIN_NOTE_LIMIT} characters, no subject."
-             if channel == "linkedin" else "An email: a short subject line and a body of at most 120 words.")
+             if channel == "linkedin" else "An email: a subject line and a body of at most 120 words.")
+    template = template_path(channel, message)
+    with open(template, encoding="utf-8") as fh:
+        template_text = _fill_settings(fh.read().strip())
     user = (f"RECIPIENT: {recipient.get('name') or 'unknown'}, {recipient.get('title') or 'title unknown'}, "
             f"at {recipient.get('company') or 'the company'}\n"
             f"CHANNEL: {dict(CHANNELS)[channel]}. {limit}\n"
-            f"TONE: {dict(TONES)[tone]}\n\n"
+            f"TEMPLATE:\n{template_text}\n\n"
             f"JOB DESCRIPTION:\n{job_description}\n\n"
             f"BASE RESUME (the only facts you may use about the candidate):\n{_facts(base)}")
     result = llm.complete_json(system, user, ReachoutDraft, max_tokens=6000)   # the deployment reasons before it writes
@@ -85,7 +113,11 @@ def generate(job_description, recipient, channel, tone, base=None):
         "word_count": len(body.split()),
         "characters": len(body),
         "facts_used": [f for f in result.facts_used if f.strip()],
-        "prompt_version": prompt_version(),
+        "prompt_file": f"{PROMPTS[channel]}.md",
+        "prompt_version": version(prompt_path(channel)),
+        "message": message,
+        "template_file": os.path.basename(template),
+        "template_version": version(template),
     }
 
 
