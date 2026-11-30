@@ -21,7 +21,7 @@
   </div>
 </section>
 
-{% for app_key, app_label, switches in groups %}
+{% for app_key, app_label, switches, texts in groups %}
 <section class="settings-group" aria-labelledby="set-{{ app_key }}">
   <h2 id="set-{{ app_key }}" class="app-{{ app_key }}">{{ app_label }}</h2>
   <div class="settings-list">
@@ -41,11 +41,21 @@
       <p class="setting-more" id="more-{{ s.key }}" hidden>{{ s.help }}</p>
     </div>
     {% endfor %}
+    {% for t in texts %}
+    <div class="setting"><div class="setting-row setting-row-text">
+      <div class="setting-text">
+        <label class="setting-label" for="tx-{{ t.key }}">{{ t.label }}</label>
+        <span class="setting-help">{{ t.short }}</span>
+      </div>
+      <input class="setting-input" type="text" id="tx-{{ t.key }}" data-url="{{ url_for('today.settings_set', key=t.key) }}"
+             value="{{ text_value(t.key) }}" placeholder="{{ t.placeholder }}" maxlength="{{ text_limit }}" autocomplete="off">
+    </div></div>
+    {% endfor %}
   </div>
 </section>
 {% endfor %}
 
-<p class="footnote">Each switch saves when you flip it and takes effect on the next check, within about a minute, with no restart. Swipe mode's own options (keyboard mode, which sources it shows) are on Swipe mode, under its sliders icon.</p>
+<p class="footnote">Each switch saves when you flip it and takes effect on the next check, within about a minute, with no restart. Text saves when you leave the box. Swipe mode's own options (keyboard mode, which sources it shows) are on Swipe mode, under its sliders icon.</p>
 <p class="settings-note" id="settings-note" role="status" hidden></p>
 
 <script>
@@ -83,6 +93,22 @@
           note.hidden = false;
         })
         .finally(function () { box.disabled = false; });
+    });
+  });
+
+  // Text saves when you leave the box or press Enter (#75).
+  document.querySelectorAll(".setting-input").forEach(function (box) {
+    var saved = box.value;
+    box.addEventListener("change", function () {
+      var note = document.getElementById("settings-note");
+      fetch(box.dataset.url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({value: box.value})})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (data) { box.value = saved = data.value; note.hidden = true; })
+        .catch(function () {
+          box.value = saved;
+          note.textContent = "Couldn't save that. Try again.";
+          note.hidden = false;
+        });
     });
   });
 </script>

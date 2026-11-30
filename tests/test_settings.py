@@ -65,6 +65,17 @@ def test_switches_save_survive_a_restart_and_reject_nonsense(app, client, tmp_pa
     assert client.post("/settings/dreamlist.nudge", json={"on": "yes"}).status_code == 400
 
 
+def test_text_settings_save_and_leave_the_switches_alone(client):
+    assert settings.get_text("tailorkit.my_name") == "" and "Your name in reachouts" in client.get("/settings").get_data(as_text=True)
+    flip(client, "dreamlist.nudge", False)
+    assert client.post("/settings/tailorkit.my_name", json={"value": "  Jo \n <b>"}).get_json()["value"] == "Jo <b>"
+    assert 'value="Jo &lt;b&gt;"' in client.get("/settings").get_data(as_text=True)
+    assert settings.get("dreamlist.nudge") is False and settings.get("autoapply.live") is False
+    assert client.post("/settings/tailorkit.my_name", json={"on": True}).status_code == 400
+    client.post("/settings/tailorkit.my_name", json={"value": ""})
+    assert settings.get_text("tailorkit.my_name") == ""
+
+
 def test_apply_for_real_is_off_and_asks_first(client):
     from apps.autoapply import config as cfg
     assert cfg.dry_run() is True and "Dry run: report only" in client.get("/settings").get_data(as_text=True)

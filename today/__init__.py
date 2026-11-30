@@ -131,14 +131,22 @@ def settings_page():
     Apply for real, light or dark, and this device's notifications."""
     from core import settings
     values = settings.all_values()
-    groups = [(key, label, [s for s in settings.SWITCHES if s.app == key]) for key, label in settings.APP_LABELS.items()]
-    return render_template("today/settings.html", active_app="settings", groups=groups, values=values)
+    groups = [(key, label, [s for s in settings.SWITCHES if s.app == key],
+               [t for t in settings.TEXTS if t.app == key]) for key, label in settings.APP_LABELS.items()]
+    return render_template("today/settings.html", active_app="settings", groups=groups, values=values,
+                           text_value=settings.get_text, text_limit=settings.TEXT_LIMIT)
 
 
 @bp.route("/settings/<key>", methods=["POST"])
 def settings_set(key):
     from flask import jsonify, request
     from core import settings
+    if key in settings.TEXT_BY_KEY:
+        value = (request.get_json(silent=True) or {}).get("value")
+        if not isinstance(value, str):
+            return jsonify(error='send {"value": "..."}'), 400
+        settings.set_text(key, value)
+        return jsonify(key=key, value=settings.get_text(key))
     switch = settings.BY_KEY.get(key)
     if switch is None:
         return jsonify(error="no such setting"), 404

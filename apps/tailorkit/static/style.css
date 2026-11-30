@@ -91,6 +91,7 @@
 .ro-to a { color: inherit; text-decoration: none; }
 .ro-recipient { display: grid; gap: 8px; }
 .ro-segment { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#ro-form [hidden] { display: none; }   /* the display rules above would win over hidden */
 .ro-segment legend { margin-bottom: 6px; }
 .ro-segment label { display: block; }
 .ro-segment input { position: absolute; opacity: 0; pointer-events: none; }
@@ -98,6 +99,11 @@
   background: var(--as-card); color: var(--as-ink); font-weight: 600; font-size: 14px; cursor: pointer; }
 .ro-segment input:checked + span { background: var(--as-ink); border-color: var(--as-ink); color: var(--as-page); }
 .ro-segment input:focus-visible + span { outline: 2px solid var(--as-accent); outline-offset: 2px; }
+/* LinkedIn or email: the first choice, so it's the biggest one. */
+.ro-channel { padding-bottom: 20px; border-bottom: 1px solid var(--as-border); }
+.ro-channel legend { font: 700 18px/1.3 var(--as-font-heading); color: var(--as-ink); margin-bottom: 10px; }
+.ro-channel span { min-height: 60px; font-size: 17px; border-width: 2px; border-radius: 12px; }
+.ro-channel input:checked + span { background: var(--as-app-tailorkit); border-color: var(--as-app-tailorkit); }
 .ro-side { display: grid; gap: 14px; }
 .ro-draft { border: 2px solid var(--as-accent); display: grid; gap: 12px; }
 .ro-draft-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; color: var(--as-accent-text); }

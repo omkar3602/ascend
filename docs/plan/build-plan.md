@@ -118,7 +118,7 @@ resume-tailor becomes TailorKit, with two tabs: **Resume** (today's tailoring ap
 | Tab | Does | Built from |
 | --- | --- | --- |
 | Resume | Base resume, tailoring, one-page PDF and .docx, revisions, history | Today's resume-tailor pages, moved under `/resume` inside the app |
-| Reachout | A LinkedIn note or email for one person about one role, copy-ready | New: `prompts/reachout.md`, a `ReachoutDraft` schema, and the same `services/llm.py` helper |
+| Reachout | A LinkedIn note or email for one person about one role, copy-ready | New: a prompt per channel (`prompts/reachout_linkedin.md`, `prompts/reachout_email.md`, one `reachout.md` until #75) and their message templates in `prompts/templates/`, a `ReachoutDraft` schema, and the same `services/llm.py` helper |
 
 **Rename to TailorKit:** Phase 1 does this when it moves resume-tailor into `apps/tailorkit`, and the one launchd script replaces `./resumetailor`. The Resume tab keeps working at `/resume`. TailorKit is also where DreamList cards send you for "Tailor resume", and LeadPursuit leads for "Write reachout".
 
@@ -127,7 +127,7 @@ resume-tailor becomes TailorKit, with two tabs: **Resume** (today's tailoring ap
 1. Add a top-level tab bar to `templates/base.html`: Resume, which holds today's pages, and Reachout.
 2. Read the Instagram prompt line by line; drop anything that invents experience or tells the model to ignore rules. Save it as `prompts/reachout.md`. Prompts there are re-read on every call, and git keeps each version.
 3. Add a `ReachoutDraft` model to `services/schema.py` (subject, body, word count, facts used), called through `services/llm.py`.
-4. The Reachout tab takes a job (pick a past tailoring run, or paste a description), plus recipient name, title, channel (LinkedIn note or email) and tone. Runs save next to resume runs in `instance/outputs/`, so a job's resume and messages stay together.
+4. The Reachout tab takes a job (pick a past tailoring run, or paste a description), plus recipient name, title, channel (LinkedIn note or email) and message (quick chat or referral; a tone until #75). Runs save next to resume runs in `instance/outputs/`, so a job's resume and messages stay together.
 5. After sending by hand, log it in LeadPursuit with "You messaged them" and note the prompt's commit id. Reply rates per prompt version then come straight from `lead_activities`.
 
 **Upgrade while there:** `llm.py` asks Azure for `json_object` mode, then validates and repairs. Azure supports strict [structured outputs](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/structured-outputs) with a JSON schema, which removes the repair round-trip.
