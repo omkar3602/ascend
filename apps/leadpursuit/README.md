@@ -75,7 +75,7 @@ become the opening title and "Role" is read as the recruiter's title.
 
 The rows go straight into Discover under the day you pick (today by default),
 with no preview page: **Keep** puts a lead on the board under To reach out, and
-**Dismiss** leaves it off (dismissed rows are deleted at midnight). People already on the board aren't duplicated, and
+**Dismiss** leaves it off (dismissed rows are deleted at midnight). Kept rows leave the page at midnight too. People already on the board aren't duplicated, and
 re-importing the same day's file adds only new rows. The old `/leadpursuit/import` address
 opens the panel.
 

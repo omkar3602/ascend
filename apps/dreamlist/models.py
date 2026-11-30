@@ -51,7 +51,7 @@ OPENING_DISMISSED = "dismissed"
 
 class DiscoveredOpening(db.Model):
     """One opening in Discover (#112): Keep puts it in Applications, Dismiss doesn't.
-    Dismissed rows are hidden from the next day on, and kept so the opening isn't listed again."""
+    Decided rows are hidden from the next day on, and kept so the opening isn't listed again."""
 
     __tablename__ = "discovered_openings"
     __table_args__ = (db.UniqueConstraint("dedupe_key", name="uq_discovered_opening_dedupe_key"),)
