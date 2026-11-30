@@ -20,6 +20,7 @@ from apps.leadpursuit.models import (
     LeadActivity,
 )
 from apps.leadpursuit.services import dedupe
+from apps.leadpursuit.services import openings as opening_places
 from core.models import CHANNEL_MANUAL, SENT_STATUSES, Application, JobPosting, ResumeVersion
 
 companies_bp = Blueprint("companies", __name__, url_prefix="/companies")
@@ -104,12 +105,14 @@ def detail(company_id):
 
     company = db.session.get(Company, company_id) or abort(404)
     context = _people_context(company)
+    roles = _role_choices(company)
     return render_template(
         "leadpursuit/companies/detail.html",
         **context,
         signature=_signature(),
         runs=company.runs,
-        roles=_role_choices(company),
+        roles=roles,
+        dreamlist_states=opening_places.states(roles[:15]),
         applications=_applications(company),
         resumes=_resumes(company),
         other_companies=_merge_choices(company),
