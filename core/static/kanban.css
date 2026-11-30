@@ -117,16 +117,3 @@ body.is-dragging .kanban-col { scroll-snap-align: none; }
 .kcard-delete { margin: 6px 0 0; }
 .kanban-clear { margin: 0 0 0 8px; }
 .kanban-head .kanban-count { margin-left: auto; }
-
-/* Closed keeps its width, with its cards folded up under the header until you open it (#118). */
-.kanban-toggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
-.kanban-toggle::after { content: ""; position: absolute; inset: 0; border-radius: var(--card-radius); }   /* the whole header works it */
-.kanban-toggle:focus-visible { outline: none; }
-.kanban-toggle:focus-visible::after { outline: 2px solid var(--ink); outline-offset: -2px; }
-.kanban-head:hover .kanban-toggle { color: var(--text); }
-.show-closed .kanban-toggle svg { transform: rotate(180deg); }
-html:not(.show-closed) .col-closed .kanban-cards { display: none; }
-html:not(.show-closed) .col-closed .kanban-head { padding-bottom: 12px; }
-html:not(.show-closed) .col-closed.kanban-col:hover { border-color: var(--border-strong); }
-html:not(.show-closed) body.is-dragging .col-closed.kanban-col { min-height: 140px; }   /* an easier drop */
-@media (max-width: 640px) { .col-closed .kanban-head { min-height: 44px; } }
