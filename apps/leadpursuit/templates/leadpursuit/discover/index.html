@@ -77,7 +77,7 @@ Datadog,Data Engineer,,,,,"></textarea>
     <p class="dv-note">Keep sends a lead to the board under To reach out. Kept and dismissed leads leave this page at midnight.</p>
   </div>
 
-  <form method="post" action="{{ url_for('discover.decide') }}">
+  <form class="dv-decide" method="post" action="{{ url_for('discover.decide') }}">
     <input type="hidden" name="day" value="{{ day.isoformat() }}">
     {% if candidates %}
     <div class="dv-box">
@@ -85,7 +85,7 @@ Datadog,Data Engineer,,,,,"></textarea>
       <thead><tr><th class="dv-pick"><span class="visually-hidden">Select</span></th><th>Company</th><th>Opening</th><th>Contact</th><th>Reach by</th><th class="dv-decision">Decision</th></tr></thead>
       <tbody>
         {% for c in candidates %}
-        <tr class="dv-row dv-{{ c.status }}">
+        <tr class="dv-row dv-{{ c.status }}" id="dv-row-{{ c.id }}">
           <td class="dv-pick">{% if c.status == 'pending' %}<input type="checkbox" name="ids" value="{{ c.id }}" aria-label="Select {{ c.company }}">{% endif %}</td>
           <td class="dv-co">{{ c.company }}</td>
           <td class="dv-opening">{% if c.opening_url %}<a href="{{ c.opening_url }}" target="_blank" rel="noopener">{{ c.opening_title or "Opening" }}</a>{% elif c.opening_title %}{{ c.opening_title }}{% else %}<span class="muted">No opening</span>{% endif %}</td>
@@ -118,3 +118,4 @@ Datadog,Data Engineer,,,,,"></textarea>
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('core.static', filename='discover.js') }}" defer></script>{% endblock %}

@@ -67,7 +67,7 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
     <p class="dv-note">Keep sends an opening to Applications under To apply. Kept and dismissed openings leave this page at midnight and don't come back.</p>
   </div>
 
-  <form method="post" action="{{ url_for('dreamlist.decide') }}">
+  <form class="dv-decide" method="post" action="{{ url_for('dreamlist.decide') }}">
     <input type="hidden" name="day" value="{{ day.isoformat() }}">
     {% if openings %}
     <div class="dv-box">
@@ -75,7 +75,7 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
       <thead><tr><th class="dv-pick"><span class="visually-hidden">Select</span></th><th>Company</th><th>Opening</th><th>Location</th><th>Posted</th><th class="dv-decision">Decision</th></tr></thead>
       <tbody>
         {% for o in openings %}
-        <tr class="dv-row dv-{{ o.status }}">
+        <tr class="dv-row dv-{{ o.status }}" id="dv-row-{{ o.id }}">
           <td class="dv-pick">{% if o.status == 'pending' %}<input type="checkbox" name="ids" value="{{ o.id }}" aria-label="Select {{ o.role }} at {{ o.company }}">{% endif %}</td>
           <td class="dv-co">{{ o.company }}</td>
           <td class="dv-opening">{% if o.link %}<a href="{{ o.link }}" target="_blank" rel="noopener">{{ o.role }}</a>{% else %}{{ o.role }}{% endif %}</td>
@@ -108,3 +108,4 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('core.static', filename='discover.js') }}" defer></script>{% endblock %}
