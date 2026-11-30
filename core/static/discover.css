@@ -51,6 +51,12 @@ a.dv-chip:hover { color: var(--as-accent-text); }
 .dv-dismissed .dv-co { font-weight: 600; }
 .dv-restore { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--as-accent-text); cursor: pointer; }
 .dv-bulk { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.dv-toast {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px);
+  width: max-content; padding: 10px 16px; border-radius: 12px; background: var(--as-ink); color: var(--as-card); font-size: 14px; text-align: center;
+}
+.dv-toast[hidden] { display: none; }
+.dv-toast-bad { background: var(--as-error); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 899px) {
@@ -74,4 +80,5 @@ a.dv-chip:hover { color: var(--as-accent-text); }
   .dv-kept { background: var(--as-accent-fill) !important; border-color: color-mix(in srgb, var(--as-accent) 45%, transparent) !important; }
   .dv-table .dv-kept .dv-decision, .dv-table .dv-dismissed .dv-decision { display: flex; align-items: center; justify-content: space-between; }
   .dv-bulk .btn { flex: 1; }
+  .dv-toast { bottom: calc(88px + env(safe-area-inset-bottom)); }   /* above the bottom bar */
 }
