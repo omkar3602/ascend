@@ -8,6 +8,7 @@ from datetime import date
 from openpyxl import Workbook
 
 from apps.leadpursuit.models import Candidate, Company, Contact, DiscoveryRun, JobOpening, SearchRun
+from apps.leadpursuit.services.dedupe import merge_companies
 
 
 def row(company, name="", email="", linkedin="", url="", title="", person_title=""):
@@ -250,3 +251,32 @@ def test_linkedin_shows_beside_an_email(client, app):
     for path in ("/leadpursuit", f"/leadpursuit/companies/{contact.company_id}"):
         html = client.get(path).get_data(as_text=True)
         assert f'class="tag tag-via" href="{SEARCH}"' in html and ">Email<" in html, path
+
+
+def test_a_lead_kept_from_discover_can_be_deleted(client, app):
+    """#119: the Discover row stays Kept, and offers the company instead of the lead."""
+    confirm(client, [VERSANA], day="2026-11-26")
+    decide(client, f"keep:{Candidate.query.one().id}")
+    contact_id = Contact.query.one().id
+    assert client.post(f"/leadpursuit/{contact_id}/delete").status_code == 302
+    versana = Candidate.query.one()
+    assert Contact.query.count() == 0 and (versana.status, versana.contact_id) == ("kept", None)
+    page = client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+    assert "Open company" in page and "Open lead" not in page
+
+
+def test_clearing_to_reach_out_includes_leads_kept_from_discover(client, app):
+    confirm(client, [VERSANA, COVA], day="2026-11-26")
+    decide(client, "keep-selected", [c.id for c in Candidate.query])
+    assert Contact.query.count() == 2 and client.post("/leadpursuit/clear-reach").status_code == 302
+    assert Contact.query.count() == 0 and [(c.status, c.contact_id) for c in Candidate.query] == [("kept", None)] * 2
+
+
+def test_merging_companies_moves_a_duplicate_leads_discover_row(client, app):
+    confirm(client, [VERSANA, row("Versana Payments", "David Kamp", "dkamp@versana.io")], day="2026-11-26")
+    for name in ("Versana", "Versana Payments"):
+        decide(client, f"keep:{Candidate.query.filter_by(company=name).one().id}")
+    target, source = (Company.query.filter_by(name=name).one() for name in ("Versana", "Versana Payments"))
+    merge_companies(source.id, target.id)
+    kept = Contact.query.one()
+    assert {(c.contact_id, c.company_id) for c in Candidate.query} == {(kept.id, kept.company_id)}
