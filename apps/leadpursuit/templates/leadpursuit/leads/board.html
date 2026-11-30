@@ -2,7 +2,6 @@
 {% block title %}Leads · LeadPursuit{% endblock %}
 {% block content_class %}content-board{% endblock %}
 {% block content %}
-{%- from "core/kanban.html" import closed_state -%}
 <div class="tab-header board-header">
   <h1>Leads</h1>
   <details class="add-menu">
@@ -35,7 +34,6 @@
   <span class="tag tag-warn" id="due-count" {% if not follow_ups_due %}hidden{% endif %}>{{ follow_ups_due }} to follow up</span>
 </div>
 
-{{ closed_state("leadpursuit") }}
 <div id="board-live" data-live-url="{{ url_for('leads.live') }}" data-fragment-url="{{ url_for('leads.board_fragment') }}" data-signature="{{ signature }}">
 {% include "leadpursuit/leads/_board_live.html" %}
 </div>

@@ -2,7 +2,6 @@
 {% block title %}Applications{% endblock %}
 {% block content_class %}content-board{% endblock %}
 {% block content %}
-{%- from "core/kanban.html" import closed_state, closed_toggle -%}
 <div class="tab-header board-header">
   <h1>Applications</h1>
   <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
@@ -22,7 +21,6 @@
   </details>
 </div>
 
-{{ closed_state("dreamlist") }}
 <div id="board-live" data-current="col-{{ current }}">
 <nav class="kanban-jump" aria-label="Jump to stage">
   {% for key, label, hint in stages %}<a href="#col-{{ key }}" class="col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ columns[key] | length }}</b></a>{% endfor %}
@@ -35,9 +33,8 @@
       <span class="kanban-dot"></span>
       <span class="kanban-title">{{ label }}</span>
       <span class="kanban-count">{{ columns[key] | length }}</span>
-      {% if key == 'closed' %}{{ closed_toggle() }}{% endif %}
     </header>
-    <div class="kanban-cards" id="cards-{{ key }}">
+    <div class="kanban-cards">
       {% for card in columns[key] %}{% include "dreamlist/_card.html" %}{% else %}<div class="kanban-empty">{{ hint }}</div>{% endfor %}
     </div>
   </section>
