@@ -3,8 +3,9 @@
 Duet's daily file (inbox.py) and Import openings file their openings under a day.
 On the Discover tab each one is kept or dismissed: Keep puts it in Applications
 under To apply. An opening is listed once, whichever day it comes in again: not
-while it waits here, is in Applications, was kept, or was dismissed. Dismissed
-ones leave the page at midnight; the row stays, so the opening can't come back.
+while it waits here, is in Applications, was kept, or was dismissed. Kept
+and dismissed ones leave the page at midnight (#121); the row stays, so the opening
+can't come back.
 """
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
@@ -59,7 +60,7 @@ def _start_of_today():
 
 
 def _shown():
-    return db.or_(DiscoveredOpening.status != OPENING_DISMISSED, DiscoveredOpening.decided_at >= _start_of_today())
+    return db.or_(DiscoveredOpening.status == OPENING_PENDING, DiscoveredOpening.decided_at >= _start_of_today())
 
 
 def days():

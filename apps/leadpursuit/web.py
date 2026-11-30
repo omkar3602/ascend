@@ -28,8 +28,7 @@ def board_with_slash():
 
 
 def _delete_dismissed(app):
-    start_of_today = datetime.now(DISPLAY_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
-    gone = discover.delete_dismissed(start_of_today.astimezone(timezone.utc).replace(tzinfo=None))
+    gone = discover.delete_dismissed(discover.start_of_today())
     app.logger.info("[dismissed cleanup] deleted %d dismissed %s", gone, "lead" if gone == 1 else "leads")
 
 

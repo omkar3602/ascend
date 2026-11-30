@@ -5,7 +5,9 @@ each row is kept or dismissed: Keep puts it on the board
 (services/add_to_board.py). Decisions are stored, so they
 survive a reload, and re-uploading a day's file adds only rows it didn't have.
 """
-from datetime import date, datetime
+import os
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 
@@ -14,6 +16,8 @@ from apps.leadpursuit.models import (CANDIDATE_DISMISSED, CANDIDATE_KEPT, CANDID
                                       DiscoveryRun)
 from apps.leadpursuit.services import add_to_board, dedupe, import_sheet
 from apps.leadpursuit.services.import_sheet import Row
+
+TZ = ZoneInfo(os.environ.get("TZ", "America/New_York"))
 
 
 def candidate_key(row):
@@ -72,10 +76,26 @@ def add_rows(rows, day, filename):
     return run, added, already
 
 
+def start_of_today():
+    """Midnight this morning, as naive UTC."""
+    start = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _shown():
+    """Rows to review, and the ones decided today: a decided row leaves the page at midnight
+    (#121). A kept row stays in the table, so importing that day's file again doesn't list it again."""
+    return db.or_(Candidate.status == CANDIDATE_PENDING, Candidate.decided_at >= start_of_today())
+
+
+def candidates(day):
+    return Candidate.query.filter(Candidate.day == day, _shown()).order_by(Candidate.id).all()
+
+
 def days():
     """[(day, rows, still to review)], newest day first."""
     pending = func.sum(db.case((Candidate.status == CANDIDATE_PENDING, 1), else_=0))
-    rows = (db.session.query(Candidate.day, func.count(Candidate.id), pending)
+    rows = (db.session.query(Candidate.day, func.count(Candidate.id), pending).filter(_shown())
             .group_by(Candidate.day).order_by(Candidate.day.desc()).all())
     return [(d, total, int(left or 0)) for d, total, left in rows]
 

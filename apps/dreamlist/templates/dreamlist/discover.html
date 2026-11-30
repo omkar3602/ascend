@@ -54,7 +54,7 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
   {% endif %}
 
   {% if not days %}
-  <p class="dv-empty">No openings yet. Import today's spreadsheet above to review it here.</p>
+  <p class="dv-empty">Nothing to review. Import a spreadsheet above to review it here.</p>
   {% else %}
   <div class="dv-days">
     <nav class="day-tabs" aria-label="Days">
@@ -64,7 +64,7 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
       </a>
       {% endfor %}
     </nav>
-    <p class="dv-note">Keep sends an opening to Applications under To apply. Dismissed openings go at midnight and don't come back.</p>
+    <p class="dv-note">Keep sends an opening to Applications under To apply. Kept and dismissed openings leave this page at midnight and don't come back.</p>
   </div>
 
   <form method="post" action="{{ url_for('dreamlist.decide') }}">
@@ -86,7 +86,7 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
             <button class="btn btn-primary" type="submit" name="action" value="keep:{{ o.id }}">Keep</button>
             <button class="btn btn-secondary" type="submit" name="action" value="dismiss:{{ o.id }}">Dismiss</button>
             {% elif o.status == 'kept' %}
-            <span class="dv-chip dv-chip-kept">Kept</span>
+            <span class="dv-chip dv-chip-kept" title="Leaves this page at midnight">Kept</span>
             {% if o.application %}<a class="btn btn-secondary" href="{{ with_back(url_for('dreamlist.card', card_id=o.application_id)) }}">Open application</a>{% endif %}
             {% else %}
             <span class="dv-chip" title="Gone at midnight">Dismissed</span> <button class="dv-restore" type="submit" name="action" value="restore:{{ o.id }}">Restore</button>

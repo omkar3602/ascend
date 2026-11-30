@@ -137,6 +137,21 @@ def test_dismiss_restore_and_the_midnight_cutoff(client):
     assert Application.query.count() == 0
 
 
+def test_kept_openings_leave_discover_at_midnight(client):
+    """#121: off the page the next day, still in Applications, and not listed again."""
+    upload(client, "/dreamlist/targets", TARGETS)
+    upload(client, IMPORT, OPENINGS)
+    google, stripe = in_discover()
+    decide(client, f"keep:{google.id}")
+    assert discover.openings(google.day) == [google, stripe]                                # kept today
+    google.decided_at -= timedelta(days=1)                                                  # kept yesterday
+    db.session.commit()
+    assert discover.openings(google.day) == [stripe] and discover.days() == [(google.day, 1, 1)]
+    page = upload(client, IMPORT, OPENINGS).get_data(as_text=True)
+    assert "0 new openings · 2 already there" in page and "Software Engineer III" not in page
+    assert "Software Engineer III" in client.get("/dreamlist/").get_data(as_text=True)
+
+
 def test_an_opening_is_listed_once(client):
     """Not again while its card is in Applications, nor after the card was removed."""
     upload(client, "/dreamlist/targets", TARGETS)
