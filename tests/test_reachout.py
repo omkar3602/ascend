@@ -159,6 +159,19 @@ def test_the_tailoring_prompt_adds_no_skill_you_havent_used():
     assert "Add 80% of the required" not in text
 
 
+def test_the_tailoring_prompt_lists_everything_it_adds():
+    """#130: milder, and every bullet or metric the base resume doesn't have is called out in `changes`."""
+    with open(os.path.join(tk_config.PROMPTS_DIR, "resume_tailor.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    assert '"Added, not in your base: "' in text and "**every** bullet and **every** metric" in text
+    for rule in ("Don't recast work for another field", "Keep job titles exactly as they are", "Leave it empty if the base resume has none", "Never add one, and don't change what one was for"):
+        assert rule in text
+    for old in ("maximise the match", "You may adjust job titles", "relavant", "refinding"):
+        assert old not in text
+    from apps.tailorkit.services.schema import TailorResult
+    assert "Added, not in your base" in TailorResult.model_fields["changes"].description
+
+
 def _prompt(channel):
     with open(reachout.prompt_path(channel), encoding="utf-8") as fh:
         return fh.read()

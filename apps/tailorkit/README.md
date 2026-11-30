@@ -26,7 +26,8 @@ dates), so a tailored resume looks like your own. The website queues a run and t
    it with the original.
 2. **Tailor** (`prompts/resume_tailor.md`). One call with the base resume, the job
    description and your instructions returns the full tailored resume, the
-   company and role, and a list of what changed.
+   company and role, and a list of what changed, including everything the base
+   resume doesn't have.
 3. **Hold it to the facts** (`services/tailor.py: enforce_facts`). Your name,
    contact line, education, and every job's title, company, dates and
    location are restored from the base resume. A job that isn't in the base
@@ -55,7 +56,7 @@ call, so an edit takes effect on the next resume without a restart.
 
 | File | Used for |
 |---|---|
-| [`prompts/resume_tailor.md`](prompts/resume_tailor.md) | The main system prompt: the honesty rules, how to rework bullets, skills and bold, the one-page budget, and what to report back |
+| [`prompts/resume_tailor.md`](prompts/resume_tailor.md) | The main system prompt: what may change or be added, how to rework bullets, skills and bold, the one-page budget, and what to report back (every bullet and metric the base doesn't have is listed as "Added, not in your base") |
 | [`prompts/shorten.md`](prompts/shorten.md) | Trimming a draft that ran past one page |
 | [`prompts/extract.md`](prompts/extract.md) | Turning a base resume PDF's text into structured JSON, verbatim |
 | [`prompts/reachout_linkedin.md`](prompts/reachout_linkedin.md) | The Reachout tab's LinkedIn notes: how to fill in a template's blanks |
