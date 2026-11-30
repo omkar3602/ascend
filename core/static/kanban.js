@@ -87,3 +87,34 @@ window.kanbanDrag = function (hooks) {
   document.addEventListener("pointerup", function (e) { endDrag(e, false); });
   document.addEventListener("pointercancel", function (e) { endDrag(e, true); });
 };
+
+// The Closed column: a strip until you open it (#118). The state is a class on <html>, so a
+// board refresh keeps it, and it's remembered on this device for each app.
+(function () {
+  var root = document.documentElement;
+  var board = document.getElementById("board-live");
+  if (!board) return;
+
+  function sync() {
+    var toggle = board.querySelector("[data-toggle-closed]");
+    if (toggle) toggle.setAttribute("aria-expanded", String(root.classList.contains("show-closed")));
+  }
+
+  function show(open) {
+    root.classList.toggle("show-closed", open);
+    try { localStorage.setItem("ascend-closed-" + root.getAttribute("data-board"), open ? "open" : "closed"); } catch (e) {}
+    sync();
+  }
+
+  board.addEventListener("click", function (e) {
+    if (e.target.closest("[data-toggle-closed]")) {
+      var open = !root.classList.contains("show-closed");
+      show(open);
+      if (open) board.querySelector(".col-closed.kanban-col").scrollIntoView({ block: "nearest", inline: "nearest" });
+    } else if (e.target.closest('.kanban-jump a[href="#col-closed"]')) {
+      show(true);   // before the jump itself, so there's a column to land on
+    }
+  }, true);
+  new MutationObserver(sync).observe(board, { childList: true });
+  sync();
+})();
