@@ -349,14 +349,21 @@ def rule_recency(c, now=None):
 
 # ---------------------------------------------------------------- blocked domains
 
-BLOCKED_DOMAINS = ("linkedin.com", "lifeattiktok.com", "apply.careers.microsoft.com", "dice.com")
+_CANT_SUBMIT = "Tsenta can't submit there"
+BLOCKED_DOMAINS = {                        # domain (subdomains too) -> why
+    "linkedin.com": _CANT_SUBMIT,
+    "lifeattiktok.com": _CANT_SUBMIT,
+    "apply.careers.microsoft.com": _CANT_SUBMIT,
+    "dice.com": _CANT_SUBMIT,
+    "indeed.com": "its openings aren't relevant",     # added 2026-11-30 (#127)
+}
 
 
 def rule_blocked_domain(c, now=None):
     host = _host(c.url)
-    for domain in BLOCKED_DOMAINS:
+    for domain, why in BLOCKED_DOMAINS.items():
         if _host_is(host, domain):
-            return f"blocked domain {domain} (Tsenta can't submit there)"
+            return f"blocked domain {domain} ({why})"
     return None
 
 

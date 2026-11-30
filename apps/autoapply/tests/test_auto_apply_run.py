@@ -397,6 +397,11 @@ def test_each_skip_is_recorded_under_its_rule(app):
     assert run.passed == 1
 
 
+def test_never_applies_to_indeed(app):
+    run = go(app, FakeClient(True, rows=[feed_row(1, score=99, url="https://www.indeed.com/viewjob?jk=1"), feed_row(2)]))
+    assert run.passed == 1 and json.loads(run.skipped_json) == {"blocked-domain": 1}
+
+
 def test_never_applies_twice_to_the_same_job_or_cross_post(app):
     db.session.add(Job(source="tsenta", external_id="old", title="Software Engineer", company="Acme1", location="New York, NY", job_url="https://acme1.example/jobs/1",
                        status="applied", applied_via="auto"))
