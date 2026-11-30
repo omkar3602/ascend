@@ -401,79 +401,13 @@ body.drawer-open { overflow: hidden; }
 .timeline-edit-form textarea { width: 100%; }
 .timeline-edit-form .btn { justify-self: start; padding: 5px 12px; font-size: 13px; }
 
-/* Discover (yellow 1), as in docs/design/mockups/*-discover-*: a table on
-   laptops, a card per lead on phones. */
-.dv-page { display: flex; flex-direction: column; gap: 20px; }
-.dv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-/* Import a list (#36): a panel on Discover, under the heading. */
-.dv-import { margin: 12px 0 16px; }
-.dv-import > summary { list-style: none; display: inline-flex; cursor: pointer; }
-.dv-import > summary::-webkit-details-marker { display: none; }
-.dv-import[open] > summary { margin-bottom: 12px; }
-.dv-import-form { max-width: 760px; }
-.dv-import-form .muted.small:first-child { margin-top: 0; }
-.dv-import-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.dv-import-row .form-field { margin: 0; }
-.dv-import .table-scroll { overflow-x: auto; }
-.dv-eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--as-app-leadpursuit); }
-.dv-title { margin: 0; font: 700 40px/1.1 var(--as-font-heading); }
-.dv-empty { color: var(--muted); }
-.dv-inbox { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
-.dv-inbox-bad { color: var(--as-error); }
-.dv-days { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.day-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-.day-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
-.day-tab:hover { color: var(--text); border-color: var(--as-accent); }
-.day-tab.active { background: var(--as-ink); border-color: var(--as-ink); color: var(--as-page); }
-.day-tab.active .day-left { color: inherit; opacity: 0.75; }
-.day-left { font-weight: 400; color: var(--muted); }
-.dv-note { margin: 0; font-size: 14px; color: var(--muted); }
-
-.dv-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.dv-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.dv-table th { text-align: left; padding: 14px 18px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); }
-.dv-table td { padding: 12px 18px; border-bottom: 1px solid var(--as-row); vertical-align: middle; }
-.dv-table tr:last-child td { border-bottom: 0; }
-.dv-table .dv-pick { width: 44px; padding-right: 0; }
-.dv-pick input { width: 18px; height: 18px; }
-.dv-co { font-weight: 700; }
-.dv-opening a { color: var(--text); text-decoration: none; }
-.dv-opening a:hover { color: var(--as-accent-text); text-decoration: underline; }
-.dv-contact { color: var(--muted); }
-.dv-table .dv-decision { text-align: right; white-space: nowrap; }
-a.dv-chip { text-decoration: none; }
-a.dv-chip:hover { color: var(--as-accent-text); }
-.dv-decision .btn { min-height: 40px; padding: 8px 16px; }
-.dv-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--as-row); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.dv-chip-good { background: var(--as-success-fill); color: var(--as-success); }
-.dv-chip-kept { background: var(--as-card); color: var(--as-accent-text); }
-.dv-kept td { background: var(--as-accent-fill); }
-.dv-dismissed td { color: var(--muted); }
-.dv-dismissed .dv-co { font-weight: 600; }
-.dv-restore { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--as-accent-text); cursor: pointer; }
-.dv-bulk { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-@media (max-width: 899px) {
-  .dv-title { font-size: 32px; }
-  .dv-head { align-items: flex-start; }
-  .dv-box { background: none; border: 0; border-radius: 0; overflow: visible; }
-  .dv-table, .dv-table tbody { display: block; }
-  .dv-table thead { display: none; }
-  /* A card per lead: company and status chip on top, then opening, contact, and full-width buttons. */
-  .dv-table tr.dv-row {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px;
-    padding: 16px; margin-bottom: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 16px;
-  }
-  .dv-table td { display: block; padding: 0; border: 0; background: none; }
-  .dv-table .dv-pick { width: auto; grid-column: 1; grid-row: 1; align-self: center; }
-  .dv-co { grid-column: 2; grid-row: 1; font: 700 18px/1.25 var(--as-font-heading); align-self: center; }
-  .dv-table .dv-reach { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; align-self: center; }
-  .dv-opening, .dv-contact, .dv-decision { grid-column: 1 / -1; }
-  .dv-table .dv-decision { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; text-align: left; white-space: normal; }
-  .dv-decision .btn { min-height: 44px; }
-  .dv-kept { background: var(--as-accent-fill) !important; border-color: color-mix(in srgb, var(--as-accent) 45%, transparent) !important; }
-  .dv-table .dv-kept .dv-decision, .dv-table .dv-dismissed .dv-decision { display: flex; align-items: center; justify-content: space-between; }
-  .dv-bulk .btn { flex: 1; }
-}
 .pane-reachout { margin-top: 8px; min-height: 36px; padding: 0 12px; font-size: 13px; }
+
+/* An opening's place in DreamList (#131), and the opening on a board card. */
+.dl-add { display: inline; margin: 0; }
+.dl-add .btn-link, .dl-in { color: var(--as-accent-text); text-decoration: none; white-space: nowrap; }
+.dl-in:hover { text-decoration: underline; }
+.kcard-opening { display: grid; gap: 2px; margin-top: 4px; font-size: 12.5px; }
+.kcard-opening-title { color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kcard-opening-do { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; }
+.kcard-opening-do .btn-link { min-height: 0; padding: 4px 0; }

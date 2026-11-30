@@ -8,7 +8,7 @@ from apps.autoapply.automation.auto_apply_run import DAILY_CAP, applications_tod
 from apps.autoapply.automation.auto_apply_schedule import SCHEDULE_DAYS, SCHEDULE_HOURS, SCHEDULE_TZ
 from apps.autoapply.models import AutoApplyRun, Job
 
-SCHEDULE_TEXT = "hourly, 6 AM to 11 PM"
+SCHEDULE_TEXT = "weekdays, hourly, 6 AM to 11 PM"
 
 
 def next_run_utc(now_utc=None):

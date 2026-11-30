@@ -302,7 +302,8 @@ class Candidate(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     run = db.relationship("DiscoveryRun", back_populates="candidates")
-    contact = db.relationship("Contact")
+    # The backref makes deleting a lead clear contact_id here first (#119); the row stays Kept.
+    contact = db.relationship("Contact", backref="candidates")
 
     @property
     def reach_by(self):

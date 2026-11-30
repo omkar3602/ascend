@@ -84,6 +84,7 @@
         </details>
       </section>
 
+      {% from "leadpursuit/_dreamlist.html" import dreamlist with context %}
       <section class="side-card">
         <div class="side-card-head"><h3>Roles <span class="muted">{{ roles | length }}</span></h3></div>
         {% if roles %}
@@ -92,6 +93,7 @@
           <li>
             {% if role.url %}<a href="{{ role.url }}" target="_blank" rel="noopener">{{ role.title }} ↗</a>{% else %}{{ role.title }}{% endif %}
             <div class="muted small">{{ 'added by you' if role.is_manual else (role.board_label or 'imported') }}{% if role.location %} · {{ role.location }}{% endif %}</div>
+            {{ dreamlist(role, dreamlist_states.get(role.id), url_for('companies.detail', company_id=company.id)) }}
           </li>
           {% endfor %}
         </ul>

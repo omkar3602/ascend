@@ -1,9 +1,9 @@
 {% extends "dreamlist/base.html" %}
-{% block title %}Applied by hand{% endblock %}
+{% block title %}Applications{% endblock %}
 {% block content_class %}content-board{% endblock %}
 {% block content %}
 <div class="tab-header board-header">
-  <h1>Applied by hand</h1>
+  <h1>Applications</h1>
   <a class="btn btn-secondary" href="{{ url_for('dreamlist.targets') }}">Target companies · {{ target_count }}</a>
   <details class="add-menu">
     <summary class="btn btn-primary">Add an opening</summary>
@@ -20,13 +20,6 @@
     </div>
   </details>
 </div>
-
-{% if inbox %}
-<p class="dl-inbox{% if inbox.last and not inbox.last.ok %} dl-inbox-bad{% endif %}">
-  Duet's openings come in by themselves from <strong>{{ inbox.repo }}</strong>, checked once a day at {{ inbox.at }}.
-  {%- if inbox.last %} Last check {{ inbox.last.checked_at | dl_datetime }}: {{ inbox.last.message }}.{% else %} Not checked yet.{% endif %}
-</p>
-{% endif %}
 
 <div id="board-live" data-current="col-{{ current }}">
 <nav class="kanban-jump" aria-label="Jump to stage">

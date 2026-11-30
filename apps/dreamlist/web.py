@@ -1,10 +1,10 @@
-"""DreamList inside Ascend (build plan red 2): the board of roles you apply to
-by hand at your target companies, at /dreamlist. Everything on it was sent by
+"""DreamList inside Ascend (build plan red 2): Applications, the board of roles you apply to
+by hand at your target companies, and Discover (#112), at /dreamlist. Everything on the board was sent by
 you; AutoApply's applications are in AutoApply. Its cards are the suite's
 applications with channel "manual" (core/models.py); see board.py."""
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
-from apps.dreamlist import board, imports
+from apps.dreamlist import board, discover, imports
 from apps.dreamlist.models import NUDGE_AFTER_DAYS, STAGE_LABELS, STAGES
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application
@@ -15,7 +15,7 @@ bp = Blueprint("dreamlist", __name__, template_folder="templates", static_folder
                url_prefix="/dreamlist", static_url_path="/static")
 
 
-TARGET_NOTE = "AutoApply skips every company on your target list, so everything on this board was sent by you."
+TARGET_NOTE = "AutoApply skips every company on your target list, so everything in Applications was sent by you."
 
 
 def _card_or_404(card_id):
@@ -37,12 +37,33 @@ def _context():
             if card.posting.company_id else []}
 
 
+def _as_link(card):
+    return card and {"url": url_for("dreamlist.card", card_id=card.id), "stage": STAGE_LABELS[board.stage_of(card.status)]}
+
+
+def find_cards(company_ids):
+    """For other apps: a function (company_id, title, url) -> {url, stage} of that opening's card, or None."""
+    find = board.finder(company_ids)
+    return lambda *opening: _as_link(find(*opening))
+
+
+def add_from_another_app(company, title, url="", location="", description="", posted_at=None):
+    """For other apps: put an opening under To apply, unless it's already a card. Doesn't touch the target
+    list. Returns ({url, stage}, created); the caller commits."""
+    card = board.finder([company.id])(company.id, title, url)
+    created = card is None
+    if created:
+        card, created = board.add_opening(company.name, title, url or "", location or "", description or "", posted_at)
+        db.session.flush()
+    return _as_link(card), created
+
+
 @bp.route("/")
 def index():
     columns = board.columns()
     current = board.stage_of(request.args.get("stage"))
     return render_template("dreamlist/board.html", columns=columns, current=current,
-                           target_count=len(imports.targets()), inbox=_inbox(), **_context())
+                           target_count=len(imports.targets()), **_context())
 
 
 def _inbox():
@@ -108,18 +129,83 @@ def remove_target(company_id):
     return redirect(url_for("dreamlist.targets"))
 
 
-@bp.route("/import", methods=["GET", "POST"])
+# --- Discover (#112): openings wait here for Keep or Dismiss, as in LeadPursuit ---
+
+SKIPPED_SHOWN = 5
+
+
+@bp.route("/discover")
+def discover_page():
+    from datetime import date
+    days = discover.days()
+    day = discover.parse_day(request.args.get("day"), default=days[0][0]) if days else None
+    return render_template("dreamlist/discover.html", days=days, day=day, openings=discover.openings(day) if days else [],
+                           inbox=_inbox(), open_import=bool(request.args.get("import")) or not days,
+                           today=date.today().isoformat(), target_count=len(imports.targets()), **_context())
+
+
+@bp.route("/import")
+def old_import():   # where Import openings was before #112
+    return redirect(url_for("dreamlist.discover_page", **{"import": 1}))
+
+
+def _skipped(skipped):
+    shown = "; ".join(f"{label}: {why}" for label, why in skipped[:SKIPPED_SHOWN])
+    more = f" (and {len(skipped) - SKIPPED_SHOWN} more)" if len(skipped) > SKIPPED_SHOWN else ""
+    return f"Skipped {len(skipped)} {'row' if len(skipped) == 1 else 'rows'} - {shown}{more}."
+
+
+@bp.route("/discover/import", methods=["POST"])
 def import_openings():
-    """A day's openings at your target companies (company, role, location, link, date posted)."""
-    report = None
-    if request.method == "POST":
-        try:
-            report = imports.import_openings(*_upload())
-            db.session.commit()
-        except imports.SheetError as exc:
-            db.session.rollback()
-            flash(str(exc), "error")
-    return render_template("dreamlist/import.html", report=report, target_count=len(imports.targets()), **_context())
+    """A day's openings at your target companies (company, role, location, link, date posted): a file or pasted rows."""
+    retry = redirect(url_for("dreamlist.discover_page", **{"import": 1}))
+    day = discover.parse_day(request.form.get("day"))
+    pasted = (request.form.get("csv_text") or "").strip()
+    try:
+        if pasted and not (request.files.get("file") and request.files["file"].filename):
+            filename, data = "pasted.csv", pasted.encode()
+        else:
+            filename, data = _upload()
+        report = imports.import_openings(filename, data, day)
+        db.session.commit()
+    except imports.SheetError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+        return retry
+    if not (report.added or report.already):
+        flash("No usable openings in that sheet.", "error")
+    else:
+        parts = [f"{len(report.added)} new {'opening' if len(report.added) == 1 else 'openings'}"]
+        parts += [f"{len(report.already)} already there"] if report.already else []
+        flash(f"{' · '.join(parts)} for {day:%a, %b %-d} from {'pasted rows' if filename == 'pasted.csv' else filename}. "
+              "Keep puts an opening in Applications.", "info")
+    if report.skipped:
+        flash(_skipped(report.skipped), "error")
+    return redirect(url_for("dreamlist.discover_page", day=day.isoformat())) if report.added else retry
+
+
+@bp.route("/discover/decide", methods=["POST"])
+def decide():
+    """action is keep:<id>, dismiss:<id> or restore:<id> for one opening, or
+    keep-selected / dismiss-selected for the ticked ones (ids)."""
+    from apps.dreamlist.models import DiscoveredOpening
+    verb, _, one = (request.form.get("action") or "").partition(":")
+    handlers = {"keep": discover.keep, "dismiss": discover.dismiss, "restore": discover.restore,
+                "keep-selected": discover.keep, "dismiss-selected": discover.dismiss}
+    if verb not in handlers:
+        abort(400)
+    ids = [int(i) for i in ([one] if one else request.form.getlist("ids")) if i.isdigit()]
+    chosen = DiscoveredOpening.query.filter(DiscoveredOpening.id.in_(ids)).order_by(DiscoveredOpening.id).all()
+    if not chosen:
+        flash("Tick at least one opening first." if verb.endswith("-selected") else "That opening is gone.", "error")
+        return redirect(url_for("dreamlist.discover_page", day=discover.parse_day(request.form.get("day")).isoformat()))
+    for opening in chosen:
+        handlers[verb](opening)
+    db.session.commit()
+    if verb.startswith("keep"):
+        n = len(chosen)
+        flash(f"Kept {n} {'opening' if n == 1 else 'openings'}: {'it is' if n == 1 else 'they are'} in Applications under To apply.", "info")
+    return redirect(url_for("dreamlist.discover_page", day=chosen[0].day.isoformat()))
 
 
 @bp.route("/openings", methods=["POST"])
@@ -136,7 +222,7 @@ def add_opening():
     card, created = board.add_opening(company, title, url, (request.form.get("location") or "").strip(),
                                       (request.form.get("description") or "").strip())
     db.session.commit()
-    flash(f"Saved {title} at {company}." if created else f"{title} at {company} is already on the board.", "info")
+    flash(f"Saved {title} at {company}." if created else f"{title} at {company} is already in Applications.", "info")
     return redirect(url_for("dreamlist.card", card_id=card.id))
 
 
@@ -223,12 +309,16 @@ def init_app(app, background):
     app.register_blueprint(clip.bp)
     # How its pages are named in another page's "←" link (#45).
     from core import web as core_web
+    # What DreamList offers the other apps (LeadPursuit's openings, #131).
+    core_web.provide(app, "dreamlist_cards", find_cards)
+    core_web.provide(app, "add_to_dreamlist", add_from_another_app)
     core_web.back_label(app, "dreamlist.card", lambda card_id: getattr(getattr(db.session.get(Application, card_id), "posting", None), "company_name", None))
     core_web.back_label(app, "dreamlist.targets", "Target companies")
+    core_web.back_label(app, "dreamlist.discover_page", "Discover")
     core_web.back_label(app, "dreamlist.index", "DreamList")
 
     if background:
-        # Red 1b (#40): Duet's daily openings, read once a day after its 9 AM run.
+        # Red 1b (#40): Duet's daily openings, read once each weekday after its 9 AM run.
         import os
         from zoneinfo import ZoneInfo
         from core import github_inbox
@@ -237,7 +327,7 @@ def init_app(app, background):
         if github_inbox.configured():
             hour, minute = github_inbox.check_time()
             DailyJob("openings inbox", hour=hour, minute=minute, tz=ZoneInfo(os.environ.get("TZ", "America/New_York")),
-                     state_file=os.path.join(app.instance_path, "dreamlist_daily_jobs.json"), job=inbox.check).start(app)
+                     state_file=os.path.join(app.instance_path, "dreamlist_daily_jobs.json"), job=inbox.check, weekdays_only=True).start(app)   # #109
         else:
             app.logger.info("[openings inbox] off: set LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env to turn it on")
 

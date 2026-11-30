@@ -57,14 +57,14 @@ Datadog,Data Engineer,,,,,"></textarea>
 
   {% if inbox %}
   <p class="dv-inbox{% if inbox.last and not inbox.last.ok %} dv-inbox-bad{% endif %}">
-    Duet's file comes in by itself from <strong>{{ inbox.repo }}</strong>, checked once a day at {{ inbox.at }}.
+    Duet's file comes in by itself from <strong>{{ inbox.repo }}</strong>, checked every weekday at {{ inbox.at }}.
     {%- if inbox.last %} Last check {{ inbox.last.checked_at | leads_local_dt('%b %-d, %-I:%M %p') }}: {{ inbox.last.message }}.
     {%- else %} Not checked yet.{% endif %}
   </p>
   {% endif %}
 
   {% if not days %}
-  <p class="dv-empty">No leads yet. Import today's spreadsheet above to review it here.</p>
+  <p class="dv-empty">Nothing to review. Import a spreadsheet above to review it here.</p>
   {% else %}
   <div class="dv-days">
     <nav class="day-tabs" aria-label="Days">
@@ -74,10 +74,10 @@ Datadog,Data Engineer,,,,,"></textarea>
       </a>
       {% endfor %}
     </nav>
-    <p class="dv-note">Keep sends a lead to the board under To reach out. Dismissed leads are deleted at midnight.</p>
+    <p class="dv-note">Keep sends a lead to the board under To reach out. Kept and dismissed leads leave this page at midnight.</p>
   </div>
 
-  <form method="post" action="{{ url_for('discover.decide') }}">
+  <form class="dv-decide" method="post" action="{{ url_for('discover.decide') }}">
     <input type="hidden" name="day" value="{{ day.isoformat() }}">
     {% if candidates %}
     <div class="dv-box">
@@ -85,7 +85,7 @@ Datadog,Data Engineer,,,,,"></textarea>
       <thead><tr><th class="dv-pick"><span class="visually-hidden">Select</span></th><th>Company</th><th>Opening</th><th>Contact</th><th>Reach by</th><th class="dv-decision">Decision</th></tr></thead>
       <tbody>
         {% for c in candidates %}
-        <tr class="dv-row dv-{{ c.status }}">
+        <tr class="dv-row dv-{{ c.status }}" id="dv-row-{{ c.id }}">
           <td class="dv-pick">{% if c.status == 'pending' %}<input type="checkbox" name="ids" value="{{ c.id }}" aria-label="Select {{ c.company }}">{% endif %}</td>
           <td class="dv-co">{{ c.company }}</td>
           <td class="dv-opening">{% if c.opening_url %}<a href="{{ c.opening_url }}" target="_blank" rel="noopener">{{ c.opening_title or "Opening" }}</a>{% elif c.opening_title %}{{ c.opening_title }}{% else %}<span class="muted">No opening</span>{% endif %}</td>
@@ -96,7 +96,7 @@ Datadog,Data Engineer,,,,,"></textarea>
             <button class="btn btn-primary" type="submit" name="action" value="keep:{{ c.id }}">Keep</button>
             <button class="btn btn-secondary" type="submit" name="action" value="dismiss:{{ c.id }}">Dismiss</button>
             {% elif c.status == 'kept' %}
-            <span class="dv-chip dv-chip-kept">Kept</span>
+            <span class="dv-chip dv-chip-kept" title="Leaves this page at midnight">Kept</span>
             {% if c.contact_id %}<a class="btn btn-secondary" href="{{ with_back(url_for('leads.lead', contact_id=c.contact_id)) }}">Open lead</a>{% elif c.company_id %}<a class="btn btn-secondary" href="{{ with_back(url_for('companies.detail', company_id=c.company_id)) }}">Open company</a>{% endif %}
             {% else %}
             <span class="dv-chip" title="Deleted at midnight">Dismissed</span> <button class="dv-restore" type="submit" name="action" value="restore:{{ c.id }}">Restore</button>
@@ -118,3 +118,4 @@ Datadog,Data Engineer,,,,,"></textarea>
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('core.static', filename='discover.js') }}" defer></script>{% endblock %}

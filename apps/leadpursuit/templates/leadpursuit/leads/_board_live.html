@@ -1,4 +1,5 @@
 {# The part of the board the live poll swaps in: stage chips and columns. #}
+{% from "leadpursuit/_dreamlist.html" import dreamlist with context %}
 <nav class="kanban-jump" aria-label="Jump to stage">
   {% for key, label, hint in stages %}<a href="#col-{{ key }}" class="col-{{ key }}"><span class="kanban-dot"></span>{{ label }} <b>{{ columns[key] | length }}</b></a>{% endfor %}
 </nav>
@@ -28,6 +29,13 @@
           {% if co.careers_url %}· <a href="{{ co.careers_url }}" target="_blank" rel="noopener">Open roles ↗</a>{% endif %}
           {% if co.domain %}· <a href="https://{{ co.domain }}" target="_blank" rel="noopener">{{ co.domain }}</a>{% endif %}
         </div>
+        {%- set roles = openings_at.get(co.id, []) %}
+        {% if roles %}
+        <div class="kcard-opening">
+          {% if roles[0].url %}<a class="kcard-opening-title" href="{{ roles[0].url }}" target="_blank" rel="noopener" title="{{ roles[0].title }}">{{ roles[0].title }} ↗</a>{% else %}<span class="kcard-opening-title" title="{{ roles[0].title }}">{{ roles[0].title }}</span>{% endif %}
+          <span class="kcard-opening-do">{{ dreamlist(roles[0], dreamlist_states.get(roles[0].id), url_for('leads.board')) }}{% if roles | length > 1 %}<a class="btn-link small" href="{{ url_for('companies.detail', company_id=co.id) }}">+{{ roles | length - 1 }} more</a>{% endif %}</span>
+        </div>
+        {% endif %}
         <details class="kcard-more">
           <summary class="btn btn-secondary">Add a person</summary>
           <form class="email-form" method="post" action="{{ url_for('leads.add_person', company_id=co.id) }}">
@@ -52,6 +60,13 @@
           <span class="company-avatar">{{ c.company.name[0] | upper }}</span>
           <a href="{{ url_for('companies.detail', company_id=c.company_id) }}">{{ c.company.name }}</a>{% if c.title %}<span class="kcard-title">· {{ c.title }}</span>{% endif %}
         </div>
+        {%- set roles = openings_at.get(c.company_id, []) %}
+        {% if roles %}
+        <div class="kcard-opening">
+          {% if roles[0].url %}<a class="kcard-opening-title" href="{{ roles[0].url }}" target="_blank" rel="noopener" title="{{ roles[0].title }}">{{ roles[0].title }} ↗</a>{% else %}<span class="kcard-opening-title" title="{{ roles[0].title }}">{{ roles[0].title }}</span>{% endif %}
+          <span class="kcard-opening-do">{{ dreamlist(roles[0], dreamlist_states.get(roles[0].id), url_for('leads.board')) }}{% if roles | length > 1 %}<a class="btn-link small" href="{{ url_for('leads.lead', contact_id=c.id) }}" data-open-pane="{{ url_for('leads.pane', contact_id=c.id) }}">+{{ roles | length - 1 }} more</a>{% endif %}</span>
+        </div>
+        {% endif %}
         <div class="kcard-meta">
           {% if c.linkedin_url or c.via_effective in ('linkedin', 'both') %}{% if c.linkedin_url %}<a class="tag tag-via" href="{{ c.linkedin_url }}" target="_blank" rel="noopener">LinkedIn ↗</a>{% else %}<span class="tag tag-via">LinkedIn</span>{% endif %}{% endif %}
           {% if c.via_effective in ('email', 'both') %}<span class="tag tag-via" title="{{ c.email or 'no email on file' }}">Email</span>{% endif %}

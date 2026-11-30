@@ -30,7 +30,7 @@ def _reachout_page(form, draft=None, status=200):
     lead = ask("lead", form.get("lead"), default=None) if form.get("lead") else None
     runs = [j for j in jobs.all_jobs() if j["status"] == jobs.DONE][:30]
     return render_template("tailorkit/reachout.html", form=form, draft=draft, lead=lead, runs=runs,
-                           channels=reachout.CHANNELS, tones=reachout.TONES, has_prompt=reachout.has_prompt(),
+                           channels=reachout.CHANNELS, messages=reachout.MESSAGES, made_with=reachout.made_with, has_prompt=reachout.has_prompt(),
                            note_limit=reachout.LINKEDIN_NOTE_LIMIT, can_log=bool(lead) and app_url("leads.board") is not None), status
 
 
@@ -38,14 +38,15 @@ def _reachout_page(form, draft=None, status=200):
 def reachout_page():
     """?lead=<LeadPursuit lead id> fills in who it's to; ?run=<resume run> picks the job."""
     form = {"lead": request.args.get("lead", type=int), "run": request.args.get("run", ""),
-            "channel": "linkedin", "tone": "direct"}
+            "channel": "linkedin", "message": reachout.MESSAGES[0][0]}
     return _reachout_page(form)
 
 
 @bp.route("/reachout/", methods=["POST"])
 def reachout_generate():
     form = {key: (request.form.get(key) or "").strip() for key in
-            ("run", "job_description", "name", "title", "company", "channel", "tone")}
+            ("run", "job_description", "name", "title", "company", "channel", "message")}
+    form["message"] = form["message"] or reachout.MESSAGES[0][0]
     form["lead"] = request.form.get("lead", type=int)
     lead = ask("lead", form["lead"], default=None) if form["lead"] else None
     run = jobs.load(form["run"]) if form["run"] else None
@@ -54,11 +55,11 @@ def reachout_generate():
         {"name": form["name"], "title": form["title"], "company": form["company"] or (run or {}).get("company", "")}
     problem = None
     if not reachout.has_prompt():
-        problem = "Add the Reachout prompt first (prompts/reachout.md)."
+        problem = "Add the Reachout prompts first (in prompts/ and prompts/templates/)."
     elif not llm.is_configured():
         problem = "Add your Azure endpoint and key to the .env file first."
-    elif form["channel"] not in dict(reachout.CHANNELS) or form["tone"] not in dict(reachout.TONES):
-        problem = "Pick a channel and a tone."
+    elif form["channel"] not in dict(reachout.CHANNELS) or form["message"] not in dict(reachout.MESSAGES):
+        problem = "Pick a channel and a message."
     elif len(jd or "") < 50:
         problem = "Pick a tailoring run or paste the job description."
     elif not recipient["name"]:
@@ -76,11 +77,11 @@ def reachout_generate():
         except (OSError, ValueError):
             base = None
     try:
-        draft = reachout.generate(jd, recipient, form["channel"], form["tone"], base=base)
+        draft = reachout.generate(jd, recipient, form["channel"], base=base, message=form["message"])
     except Exception as exc:  # noqa: BLE001 - shown on the page
         flash(f"Couldn't write it: {exc}", "error")
         return _reachout_page(form, status=502)
-    draft.update(recipient=recipient, lead=form["lead"], channel=form["channel"], tone=form["tone"],
+    draft.update(recipient=recipient, lead=form["lead"], channel=form["channel"],
                  job=(run or {}).get("role") or "", job_description=jd)
     draft_id = reachout.save(draft, run_id=run["id"] if run else None)
     return redirect(url_for("tailorkit.reachout_draft", draft_id=draft_id))
@@ -89,7 +90,8 @@ def reachout_generate():
 @bp.route("/reachout/drafts/<draft_id>")
 def reachout_draft(draft_id):
     draft = reachout.load(draft_id) or abort(404)
-    form = {"lead": draft.get("lead"), "run": draft.get("run_id") or "", "channel": draft["channel"], "tone": draft["tone"],
+    form = {"lead": draft.get("lead"), "run": draft.get("run_id") or "", "channel": draft["channel"],
+            "message": draft.get("message") or reachout.MESSAGES[0][0],
             "job_description": "" if draft.get("run_id") else draft.get("job_description", ""),
             **{k: (draft.get("recipient") or {}).get(k, "") for k in ("name", "title", "company")}}
     return _reachout_page(form, draft=draft)
@@ -99,7 +101,7 @@ def reachout_draft(draft_id):
 def reachout_log(draft_id):
     """Sent it: log it in LeadPursuit as "You messaged them", with the prompt version."""
     draft = reachout.load(draft_id) or abort(404)
-    text = f"{draft['body']}\n\n(Reachout {draft['channel']}, prompt reachout.md @ {draft['prompt_version']})"
+    text = f"{draft['body']}\n\n(Reachout {draft['channel']}, prompt {reachout.made_with(draft)})"
     name = ask("log_outreach", draft.get("lead"), draft["channel"], text, default=None) if draft.get("lead") else None
     if name:
         reachout.update(draft_id, logged_at=datetime.now().isoformat(timespec="seconds"))

@@ -52,6 +52,10 @@ def up_next(cards):
     for lead in leads.get("follow_ups", []):
         who = ", ".join(part for part in (lead["name"], lead["company"]) if part)
         rows.append(("Follow up", who, "leadpursuit", "LeadPursuit", lead["url"]))
+    dream = cards.get("dreamlist") or {}
+    if dream.get("to_review"):
+        n = dream["to_review"]
+        rows.append(("Review new openings", f"{n} waiting in Discover", "dreamlist", "DreamList", dream["discover_url"]))
     auto = cards.get("autoapply") or {}
     if auto.get("needs_you"):
         n = auto["needs_you"]
@@ -127,14 +131,22 @@ def settings_page():
     Apply for real, light or dark, and this device's notifications."""
     from core import settings
     values = settings.all_values()
-    groups = [(key, label, [s for s in settings.SWITCHES if s.app == key]) for key, label in settings.APP_LABELS.items()]
-    return render_template("today/settings.html", active_app="settings", groups=groups, values=values)
+    groups = [(key, label, [s for s in settings.SWITCHES if s.app == key],
+               [t for t in settings.TEXTS if t.app == key]) for key, label in settings.APP_LABELS.items()]
+    return render_template("today/settings.html", active_app="settings", groups=groups, values=values,
+                           text_value=settings.get_text, text_limit=settings.TEXT_LIMIT)
 
 
 @bp.route("/settings/<key>", methods=["POST"])
 def settings_set(key):
     from flask import jsonify, request
     from core import settings
+    if key in settings.TEXT_BY_KEY:
+        value = (request.get_json(silent=True) or {}).get("value")
+        if not isinstance(value, str):
+            return jsonify(error='send {"value": "..."}'), 400
+        settings.set_text(key, value)
+        return jsonify(key=key, value=settings.get_text(key))
     switch = settings.BY_KEY.get(key)
     if switch is None:
         return jsonify(error="no such setting"), 404
@@ -161,6 +173,8 @@ def daily_summary(cards):
         parts.append(_n(lp["follow_ups_due"], "follow-up"))
     if lp.get("to_review"):
         parts.append(_n(lp["to_review"], "new lead"))
+    if dl.get("to_review"):
+        parts.append(_n(dl["to_review"], "new opening"))
     if dl.get("to_apply"):
         parts.append(_n(dl["to_apply"], "role") + " to apply to")
     if dl.get("nudges"):
@@ -176,7 +190,8 @@ def daily_summary(cards):
 
 
 def send_daily_summary():
-    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push."""
+    """The worker's 10 AM job: after Duet's leads and openings come in at 9:55, one push
+    (Monday to Friday, #109)."""
     from core import push, settings
     if not settings.get("today.summary"):
         return None
@@ -209,6 +224,7 @@ def init_app(app, background=False):
         import os
         from core.daily import DailyJob
         DailyJob("daily summary", hour=SUMMARY_HOUR, minute=SUMMARY_MINUTE, tz=TZ,
-                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary).start(app)
+                 state_file=os.path.join(app.instance_path, "daily_jobs.json"), job=send_daily_summary,
+                 weekdays_only=True).start(app)
     from core import web as core_web
     core_web.back_label(app, "today.index", "Today")   # another page's "←" link (#45)

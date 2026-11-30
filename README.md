@@ -1,6 +1,102 @@
 # Ascend
 
-Omkar's job-search suite: four apps in one Flask app on one port (the website, plus a worker for background work), behind one Tailscale HTTPS address.
+A job-search suite: four apps in one Flask app on one port (the website, plus a worker for background work), behind one Tailscale HTTPS address. It installs on a phone as one app and works the same on a laptop.
+
+<table>
+  <tr>
+    <td width="76%"><img src="docs/images/today.png" alt="Today on a laptop: what's waiting in each app"></td>
+    <td width="24%"><img src="docs/images/today-phone.png" alt="Today on a phone"></td>
+  </tr>
+</table>
+
+| App | What it does |
+|---|---|
+| **Today** | One card per app and what's waiting on you. One push at 10 AM on weekdays sums it up. |
+| [**LeadPursuit**](#leadpursuit) | People to reach out to: each day's leads to review, and a board from first message to interview. |
+| [**DreamList**](#dreamlist) | The roles you apply to yourself, at your target companies. |
+| [**TailorKit**](#tailorkit) | A one-page resume tailored to a job, and a short message to one person about it. |
+| [**AutoApply**](#autoapply) | New-grad jobs to swipe through, and an hourly run that applies through Tsenta. |
+
+Applications you send and ones the automation sends stay in separate apps: AutoApply skips every company on DreamList's target list.
+
+> Every person, company and job in these pictures is made up. They come from a throwaway copy of the suite ([how](#pictures)).
+
+## AutoApply
+
+<table>
+  <tr>
+    <td width="27%"><img src="docs/images/swipe.gif" alt="Swiping a job left to pass and right to apply"></td>
+    <td width="73%"><img src="docs/images/autoapply.png" alt="Hourly runs on a laptop: what each run found, passed and skipped"></td>
+  </tr>
+</table>
+
+- **Swipe mode:** left passes, right applies. There are buttons, optional arrow keys and an undo for the last pass.
+- **Hourly run:** on weekdays, 6 AM to 11 PM, it takes jobs posted in the last 3 hours from Tsenta, Simplify and JobRight through a set of rules: title, location, experience, age and more.
+- **Reports by default:** it submits nothing until "Hourly run applies for real" is on in Settings. Then it's capped per run and per day, with one application per company a day. Jobs you swipe right on are always sent.
+- **Explains itself:** every run lists what it found and why each job was skipped.
+
+More in [apps/autoapply](apps/autoapply/README.md).
+
+## LeadPursuit
+
+<table>
+  <tr>
+    <td width="76%"><img src="docs/images/leads.png" alt="The Leads board on a laptop, from To reach out to Closed"></td>
+    <td width="24%"><img src="docs/images/leads-discover-phone.png" alt="Discover on a phone: keep or dismiss each lead"></td>
+  </tr>
+</table>
+
+- **Discover:** each weekday's leads wait for Keep or Dismiss.
+- **Leads:** a board with the history of every message, and a follow-up date that moves a lead to Follow up when it's due.
+- **Company pages:** everyone you know there, its openings and every application.
+
+More in [apps/leadpursuit](apps/leadpursuit/README.md).
+
+## DreamList
+
+<img src="docs/images/dreamlist-board.gif" alt="Dragging a card from To apply to Applied">
+
+<table>
+  <tr>
+    <td width="76%"><img src="docs/images/dreamlist-discover.png" alt="DreamList's Discover on a laptop: the day's openings with Keep and Dismiss"></td>
+    <td width="24%"><img src="docs/images/dreamlist-discover-phone.png" alt="DreamList's Discover on a phone"></td>
+  </tr>
+</table>
+
+- **Discover:** the day's openings at your target companies, each listed once.
+- **Applications:** a board from To apply to Offer, with the tailored resume and the referral on each card, and a nudge after 14 quiet days.
+
+## TailorKit
+
+<table>
+  <tr>
+    <td width="76%"><img src="docs/images/tailorkit.png" alt="Tailoring a resume on a laptop: the job description and the projects to include"></td>
+    <td width="24%"><img src="docs/images/reachout-phone.png" alt="A LinkedIn note on a phone, with the resume facts it used"></td>
+  </tr>
+</table>
+
+- **Resume:** paste a job description, get a one-page PDF and Word file. Names, titles, dates and employers are always restored from the base resume.
+- **Reachout:** a LinkedIn note or an email, asking for a quick chat or a referral, from the base resume's facts, with the facts it used listed. You send it yourself.
+
+More in [apps/tailorkit](apps/tailorkit/README.md).
+
+## How it's built
+
+**Stack:** Python 3.12 · Flask · SQLAlchemy · Postgres 17 · Flask-Migrate · Playwright · Tsenta's MCP server · Azure OpenAI · web push · launchd · Tailscale
+
+```mermaid
+flowchart LR
+  phone[Phone and laptop] -->|Tailscale HTTPS| web[Website: app.py]
+  subgraph mac[Mac]
+    web --> db[(Postgres)]
+    worker[Worker: worker.py] --> db
+  end
+  worker -->|applies| tsenta[Tsenta]
+  worker -->|reads daily files| inbox[Inbox repo on GitHub]
+  worker -->|tailors resumes| llm[Azure OpenAI]
+  web -->|drafts messages| llm
+  worker -->|push| phone
+```
 
 | App | Path | Folder | Data |
 |---|---|---|---|
@@ -58,6 +154,14 @@ A test fails if a model changes without a migration (`tests/test_migrations.py`)
 ```
 
 For checking UI changes in a browser. It has its own temporary database and settings file ("Apply for real" off), runs no background jobs, sends no pushes, never reads the GitHub inbox or the live data, and picks up template edits on reload. `--empty` starts it with no sample data; `--port` picks another port.
+
+## Pictures
+
+```bash
+.venv/bin/python tools/readme_images.py          # retake this page's pictures; name some (swipe today) for just those
+```
+
+Fills a throwaway preview with made-up data and films it in dark mode with Chrome, on a laptop and a phone screen. Needs Google Chrome and ffmpeg.
 
 ## Tests
 

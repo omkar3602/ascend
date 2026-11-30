@@ -110,6 +110,23 @@ def add_opening(company, title, url="", location="", description="", posted_at=N
     return card, True
 
 
+def finder(company_ids):
+    """For other apps (LeadPursuit, #131): a function (company_id, title, url) -> the opening's card, or None.
+    The same link is the same opening; when either has no link, the same title at that company is."""
+    by_company = {}
+    for card in Application.query.filter_by(channel=CHANNEL_MANUAL).join(JobPosting).filter(JobPosting.company_id.in_(list(company_ids))):
+        by_company.setdefault(card.posting.company_id, []).append(card)
+
+    def find(company_id, title, url):
+        title = (title or "").strip().lower()
+        for card in by_company.get(company_id, ()):
+            theirs = card.posting.url
+            if (link_key(url) == link_key(theirs)) if (url and theirs) else (title == (card.posting.title or "").strip().lower()):
+                return card
+        return None
+    return find
+
+
 def move(card, stage, reason=""):
     """Move a card to another stage, logging it. Returns True if it moved."""
     if stage not in STAGE_LABELS or stage == stage_of(card.status):

@@ -7,7 +7,7 @@ left to you, via the merge box on the company page.
 from urllib.parse import urlparse
 
 from apps.leadpursuit.db import db
-from apps.leadpursuit.models import Company, Contact, LeadActivity
+from apps.leadpursuit.models import Candidate, Company, Contact, LeadActivity
 from core import companies
 from core.companies import normalize_company_name  # noqa: F401 - the suite's one normaliser
 
@@ -27,7 +27,7 @@ def merge_companies(source_id, target_id):
 
     Contact rows can collide on (company_id, dedupe_key) if the same recruiter
     was found independently under both records; the earlier-surfaced contact
-    wins and the duplicate's history is re-pointed onto it before it goes.
+    wins and the duplicate's history and Discover rows are re-pointed onto it before it goes.
     """
     if source_id == target_id:
         raise ValueError("cannot merge a company into itself")
@@ -63,11 +63,12 @@ def merge_companies(source_id, target_id):
                 updates["linkedin_url"] = drop.linkedin_url
             if updates:
                 Contact.query.filter_by(id=keep.id).update(updates, synchronize_session=False)
-            # Re-point the duplicate's history before the duplicate is deleted
-            # (FK is enforced).
-            LeadActivity.query.filter_by(contact_id=drop.id).update(
-                {"contact_id": keep.id}, synchronize_session=False
-            )
+            # Re-point the duplicate's history and Discover rows before the
+            # duplicate is deleted (FK is enforced).
+            for child in (LeadActivity, Candidate):
+                child.query.filter_by(contact_id=drop.id).update(
+                    {"contact_id": keep.id}, synchronize_session=False
+                )
             Contact.query.filter_by(id=drop.id).delete(synchronize_session=False)
             target_by_key[contact.dedupe_key] = keep
 

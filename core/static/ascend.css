@@ -136,6 +136,10 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
 .setting-danger .switch:checked { background: var(--as-warm); }
 .switch:focus-visible { outline: 2px solid var(--as-accent); outline-offset: 2px; }
 .switch:disabled { opacity: .6; }
+.setting-row-text { flex-wrap: wrap; }
+.setting-row-text .setting-text { flex: 1 1 260px; }
+.setting-input { flex: 0 1 280px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--as-button-border); border-radius: 10px; background: var(--as-card); color: var(--as-ink); font: inherit; }
+@media (max-width: 640px) { .setting-input { flex-basis: 100%; } }
 .settings-note { color: var(--as-warm); font-weight: 600; }
 .page-head .eyebrow a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }

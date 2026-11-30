@@ -7,11 +7,14 @@
   <h1>Write a reachout</h1>
 </header>
 {% if not has_prompt %}
-<p class="flash flash-error">The Reachout prompt is missing: <code>apps/tailorkit/prompts/reachout.md</code>. Until it's back, drafts can't be written.</p>
+<p class="flash flash-error">A Reachout prompt is missing: <code>apps/tailorkit/prompts/</code> needs <code>reachout_linkedin.md</code> and <code>reachout_email.md</code>, and its <code>templates/</code> folder a <code>linkedin_</code> and an <code>email_</code> file for each message ({% for key, _ in messages %}{% if not loop.first %}, {% endif %}<code>{{ key }}.md</code>{% endfor %}). Until it's back, drafts can't be written.</p>
 {% endif %}
 <div class="ro-grid">
   <section class="card">
     <form method="post" action="{{ url_for('tailorkit.reachout_generate') }}" class="stack" id="ro-form">
+      <fieldset class="ro-segment ro-channel"><legend class="ro-label">What are you writing?</legend>
+        {% for key, label in channels %}<label><input type="radio" name="channel" value="{{ key }}" {% if key == form.channel %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+      </fieldset>
       {% if lead %}
       <input type="hidden" name="lead" value="{{ lead.id }}">
       <div class="ro-to"><span class="ro-label">To, filled in from LeadPursuit</span>
@@ -34,12 +37,9 @@
       <label class="field" id="ro-jd" {% if form.run %}hidden{% endif %}>Job description
         <textarea name="job_description" rows="6" placeholder="Paste the posting">{{ form.job_description or '' }}</textarea>
       </label>
-      <fieldset class="ro-segment"><legend class="ro-label">Channel</legend>
-        {% for key, label in channels %}<label><input type="radio" name="channel" value="{{ key }}" {% if key == form.channel %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+      <fieldset class="ro-segment"><legend class="ro-label">Message</legend>
+        {% for key, label in messages %}<label><input type="radio" name="message" value="{{ key }}" {% if key == form.message %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
       </fieldset>
-      <label class="field">Tone
-        <select name="tone">{% for key, label in tones %}<option value="{{ key }}" {% if key == form.tone %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-      </label>
       <button class="btn btn-primary" type="submit" {% if not has_prompt %}disabled{% endif %}>{{ 'Regenerate' if draft else 'Generate draft' }}</button>
     </form>
   </section>
@@ -47,10 +47,11 @@
   <div class="ro-side">
     {% if draft %}
     <section class="card ro-draft">
-      <div class="ro-draft-head"><span>Draft · prompt reachout.md @ {{ draft.prompt_version }}</span>
+      <div class="ro-draft-head"><span>Draft · prompt {{ made_with(draft) }}</span>
         <span class="{% if draft.channel == 'linkedin' and draft.characters > note_limit %}error-text{% endif %}">{{ draft.characters }} characters{% if draft.channel == 'linkedin' %} of {{ note_limit }}{% endif %}</span></div>
       {% if draft.subject %}<p class="ro-subject"><strong>Subject:</strong> <span id="ro-subject">{{ draft.subject }}</span></p>{% endif %}
       <p class="ro-body" id="ro-body">{{ draft.body }}</p>
+      {% if "[MISSING" in draft.body or "[MISSING" in (draft.subject or "") %}<p class="error-text small">Some blanks couldn't be filled. Replace each [MISSING: …] before you send it.</p>{% endif %}
       {% if draft.facts_used %}<div class="ro-label">Facts used from your resume</div>
       <div class="ro-facts">{% for f in draft.facts_used %}<span class="ro-fact">{{ f }}</span>{% endfor %}</div>{% endif %}
     </section>

@@ -1,0 +1,111 @@
+{% extends "dreamlist/base.html" %}
+{% block title %}Discover{% endblock %}
+{#- LeadPursuit's Discover for openings (#112): the same structure and stylesheet (core/static/discover.css). -#}
+{% block content %}
+<div class="dv-page">
+  <header class="dv-head">
+    <div>
+      <p class="dv-eyebrow">DreamList</p>
+      <h1 class="dv-title">Discover</h1>
+    </div>
+  </header>
+
+  <details class="dv-import" id="import"{% if open_import %} open{% endif %}>
+    <summary class="btn btn-secondary">Import openings</summary>
+    <form class="import-form dv-import-form" method="post" action="{{ url_for('dreamlist.import_openings') }}" enctype="multipart/form-data">
+      <p class="muted small">A row per opening at your target companies. For an .xlsx, the first sheet is read. The openings land here under the day you pick, and Keep puts one in Applications. Importing the same file again adds nothing. Rows for companies off your target list, and roles AutoApply's title, US-location or experience rules would pass on, are skipped.</p>
+      {% if not target_count %}<p class="dl-warn">Your target list is empty, so nothing would be imported. <a href="{{ url_for('dreamlist.targets') }}">Add your target companies first.</a></p>{% endif %}
+      <label class="form-field">
+        <span>Spreadsheet (.xlsx or .csv)</span>
+        <input type="file" name="file" class="file-field" accept=".xlsx,.xlsm,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">
+      </label>
+      <div class="muted small or-line">or paste rows (CSV, header row first)</div>
+      <label class="form-field">
+        <span>Rows</span>
+        <textarea name="csv_text" rows="5" class="mono" placeholder="Company,Role,Location,Link,Date posted
+Stripe,Backend Engineer,&quot;New York, NY&quot;,https://stripe.com/jobs/listing/123,2026-11-27
+Datadog,Data Engineer,Remote (US),,"></textarea>
+      </label>
+      <div class="dv-import-row">
+        <label class="form-field"><span>Day</span><input type="date" name="day" value="{{ today }}" required></label>
+        <button class="btn btn-primary" type="submit">Import</button>
+      </div>
+      <details class="add-role-box"><summary>Which columns are understood?</summary>
+      <div class="table-scroll">
+      <table class="history-table compact">
+        <thead><tr><th>Column</th><th>Header names understood</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>Company</td><td class="muted">Company, Company name</td><td>required</td></tr>
+          <tr><td>Role</td><td class="muted">Role, Title, Job title, Position</td><td>required</td></tr>
+          <tr><td>Location</td><td class="muted">Location, Locations</td><td class="muted">a row with none is skipped: it must be in the US</td></tr>
+          <tr><td>Link</td><td class="muted">Link, URL, Job link, Apply link, Posting</td><td class="muted">optional</td></tr>
+          <tr><td>Date posted</td><td class="muted">Date posted, Posted, Posted on, Date</td><td class="muted">optional</td></tr>
+        </tbody>
+      </table>
+      </div></details>
+    </form>
+  </details>
+
+  {% if inbox %}
+  <p class="dv-inbox{% if inbox.last and not inbox.last.ok %} dv-inbox-bad{% endif %}">
+    Duet's openings come in by themselves from <strong>{{ inbox.repo }}</strong>, checked every weekday at {{ inbox.at }}.
+    {%- if inbox.last %} Last check {{ inbox.last.checked_at | dl_datetime }}: {{ inbox.last.message }}.{% else %} Not checked yet.{% endif %}
+  </p>
+  {% endif %}
+
+  {% if not days %}
+  <p class="dv-empty">Nothing to review. Import a spreadsheet above to review it here.</p>
+  {% else %}
+  <div class="dv-days">
+    <nav class="day-tabs" aria-label="Days">
+      {% for d, total, left in days %}
+      <a class="day-tab{% if d == day %} active{% endif %}" href="{{ url_for('dreamlist.discover_page', day=d.isoformat()) }}"{% if d == day %} aria-current="page"{% endif %}>
+        {{ d.strftime('%a, %b %-d') }} · {{ total }} {{ 'opening' if total == 1 else 'openings' }}{% if left %} <span class="day-left">{{ left }} to review</span>{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    <p class="dv-note">Keep sends an opening to Applications under To apply. Kept and dismissed openings leave this page at midnight and don't come back.</p>
+  </div>
+
+  <form class="dv-decide" method="post" action="{{ url_for('dreamlist.decide') }}">
+    <input type="hidden" name="day" value="{{ day.isoformat() }}">
+    {% if openings %}
+    <div class="dv-box">
+    <table class="dv-table">
+      <thead><tr><th class="dv-pick"><span class="visually-hidden">Select</span></th><th>Company</th><th>Opening</th><th>Location</th><th>Posted</th><th class="dv-decision">Decision</th></tr></thead>
+      <tbody>
+        {% for o in openings %}
+        <tr class="dv-row dv-{{ o.status }}" id="dv-row-{{ o.id }}">
+          <td class="dv-pick">{% if o.status == 'pending' %}<input type="checkbox" name="ids" value="{{ o.id }}" aria-label="Select {{ o.role }} at {{ o.company }}">{% endif %}</td>
+          <td class="dv-co">{{ o.company }}</td>
+          <td class="dv-opening">{% if o.link %}<a href="{{ o.link }}" target="_blank" rel="noopener">{{ o.role }}</a>{% else %}{{ o.role }}{% endif %}</td>
+          <td class="dv-contact">{{ o.location or "No location" }}</td>
+          <td class="dv-reach">{% if o.posted_at %}<span class="dv-chip">{{ o.posted_at.strftime('%b %-d') }}</span>{% endif %}</td>
+          <td class="dv-decision">
+            {% if o.status == 'pending' %}
+            <button class="btn btn-primary" type="submit" name="action" value="keep:{{ o.id }}">Keep</button>
+            <button class="btn btn-secondary" type="submit" name="action" value="dismiss:{{ o.id }}">Dismiss</button>
+            {% elif o.status == 'kept' %}
+            <span class="dv-chip dv-chip-kept" title="Leaves this page at midnight">Kept</span>
+            {% if o.application %}<a class="btn btn-secondary" href="{{ with_back(url_for('dreamlist.card', card_id=o.application_id)) }}">Open application</a>{% endif %}
+            {% else %}
+            <span class="dv-chip" title="Gone at midnight">Dismissed</span> <button class="dv-restore" type="submit" name="action" value="restore:{{ o.id }}">Restore</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if openings | selectattr('status', 'equalto', 'pending') | list %}
+    <div class="dv-bulk">
+      <button class="btn btn-primary" type="submit" name="action" value="keep-selected">Keep selected</button>
+      <button class="btn btn-secondary" type="submit" name="action" value="dismiss-selected">Dismiss selected</button>
+    </div>
+    {% endif %}
+    {% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('core.static', filename='discover.js') }}" defer></script>{% endblock %}

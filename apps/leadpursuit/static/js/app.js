@@ -53,6 +53,26 @@ window.ES = (function () {
     if (form && !window.confirm(form.getAttribute("data-confirm"))) e.preventDefault();
   });
 
+  // "+ DreamList" beside an opening (#131), on the board, a lead or a company page:
+  // saves and turns into the card's link in place, wherever that opening shows.
+  document.addEventListener("submit", function (e) {
+    var form = e.target.closest(".dl-add");
+    if (!form) return;
+    e.preventDefault();
+    var btn = form.querySelector("button");
+    busy(btn, true);
+    post(form.getAttribute("action"), new FormData(form)).then(function (data) {
+      busy(btn, false);
+      toast(data.message || data.error || "That didn't work", data.ok ? undefined : "error");
+      if (!data.ok) return;
+      document.querySelectorAll('.dl-add[data-opening="' + form.getAttribute("data-opening") + '"]').forEach(function (f) { f.outerHTML = data.html; });
+      document.dispatchEvent(new CustomEvent("dreamlist-added"));
+    }, function () {
+      busy(btn, false);
+      toast("That didn't save. Check the connection and try again.", "error");
+    });
+  });
+
   return { post: post, get: get, fetchHtml: fetchHtml, toast: toast, busy: busy, poll: poll };
 })();
 

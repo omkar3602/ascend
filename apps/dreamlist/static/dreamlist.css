@@ -5,8 +5,6 @@
 .dl-eyebrow a { color: inherit; }
 .dl-head-actions { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
 .dl-head-actions form { margin: 0; }
-.dl-inbox { margin: 0 0 12px; font-size: 13px; color: var(--as-body); }
-.dl-inbox-bad { color: var(--as-warm); font-weight: 600; }
 .brand { color: var(--as-app-dreamlist); }
 /* The page's spacing as LeadPursuit has it; the board itself is core/static/kanban.css,
    the same one LeadPursuit uses (#98). Here: the column colours, and the small
@@ -67,3 +65,20 @@
   input, select, textarea { font-size: 16px; }
   .content-board > p, .content-board > .flashes { margin-left: 16px; margin-right: 16px; }
 }
+/* Discover (#112): core/static/discover.css has the page; here, its import form, as LeadPursuit's. */
+:root { --dv-accent: var(--as-app-dreamlist); }
+.import-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 18px; margin-bottom: 20px; }
+.form-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 14px; }
+.form-field > span { font-weight: 600; }
+.form-field input, .form-field textarea { font: inherit; padding: 9px 11px; border: 1px solid var(--border-strong); border-radius: var(--btn-radius); background: var(--surface); color: var(--text); width: 100%; }
+.form-field textarea { resize: vertical; line-height: 1.5; }
+.form-field textarea.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.form-field .file-field { color: var(--muted); }
+.file-field::file-selector-button { font: inherit; padding: 7px 12px; margin-right: 10px; border-radius: var(--btn-radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; }
+.or-line { text-align: center; margin: 4px 0 10px; }
+.add-role-box { margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: var(--card-radius); }
+.add-role-box summary { cursor: pointer; font-weight: 600; }
+.history-table { width: 100%; border-collapse: collapse; }
+.history-table th, .history-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 14px; }
+.history-table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); font-weight: 600; }
+.history-table tr:last-child td { border-bottom: 0; }

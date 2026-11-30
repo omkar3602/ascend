@@ -48,6 +48,8 @@
       if (cards) colScroll[col.id] = cards.scrollTop;
     });
     return fetch(live.getAttribute("data-fragment-url"), { headers: { "X-Requested-With": "fetch" } }).then(function (r) {
+      // A company page whose last person was deleted: the company went too (#117).
+      if (r.status === 404) { window.location.href = "/leadpursuit"; return; }
       var sig = r.headers.get("X-Board-Signature");
       var due = r.headers.get("X-Follow-Ups-Due");
       return r.text().then(function (html) {
@@ -127,6 +129,9 @@
     }
     if (e.target.closest("[data-close-drawer]")) close();
   });
+
+  // An opening added to DreamList from the drawer: the cards under it show it too (#131).
+  document.addEventListener("dreamlist-added", function () { if (drawer && !drawer.hidden) changed = true; });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && drawer && !drawer.hidden) close();

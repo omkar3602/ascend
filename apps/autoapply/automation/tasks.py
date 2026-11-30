@@ -118,9 +118,10 @@ def _flag_orphaned_applying(app):
     """Jobs left "applying" belong to a previous process that died
     mid-submission (a restart, a crash) - we can't tell whether tsenta
     actually got them, so don't silently retry and risk a double
-    submission. Flag them for a manual look instead.
+    submission. Flag them for a manual look instead. One with a Tsenta application
+    id is not in doubt: the next check reads its outcome from Tsenta.
     """
-    orphaned = Job.query.filter_by(status="applying").all()
+    orphaned = Job.query.filter(Job.status == "applying", Job.tsenta_application_id.is_(None)).all()
     for job in orphaned:
         job.status = "apply_failed"
         job.status_message = "Interrupted by a service restart - check tsenta and retry if needed."

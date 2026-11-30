@@ -137,7 +137,7 @@ def test_a_file_it_cant_read_is_recorded_once_and_you_hear_about_it(app, client,
     assert len(pushes) == 1 and "Couldn't read" in pushes[0][1]          # one push, not one a day
     assert inbox.status()["ok"] is False and "leads/2026-11-27.json" in inbox.status()["message"]   # still said
     page = client.get("/leadpursuit/discover").get_data(as_text=True)
-    assert "dv-inbox-bad" in page and "checked once a day at 9:55 AM" in page   # #41, #79
+    assert "dv-inbox-bad" in page and "checked every weekday at 9:55 AM" in page   # #41, #79, #109
     github.put("2026-11-27.json", DAY_ROWS, sha="fixed")                 # fixed in the repo: a new sha
     github.files.pop("leads.json")
     (record,) = inbox.check()

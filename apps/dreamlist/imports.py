@@ -5,11 +5,11 @@
                      the companies instead of duplicating them.
   openings           columns company, role, location, link, date posted: one
                      row per opening at a target company, from Claude Duet or
-                     you. Each new one becomes a card under To apply.
+                     you. Each new one waits in Discover (#112).
 
 Openings only ever go to DreamList, and only for companies on the target list.
 AutoApply's title, US-location and experience rules (which AutoApply offers
-as "role_skip_reason") keep the board to roles you'd actually apply to.
+as "role_skip_reason") keep it to roles you'd actually apply to.
 Importing the same file twice adds nothing.
 """
 import csv
@@ -20,10 +20,10 @@ from datetime import date, datetime
 
 from openpyxl import load_workbook
 
-from apps.dreamlist import board
+from apps.dreamlist import discover
 from core import companies
 from core.db import db
-from core.models import Company, JobPosting
+from core.models import Company
 from core.web import ask
 
 # Header spellings each column answers to (lowercase, punctuation and spaces dropped).
@@ -146,8 +146,8 @@ def _posted(value):
     return None
 
 
-def import_openings(filename, data):
-    """A day's openings at your target companies -> cards under To apply. Returns a Report; the caller commits."""
+def import_openings(filename, data, day=None):
+    """A day's openings at your target companies -> Discover, under `day` (today). Returns a Report; the caller commits."""
     header, rows = read_rows(filename, data)
     cols = _pick(header, OPENING_COLUMNS, required=("company", "role"))
     report = Report()
@@ -167,11 +167,6 @@ def import_openings(filename, data):
         if reason:
             report.skipped.append((label, reason))
             continue
-        if not link and JobPosting.query.filter(JobPosting.source == board.SOURCE, JobPosting.url.is_(None),
-                                                db.func.lower(JobPosting.title) == role.lower(),
-                                                JobPosting.company_id == companies.find(company).id).first():
-            report.already.append(label)
-            continue
-        card, created = board.add_opening(company, role, link, location, posted_at=_posted(_cell(row, cols.get("posted"))))
+        created = discover.add(company, role, location, link, _posted(_cell(row, cols.get("posted"))), day or date.today())
         (report.added if created else report.already).append(label)
     return report

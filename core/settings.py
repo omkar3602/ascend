@@ -32,15 +32,15 @@ class Switch:
 # In the order the settings page shows them.
 SWITCHES = [
     Switch("today.summary", "today", "10 AM daily summary",
-           "One push at 10 AM with what's waiting across the apps.",
-           "At 10 AM, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
-           "due, new leads to review, roles to apply to, nudges due, applications needing your answers and jobs "
+           "Weekdays at 10 AM: one push with what's waiting across the apps.",
+           "At 10 AM, Monday to Friday, after Duet's leads and openings come in at 9:55, one push sums up what's waiting: follow-ups "
+           "due, new leads and openings to review, roles to apply to, nudges due, applications needing your answers and jobs "
            "to swipe. Apps with nothing waiting are left out, and on a day with nothing at all there's no push. "
-           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next morning.",
+           "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next weekday morning.",
            "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
-           "Every hour, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
-           "Every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
+           "Weekdays, hourly, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
+           "Monday to Friday, every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
            "in the last 3 hours and runs them through its rules. Whether it then applies is the Apply for real "
            "switch below; while that's off, it doesn't scrape Simplify and JobRight. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
            "Turned back on within the hour, that hour still runs.",
@@ -66,9 +66,9 @@ SWITCHES = [
            "due leads stay under Contacted"),
     Switch("leadpursuit.inbox", "leadpursuit", "Duet's leads at 9:55 AM",
            "Brings Duet's daily leads into Discover.",
-           "At 9:55 AM, the leads Duet saved that morning come into Discover, and the 10 AM summary counts "
+           "At 9:55 AM, Monday to Friday, the leads Duet saved that morning come into Discover, and the 10 AM summary counts "
            "them. Nothing goes on the board until you Keep it. Off: the 9:55 check is skipped; Discover's Import "
-           "a list still works. Turned back on after 9:55, the next check is the next morning, and it catches up "
+           "a list still works. Turned back on after 9:55, the next check is the next weekday morning, and it catches up "
            "on any days missed.",
            "Duet's leads aren't imported"),
     Switch("dreamlist.nudge", "dreamlist", "Nudge on Applied cards",
@@ -77,15 +77,32 @@ SWITCHES = [
            "Off: no tags and no count; the cards themselves don't change.",
            "no nudges on Applied cards"),
     Switch("dreamlist.inbox", "dreamlist", "Duet's openings at 9:55 AM",
-           "Brings Duet's daily openings in under To apply.",
-           "At 9:55 AM, the openings Duet found at your target companies come in under To apply (target companies "
-           "only, no duplicates), and the 10 AM summary counts them. Off: the 9:55 check is skipped; Import "
-           "openings still works. Turned back on after 9:55, the next check is the next morning, and it catches "
+           "Brings Duet's daily openings into Discover.",
+           "At 9:55 AM, Monday to Friday, the openings Duet found at your target companies come into DreamList's Discover (target companies "
+           "only, no duplicates), and the 10 AM summary counts them. Nothing goes in Applications until you Keep it. Off: the 9:55 check is skipped; Discover's Import "
+           "openings still works. Turned back on after 9:55, the next check is the next weekday morning, and it catches "
            "up on any days missed.",
            "Duet's openings aren't imported"),
 ]
 BY_KEY = {s.key: s for s in SWITCHES}
-APP_LABELS = {"today": "Today", "autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList"}
+
+
+class Text:
+    """A line of text on the settings page (#75). Kept in the settings file, which git ignores,
+    so personal details stay out of the repo."""
+    def __init__(self, key, app, label, short, placeholder=""):
+        self.key, self.app, self.label, self.short, self.placeholder = key, app, label, short, placeholder
+
+
+TEXTS = [
+    Text("tailorkit.my_name", "tailorkit", "Your name in reachouts",
+         "Signs the LinkedIn notes and emails. Empty: your first name from the base resume.", "First name"),
+    Text("tailorkit.booking_link", "tailorkit", "Booking link",
+         "Where people pick a time, in the quick chat email. Empty: the draft marks it as missing.", "calendly.com/you"),
+]
+TEXT_BY_KEY = {t.key: t for t in TEXTS}
+TEXT_LIMIT = 200
+APP_LABELS = {"today": "Today", "autoapply": "AutoApply", "leadpursuit": "LeadPursuit", "dreamlist": "DreamList", "tailorkit": "TailorKit"}
 
 
 def path():
@@ -116,15 +133,31 @@ def all_values():
 def set(key, value):
     if key not in BY_KEY:
         raise KeyError(key)
+    _save(key, bool(value))
+    log.info("[settings] %s = %s", key, "on" if value else "off")
+
+
+def get_text(key):
+    """A text setting; "" when it was never set."""
+    value = _read().get(TEXT_BY_KEY[key].key)
+    return value if isinstance(value, str) else ""
+
+
+def set_text(key, value):
+    if key not in TEXT_BY_KEY:
+        raise KeyError(key)
+    _save(key, " ".join(value.split())[:TEXT_LIMIT])
+
+
+def _save(key, value):
     with _lock:
         data = _read()
-        data[key] = bool(value)
+        data[key] = value
         os.makedirs(os.path.dirname(path()), exist_ok=True)
         tmp = path() + ".tmp"
         with open(tmp, "w") as fh:
             json.dump(data, fh, indent=1, sort_keys=True)
         os.replace(tmp, path())
-    log.info("[settings] %s = %s", key, "on" if value else "off")
 
 
 def off(app):

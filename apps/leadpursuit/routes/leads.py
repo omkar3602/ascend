@@ -9,7 +9,7 @@ import hashlib
 import re
 from datetime import date, datetime, time
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, get_template_attribute, jsonify, redirect, render_template, request, url_for
 
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import (
@@ -34,8 +34,10 @@ from apps.leadpursuit.models import (
     local_date,
 )
 from apps.leadpursuit.services import dedupe, follow_ups
+from apps.leadpursuit.services import openings as opening_places
 from apps.leadpursuit.services import linkedin as linkedin_links
 from core import companies
+from core.models import CHANNEL_MANUAL, Application, ResumeVersion
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -199,7 +201,10 @@ def _board_context():
     follow_ups.advance_due()
     columns = _board()
     reach_leads = sum(1 for row in columns[STAGE_REACH] if not row.get("company"))
-    return {"stages": STAGES, "columns": columns, "follow_ups_due": len(columns[STAGE_FOLLOW]),
+    on_board = {row["company"].id if row.get("company") else row["contact"].company_id for rows in columns.values() for row in rows}
+    openings = opening_places.for_board(on_board)
+    shown = [o for group in openings.values() for o in group[:1]]      # a card shows the newest
+    return {"stages": STAGES, "columns": columns, "openings_at": openings, "dreamlist_states": opening_places.states(shown), "follow_ups_due": len(columns[STAGE_FOLLOW]),
             "reach_leads": reach_leads, **_form_choices()}
 
 
@@ -214,6 +219,11 @@ def _signature():
         parts.append(repr(tuple(row)))
     parts.append(repr(db.session.query(db.func.count(Company.id), db.func.max(Company.id))
                       .filter(Company.on_leads_board).one()))
+    # The openings on the cards, and where DreamList has them (#131).
+    parts.append(repr(db.session.query(db.func.count(JobOpening.id), db.func.max(JobOpening.id))
+                      .filter(JobOpening.source.in_(LEAD_SOURCES)).one()))
+    for row in db.session.query(Application.id, Application.status).filter_by(channel=CHANNEL_MANUAL).order_by(Application.id):
+        parts.append(repr(tuple(row)))
     parts.append(repr(db.session.query(db.func.count(LeadActivity.id), db.func.max(LeadActivity.id)).one()))
     return hashlib.sha1("|".join(parts).encode()).hexdigest()[:16]
 
@@ -258,15 +268,41 @@ def _openings(contact):
     return _role_choices(contact.company)
 
 
+def _lead_context(contact):
+    openings = _openings(contact)
+    return {"c": contact, "openings": openings, "dreamlist_states": opening_places.states(openings[:15]), **_form_choices()}
+
+
 @leads_bp.route("/<int:contact_id>")
 def lead(contact_id):
     """The lead on its own page."""
-    return render_template("leadpursuit/leads/lead.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), **_form_choices())
+    return render_template("leadpursuit/leads/lead.html", **_lead_context(_lead_or_404(contact_id)))
 
 
 @leads_bp.route("/<int:contact_id>/pane")
 def pane(contact_id):
-    return render_template("leadpursuit/leads/_lead_pane.html", c=(c := _lead_or_404(contact_id)), openings=_openings(c), in_drawer=True, **_form_choices())
+    return render_template("leadpursuit/leads/_lead_pane.html", in_drawer=True, **_lead_context(_lead_or_404(contact_id)))
+
+
+@leads_bp.route("/openings/<int:opening_id>/dreamlist", methods=["POST"])
+def to_dreamlist(opening_id):
+    """Add an opening to DreamList, under To apply (#131). The lead isn't filled in as its referral."""
+    opening = db.session.get(JobOpening, opening_id) or abort(404)
+    if opening.company is None:
+        abort(404)
+    if opening_places.states([opening]).get(opening.id, {}).get("sent"):
+        return _done(f"AutoApply already sent {opening.title}.", ok=False, status=409)
+    added = opening_places.add(opening)
+    if added is None:
+        return _done("DreamList isn't available.", ok=False, status=404)
+    card, created = added
+    db.session.commit()
+    message = f"Added {opening.title} to DreamList, under To apply." if created else f"{opening.title} is already in DreamList."
+    if _wants_json():
+        here = request.form.get("next") or url_for("leads.board")
+        macro = get_template_attribute("leadpursuit/_dreamlist.html", "dreamlist")
+        return jsonify({"ok": True, "message": message, "html": macro(opening, {"card": card}, here)})
+    return _done(message)
 
 
 @leads_bp.route("/add", methods=["POST"])
@@ -328,16 +364,40 @@ def remove_company(company_id):
     company = db.session.get(Company, company_id) or abort(404)
     if company.contacts:
         return _done("That company has people on the board - remove them first.", ok=False, status=409)
-    # LeadPursuit's own roles for it (never a posting another app is applying to) and its imports.
-    JobOpening.query.filter(JobOpening.company_id == company.id, JobOpening.source.in_(LEAD_SOURCES),
-                            ~JobOpening.applications.any()).delete(synchronize_session=False)
-    SearchRun.query.filter_by(company_id=company.id).delete(synchronize_session=False)
-    if companies.references(company.id):
-        company.on_leads_board = False   # another app still knows it (an application, a tailored resume)
-    else:
-        db.session.delete(company)
+    name = company.name
+    _take_off_board(company)
     db.session.commit()
-    return _done(f"Removed {company.name}.")
+    return _done(f"Removed {name}.")
+
+
+def _take_off_board(company):
+    """Remove a company with no one left: LeadPursuit's own roles for it (never one another
+    app applies to or tailored a resume for) and its imports, then the company itself, unless
+    the suite still needs it (an application, a Discover row, your target list)."""
+    JobOpening.query.filter(JobOpening.company_id == company.id, JobOpening.source.in_(LEAD_SOURCES),
+                            ~JobOpening.applications.any(),
+                            ~db.exists().where(ResumeVersion.posting_id == JobOpening.id)).delete(synchronize_session=False)
+    SearchRun.query.filter_by(company_id=company.id).delete(synchronize_session=False)
+    if company.is_target or companies.references(company.id):
+        company.on_leads_board = False
+    else:
+        db.session.expire(company)   # its people and imports are gone
+        db.session.delete(company)
+
+
+def _delete_leads(contacts):
+    """Delete leads and their history, and any company that leaves with no one (#117).
+    Returns how many companies went."""
+    affected = {c.company_id: c.company for c in contacts}
+    for contact in contacts:
+        db.session.delete(contact)
+    db.session.flush()
+    empty = [company for company_id, company in affected.items()
+             if not Contact.query.filter_by(company_id=company_id).count()]
+    for company in empty:
+        _take_off_board(company)
+    db.session.commit()
+    return len(empty)
 
 
 @leads_bp.route("/<int:contact_id>/edit", methods=["POST"])
@@ -433,23 +493,21 @@ def edit_activity(activity_id):
 
 @leads_bp.route("/clear-reach", methods=["POST"])
 def clear_reach():
-    """Delete every lead still in To reach out (nobody contacted yet) - for clearing out a bad import."""
+    """Delete every lead still in To reach out (nobody contacted yet), and the companies that
+    leaves with no one - for clearing out a bad import."""
     contacts = Contact.query.filter_by(stage=STAGE_REACH).all()
-    for contact in contacts:
-        db.session.delete(contact)
-    db.session.commit()
+    _delete_leads(contacts)
     flash(f"Removed {len(contacts)} lead{'s' if len(contacts) != 1 else ''} from To reach out.", "info")
     return redirect(url_for("leads.board"))
 
 
 @leads_bp.route("/<int:contact_id>/delete", methods=["POST"])
 def delete(contact_id):
-    """Remove a lead and its history."""
+    """Remove a lead and its history, and their company too if no one else is there."""
     contact = _lead_or_404(contact_id)
     name, company = contact.display_name, contact.company.name
-    db.session.delete(contact)
-    db.session.commit()
+    text = f"Removed {name} and {company}." if _delete_leads([contact]) else f"Removed {name} at {company}."
     if _wants_json():
-        return jsonify({"ok": True, "message": f"Removed {name}.", "gone": True})
-    flash(f"Removed {name} at {company}.", "info")
+        return jsonify({"ok": True, "message": text, "gone": True})
+    flash(text, "info")
     return redirect(url_for("leads.board"))

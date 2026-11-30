@@ -94,7 +94,7 @@ On a posting's page in Chrome on the Mac, click Ascend's toolbar button: the ope
 
 - Permissions: `activeTab` and `scripting` (it can read a page only when you click, only that tab) and `http://127.0.0.1:8000/*`. It runs on the Mac only.
 - On a click it collects the link, the page title, `og:title`, the site's name, headings, JobPosting data, any text you selected, and the page's text and HTML without its scripts and form fields, and sends them to Ascend, which keeps only the opening. It decides nothing itself: Ascend reads the page, so a fix for a site is Python with a test, and needs no extension reload.
-- The popup says what happened: "Saved Software Engineer II at Microsoft", with Open card and Undo; "Already on the board, in Applied", with Open card; or, when the company or role can't be read, a form with what was found, to finish and save. If Ascend isn't running, it says so.
+- The popup says what happened: "Saved Software Engineer II at Microsoft", with Open card and Undo; "Already in Applications, under Applied", with Open card; or, when the company or role can't be read, a form with what was found, to finish and save. If Ascend isn't running, it says so.
 - On LinkedIn it reads nothing: LinkedIn bans extensions that scrape or copy its pages and may restrict the account. The popup asks you to open the company's own posting, or paste the details into the form.
 
 **Ascend's side:**
@@ -107,7 +107,7 @@ On a posting's page in Chrome on the Mac, click Ascend's toolbar button: the ope
   - Description: text you selected before clicking; else #107's reader: the job site's official feed, found from the link (Ascend asks the job site for that job; nothing about you is sent), then the page's text as sent by the extension, and nothing if neither passes its quality check. Never JobPosting's: Microsoft's stops partway (2,250 and 1,295 characters on two postings, one ending mid-list) and Meta's keeps responsibilities and qualifications in separate fields. No AI model. The popup shows the description's length and first words, and offers a box to paste it when there's none.
   - A feed's role, location and date are used when there is one. Its company isn't: it's often only the name in the link.
   - JobPosting data is used only when its title is on the page: sites that change jobs without reloading leave the last job's behind.
-- The same opening is one card, whichever way it came in. `board.add_opening` compares links cleaned up: no `www.`, `#...`, trailing slash or tracking (`utm_*`, `gh_src`, ...), and no query at all when the path already has the job's number. Duet's import gains this too. If the card exists, its blank description, location and date are filled in, nothing is overwritten, and its stage stays.
+- The same opening is one card, whichever way it came in. `board.add_opening` compares links cleaned up: no `www.`, `#...`, trailing slash or tracking (`utm_*`, `gh_src`, ...), and no query at all when the path already has the job's number. Discover (Duet's openings, #112) and LeadPursuit's + DreamList (#131) match links the same way. An opening waiting in Discover is kept by the click, and Undo puts it back. If the card exists, its blank description, location and date are filled in, nothing is overwritten, and its stage stays.
 - AutoApply's role rules don't apply: clicking is your choice, as with Add an opening.
 - A company that isn't on the target list is still saved. The popup says AutoApply may apply there too, with an "Add to target companies" button.
 
@@ -153,7 +153,7 @@ resume-tailor becomes TailorKit, with two tabs: **Resume** (today's tailoring ap
 | Tab | Does | Built from |
 | --- | --- | --- |
 | Resume | Base resume, tailoring, one-page PDF and .docx, revisions, history | Today's resume-tailor pages, moved under `/resume` inside the app |
-| Reachout | A LinkedIn note or email for one person about one role, copy-ready | New: `prompts/reachout.md`, a `ReachoutDraft` schema, and the same `services/llm.py` helper |
+| Reachout | A LinkedIn note or email for one person about one role, copy-ready | New: a prompt per channel (`prompts/reachout_linkedin.md`, `prompts/reachout_email.md`, one `reachout.md` until #75) and their message templates in `prompts/templates/`, a `ReachoutDraft` schema, and the same `services/llm.py` helper |
 
 **Rename to TailorKit:** Phase 1 does this when it moves resume-tailor into `apps/tailorkit`, and the one launchd script replaces `./resumetailor`. The Resume tab keeps working at `/resume`. TailorKit is also where DreamList cards send you for "Tailor resume", and LeadPursuit leads for "Write reachout".
 
@@ -162,7 +162,7 @@ resume-tailor becomes TailorKit, with two tabs: **Resume** (today's tailoring ap
 1. Add a top-level tab bar to `templates/base.html`: Resume, which holds today's pages, and Reachout.
 2. Read the Instagram prompt line by line; drop anything that invents experience or tells the model to ignore rules. Save it as `prompts/reachout.md`. Prompts there are re-read on every call, and git keeps each version.
 3. Add a `ReachoutDraft` model to `services/schema.py` (subject, body, word count, facts used), called through `services/llm.py`.
-4. The Reachout tab takes a job (pick a past tailoring run, or paste a description), plus recipient name, title, channel (LinkedIn note or email) and tone. Runs save next to resume runs in `instance/outputs/`, so a job's resume and messages stay together.
+4. The Reachout tab takes a job (pick a past tailoring run, or paste a description), plus recipient name, title, channel (LinkedIn note or email) and message (quick chat or referral; a tone until #75). Runs save next to resume runs in `instance/outputs/`, so a job's resume and messages stay together.
 5. After sending by hand, log it in LeadPursuit with "You messaged them" and note the prompt's commit id. Reply rates per prompt version then come straight from `lead_activities`.
 
 **Upgrade while there:** `llm.py` asks Azure for `json_object` mode, then validates and repairs. Azure supports strict [structured outputs](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/structured-outputs) with a JSON schema, which removes the repair round-trip.

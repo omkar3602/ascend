@@ -5,7 +5,7 @@ Part of [Ascend](../../README.md): its pages are under `/autoapply`, and setup, 
 It pulls new-grad job listings, lets you swipe through them, and applies through Tsenta: the jobs you
 pick, and (while **Apply for real** is on) the ones an hourly run finds and passes through its rules.
 
-https://github.com/user-attachments/assets/d7d61dc3-e2db-4225-a2be-a13617d25e09
+<img src="../../docs/images/swipe.gif" width="300" alt="Swiping a job left to pass and right to apply">
 
 **Stack:** Python · Flask · SQLAlchemy · Playwright · Tsenta's MCP server
 
@@ -94,11 +94,15 @@ override for quick tests. The automated tests run against fake servers and never
 
 ### The hourly run
 
-`automation/auto_apply_schedule.py` is the clock (hourly, 6am-11pm New York, every day; a run missed while
+`automation/auto_apply_schedule.py` is the clock (hourly, 6am-11pm New York, Monday to Friday; a run missed while
 the Mac slept happens late, never not at all) and `automation/auto_apply_run.py` is one pass: every source's postings newest first (best match breaks ties); the rules in `automation/filters.py`; at most 10
 applications per run and 60 per day; never twice to the same job, and at most one application per company per New York day; one push per run. Two passes can't
 overlap (a lock shared with the manual tool). Every candidate and why it passed or was skipped is kept
 for 14 days at **/autoapply/history/auto/runs**. A manual pass: `.venv/bin/python apps/autoapply/tools/auto_apply_run.py`.
+
+Every 5 minutes, at any hour, the worker also re-reads the applications that need you or are still being sent, so one
+answered in Tsenta leaves **Needs you**; a run's page and totals show where its applications stand now. It only
+reads, and makes no call while nothing is waiting.
 
 Live or dry run is **Apply for real** in the suite's Settings (`/settings`, kept in `instance/settings.json`),
 read on every run, so it changes with no restart; Settings and Today show it. While it's off, the hourly pass
@@ -109,7 +113,7 @@ sending of the jobs you pick each have their own switch there too.
 
 AutoApply pushes after each hourly run, and once when the daily cap is reached.
 Since Phase 7 (#79) it has no reminder of its own: the suite sends
-one push at 10 AM New York time with what's waiting across the apps, jobs to
+one push at 10 AM New York time, Monday to Friday, with what's waiting across the apps, jobs to
 swipe included (`today/__init__.py`, the "10 AM daily summary" switch in
 Settings). The bell is on the Settings page (hidden on `localhost`, where
 the service worker doesn't register). Tapping it asks for notification permission and subscribes;

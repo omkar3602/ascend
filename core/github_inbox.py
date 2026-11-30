@@ -4,7 +4,7 @@ Duet can't reach the Mac, but the Mac can reach GitHub: Duet saves each day's
 file to a private repo, and the worker reads it with a fine-grained,
 read-only token. LEADS_INBOX_REPO and LEADS_INBOX_TOKEN in .env (the same pair
 LeadPursuit's leads inbox uses) turn it on; LEADS_INBOX_AT (HH:MM, New York
-time, 9:55 by default, so the 10 AM summary counts what came in) is when the daily check runs. The one GitHub reader
+time, 9:55 by default, so the 10 AM summary counts what came in) is when the check runs, Monday to Friday (#109). The one GitHub reader
 for both inboxes (#81): LeadPursuit reads leads/, DreamList reads openings/,
 and neither imports the other.
 """

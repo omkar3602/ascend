@@ -6,7 +6,8 @@ import pathlib
 import pytest
 
 from app import create_app
-from apps.dreamlist import board, imports, page_reader
+from apps.dreamlist import board, discover, imports, page_reader
+from apps.dreamlist.models import DiscoveredOpening
 from core import companies, job_feeds
 from core.db import db
 from core.models import Application, Company, JobPosting, ResumeVersion
@@ -73,11 +74,53 @@ def test_a_second_click_or_duet_adds_nothing(client):
     again = clip(client, page("https://www.careers.stripe.com/jobs/7654321/?gh_src=x#apply")).get_json()
     assert again["status"] == "already" and again["undo"] is None and len(cards()) == 1
     report = imports.import_openings("d.csv", b'company,role,location,link\nStripe,Software Engineer,"New York, NY",https://careers.stripe.com/jobs/7654321?ref=duet\n')
-    assert report.already and report.added == [] and len(cards()) == 1
+    assert report.already and report.added == [] and len(cards()) == 1 and discover.pending_count() == 0
+
+
+def duet(link=b"https://careers.stripe.com/jobs/7654321?ref=duet", title=b"Software Engineer II"):
+    report = imports.import_openings("d.csv", b'company,role,location,link\nStripe,' + title + b',"New York, NY",' + link + b'\n')
+    db.session.commit()
+    return report
+
+
+def test_clicking_on_an_opening_waiting_in_discover_keeps_it(client):
+    assert duet().added and discover.pending_count() == 1
+    reply = clip(client).get_json()
+    row = DiscoveredOpening.query.one()
+    assert reply["status"] == "saved" and row.status == "kept" and row.application_id == reply["card"]["id"]
+    assert discover.pending_count() == 0 and cards()[0].posting.location == "New York, NY" and "2+ years" in cards()[0].posting.description
+    assert duet(b"https://careers.stripe.com/jobs/7654321?utm_source=z").already and discover.pending_count() == 0
+    assert client.post("/dreamlist/clip/undo", json={"undo": reply["undo"]}, headers=EXTENSION).get_json()["ok"]
+    assert not cards() and row.status == "pending" and row.application_id is None and discover.pending_count() == 1
+
+
+def test_discover_lists_one_opening_once_however_its_link_is_written(client):
+    assert duet().added and duet(b"https://www.careers.stripe.com/jobs/7654321/").already
+    assert DiscoveredOpening.query.count() == 1
+
+
+def test_a_dismissed_opening_you_click_on_is_saved_and_undo_dismisses_it_again(client):
+    duet()
+    row = DiscoveredOpening.query.one()
+    discover.dismiss(row)
+    db.session.commit()
+    undo = clip(client).get_json()["undo"]
+    assert len(cards()) == 1 and row.status == "kept"
+    client.post("/dreamlist/clip/undo", json={"undo": undo}, headers=EXTENSION)
+    assert not cards() and row.status == "dismissed"
+
+
+def test_leadpursuit_sees_the_card_however_the_link_is_written(client):
+    clip(client)
+    stripe = companies.find("Stripe").id
+    assert board.finder([stripe])(stripe, "x", "https://careers.stripe.com/jobs/7654321?gh_src=1").id == cards()[0].id
+    assert board.finder([stripe])(stripe, "Backend Engineer", "https://careers.stripe.com/jobs/9999999") is None
 
 
 def test_clicking_on_a_card_from_duet_fills_in_its_blanks_and_nothing_else(client):
-    imports.import_openings("d.csv", b'company,role,location,link\nStripe,Software Engineer II,"New York, NY",https://careers.stripe.com/jobs/7654321\n')
+    duet()
+    discover.keep(DiscoveredOpening.query.one())
+    db.session.commit()
     card, = cards()
     board.mark_applied(card)
     db.session.commit()

@@ -7,13 +7,14 @@
 JSON, and only from an extension: a website's script can send a request here,
 but not with an extension's origin, so no page you visit can add cards.
 """
+from datetime import datetime
 from urllib.parse import urlsplit
 
 from flask import Blueprint, abort, current_app, jsonify, request, url_for
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from apps.dreamlist import board, imports, page_reader
-from apps.dreamlist.models import STAGE_LABELS
+from apps.dreamlist import board, discover, imports, page_reader
+from apps.dreamlist.models import OPENING_KEPT, OPENING_PENDING, STAGE_LABELS, DiscoveredOpening
 from core.db import db
 from core.models import CHANNEL_MANUAL, Application
 
@@ -62,9 +63,20 @@ def clip():
         return jsonify({"status": "form", "why": opening.why_not, "opening": {
             "url": opening.url, "company": opening.company, "title": opening.title, "location": opening.location, "description": opening.description}})
 
+    # Waiting in Discover (#112): a click is its Keep, so it doesn't stay there too.
+    waiting = discover.listed(opening.url)
+    if waiting is not None:
+        opening.location, opening.posted_at = opening.location or waiting.location or "", opening.posted_at or waiting.posted_at
     had = board.find_posting(opening.url)
     blank = [n for n in ("location", "description", "posted_at") if had is not None and not getattr(had, n)]
     card, created = board.add_opening(opening.company, opening.title, opening.url, opening.location, opening.description, opening.posted_at)
+    db.session.flush()
+    was = None
+    if waiting is not None and waiting.status != OPENING_KEPT:
+        was = [waiting.id, waiting.status]
+        waiting.status, waiting.decided_at, waiting.application_id = OPENING_KEPT, datetime.utcnow(), card.id
+    elif waiting is not None:
+        waiting.application_id = card.id
     db.session.commit()
     text = card.posting.description or ""
     company = card.posting.company
@@ -74,7 +86,7 @@ def clip():
         "filled": [n for n in blank if getattr(card.posting, n)] if not created else [],
         "description": {"length": len(text), "start": " ".join(text.split())[:140], "source": opening.source if created or "description" in blank else ""},
         "off_target": bool(company) and not company.is_target,
-        "undo": _signer().dumps(card.id) if created else None,
+        "undo": _signer().dumps([card.id, was]) if created else None,
     })
 
 
@@ -82,8 +94,8 @@ def clip():
 def undo():
     """Only the card that click made, and only while nothing has been done with it."""
     try:
-        card_id = _signer().loads(str(_body().get("undo") or ""), max_age=UNDO_FOR_S)
-    except BadSignature:
+        card_id, was = _signer().loads(str(_body().get("undo") or ""), max_age=UNDO_FOR_S)
+    except (BadSignature, TypeError, ValueError):
         return jsonify({"ok": False, "message": "Too late to undo. Remove it on its card."}), 400
     card = db.session.get(Application, card_id)
     if card is None:
@@ -91,6 +103,12 @@ def undo():
     if card.channel != CHANNEL_MANUAL or card.status != "saved" or len(card.activities) > 1 or board.resumes(card):
         return jsonify({"ok": False, "message": "The card has changed since. Remove it on its card."}), 409
     board.delete(card)
+    if was:      # back to where it was in Discover
+        opening = db.session.get(DiscoveredOpening, was[0])
+        if opening is not None and opening.application_id in (None, card_id):
+            opening.status, opening.application_id = was[1], None
+            if was[1] == OPENING_PENDING:
+                opening.decided_at = None
     db.session.commit()
     return jsonify({"ok": True})
 

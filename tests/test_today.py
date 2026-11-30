@@ -147,7 +147,9 @@ def test_dry_run_is_flagged_on_the_autoapply_card(client, monkeypatch):
     ((2026, 11, 26, 18, 0), (2026, 11, 26, 19)),   # a slot that just fired isn't "next"
     ((2026, 11, 26, 23, 30), (2026, 11, 27, 6)),   # after 11 PM: 6 AM tomorrow
     ((2026, 11, 27, 5, 10), (2026, 11, 27, 6)),    # before 6 AM: 6 AM today
-    ((2026, 11, 1, 0, 30), (2026, 11, 1, 6)),      # across the end of daylight saving time
+    ((2026, 11, 27, 23, 30), (2026, 11, 30, 6)),   # Friday night: Monday (#109)
+    ((2026, 11, 28, 12, 0), (2026, 11, 30, 6)),    # Saturday: Monday
+    ((2026, 10, 30, 23, 30), (2026, 11, 2, 6)),    # across the end of daylight saving time, over a weekend
 ])
 def test_next_run_is_the_next_scheduled_slot(now, expected):
     assert next_run_utc(_ny_to_utc(*now)) == _ny_to_utc(*expected)
@@ -167,7 +169,7 @@ def test_dreamlist_is_the_board_since_red_2(client):
     resp = client.get("/dreamlist/")
     assert resp.status_code == 200
     html = resp.get_data(as_text=True)
-    assert "Applied by hand" in html and "Coming soon" not in html and 'href="/dreamlist/" aria-current="page"' in html
+    assert "<h1>Applications</h1>" in html and "Applied by hand" not in html and "Coming soon" not in html and 'href="/dreamlist/" aria-current="page"' in html
     assert "0 roles to apply to" in client.get("/").get_data(as_text=True)
 
 

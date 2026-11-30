@@ -1,5 +1,6 @@
 {# One lead: details, stage, and history. In the board's drawer
    (in_drawer) the forms post with fetch and the pane reloads in place. #}
+{% from "leadpursuit/_dreamlist.html" import dreamlist with context %}
 <article class="lead-pane" data-pane-url="{{ url_for('leads.pane', contact_id=c.id) }}">
   <header class="pane-header">
     <div class="pane-to">
@@ -56,6 +57,7 @@
       <li>
         {% if role.url %}<a href="{{ role.url }}" target="_blank" rel="noopener">{{ role.title }} ↗</a>{% else %}{{ role.title }}{% endif %}
         <div class="muted small">{{ 'added by you' if role.is_manual else (role.board_label or 'imported') }}{% if not role.url %} · no link{% endif %}</div>
+        {{ dreamlist(role, dreamlist_states.get(role.id), url_for('leads.lead', contact_id=c.id)) }}
       </li>
       {% endfor %}
     </ul>

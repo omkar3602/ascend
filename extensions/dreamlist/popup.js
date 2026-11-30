@@ -60,12 +60,12 @@ function saved(data) {
       })));
   }
   const undo = data.undo && button("Undo", async () => {
-    try { await ask("/dreamlist/clip/undo", { undo: data.undo }); show(el("h1", { textContent: "Removed" }), el("p", { textContent: `${card.title} at ${card.company} is off the board.` })); }
+    try { await ask("/dreamlist/clip/undo", { undo: data.undo }); show(el("h1", { textContent: "Removed" }), el("p", { textContent: `${card.title} at ${card.company} is out of Applications.` })); }
     catch (err) { say(err); }
   });
 
   show(
-    el("p", { className: "small", textContent: isNew ? "Saved under To apply" : `Already on the board, in ${card.stage}` }),
+    el("p", { className: "small", textContent: isNew ? "Saved under To apply" : `Already in Applications, under ${card.stage}` }),
     el("h1", { textContent: card.title }), el("p", { textContent: card.company }),
     filled.length ? el("p", { className: "small", textContent: `Added its ${filled.join(", ")}.` }) : null,
     description.length

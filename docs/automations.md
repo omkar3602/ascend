@@ -26,11 +26,12 @@ All of these run in the worker (`com.ascend.worker`). Each clock checks every mi
 
 | Automation | When | What it does | Notifies you | Off switch | Verdict |
 |---|---|---|---|---|---|
-| **AutoApply: hourly apply run** | Every hour, 6 AM to 11 PM, every day (18 a day) | Scrapes Simplify and JobRight (only when applying for real), reads Tsenta's feed, updates earlier applications from Tsenta, runs the rules, applies (or only reports, in dry run), deletes decisions older than 14 days. Up to 10 applications a run, 60 a day, one per company a day | After every run, and once when the daily cap is reached | Settings: Hourly apply run; Hourly run applies for real | Keep; no scraping in dry run |
-| **LeadPursuit: Duet's leads** | 9:55 AM | Imports new files from the inbox repo's `leads/` into Discover | Only for a file it can't read | Settings: Duet's leads at 9:55 AM | Keep |
-| **DreamList: Duet's openings** | 9:55 AM | Imports new files from `openings/` under To apply | Only for a file it can't read | Settings: Duet's openings at 9:55 AM | Keep |
-| **Today: daily summary** | 10 AM | Checks both inboxes again, then sends one push of what's waiting in the apps; nothing if nothing is waiting | Once a day at most | Settings: 10 AM daily summary | Keep |
-| **LeadPursuit: dismissed cleanup** | Midnight | Deletes leads dismissed the day before, for good | No | None | Keep |
+| **AutoApply: hourly apply run** | Monday to Friday, every hour, 6 AM to 11 PM (18 a day) | Scrapes Simplify and JobRight (only when applying for real), reads Tsenta's feed, updates earlier applications from Tsenta, runs the rules, applies (or only reports, in dry run), deletes decisions older than 14 days. Up to 10 applications a run, 60 a day, one per company a day | After every run, and once when the daily cap is reached | Settings: Hourly apply run; Hourly run applies for real | Keep; no scraping in dry run |
+| **AutoApply: answers given in Tsenta** (added Nov 30, #129) | Every 5 minutes, any day, only while an application needs you or is still being sent | Re-reads those applications from Tsenta, so one you answer there leaves Needs you. Reads only; no call when nothing is waiting | No | None | Keep |
+| **LeadPursuit: Duet's leads** | Monday to Friday, 9:55 AM | Imports new files from the inbox repo's `leads/` into Discover | Only for a file it can't read | Settings: Duet's leads at 9:55 AM | Keep |
+| **DreamList: Duet's openings** | Monday to Friday, 9:55 AM | Imports new files from `openings/` into Discover | Only for a file it can't read | Settings: Duet's openings at 9:55 AM | Keep |
+| **Today: daily summary** | Monday to Friday, 10 AM | Checks both inboxes again, then sends one push of what's waiting in the apps; nothing if nothing is waiting | Once a day at most | Settings: 10 AM daily summary | Keep |
+| **LeadPursuit: dismissed cleanup** | Every day, midnight | Deletes leads dismissed the day before, for good | No | None | Keep |
 
 `LEADS_INBOX_AT` in `.env` moves the 9:55 checks. The other times are in the code.
 
@@ -72,3 +73,4 @@ There is no cron job, no timed launchd agent and no scheduled GitHub workflow fo
 - Leads inbox: every hour to once a day (#41).
 - AutoApply's 11 AM and LeadPursuit's 9 AM reminders: one 10 AM summary (#79).
 - "New items" pushes from both inboxes: counted in that summary instead (#79).
+- AutoApply's hourly run and both inbox checks: every day to Monday to Friday (#109).

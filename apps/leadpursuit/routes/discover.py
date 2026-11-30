@@ -35,7 +35,7 @@ def index():
     if not days:
         return render_template("leadpursuit/discover/index.html", days=[], day=None, candidates=[], **page)
     day = discover.parse_day(request.args.get("day"), default=days[0][0])
-    candidates = Candidate.query.filter(Candidate.day == day).order_by(Candidate.id).all()
+    candidates = discover.candidates(day)
     return render_template("leadpursuit/discover/index.html", days=days, day=day, candidates=candidates, **page)
 
 

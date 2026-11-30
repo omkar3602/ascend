@@ -8,6 +8,7 @@ from datetime import date
 from openpyxl import Workbook
 
 from apps.leadpursuit.models import Candidate, Company, Contact, DiscoveryRun, JobOpening, SearchRun
+from apps.leadpursuit.services.dedupe import merge_companies
 
 
 def row(company, name="", email="", linkedin="", url="", title="", person_title=""):
@@ -173,7 +174,7 @@ def test_selected_actions_need_a_tick(client, app):
 
 def test_empty_discover_and_the_nav(client, app):
     page = client.get("/leadpursuit/discover").get_data(as_text=True)
-    assert "No leads yet" in page and 'class="dv-import" id="import" open' in page   # the panel starts open
+    assert "Nothing to review" in page and 'class="dv-import" id="import" open' in page   # the panel starts open
     assert 'href="/leadpursuit/discover"' in client.get("/leadpursuit").get_data(as_text=True)
 
 
@@ -196,7 +197,33 @@ def test_dismissed_leads_are_deleted_after_the_day_they_were_dismissed(client, a
     assert discover.delete_dismissed(midnight) == 1
     assert sorted(c.company for c in Candidate.query) == ["Stripe", "Versana"]
     assert discover.delete_dismissed(midnight) == 0             # nothing left from before
-    assert "Dismissed leads are deleted at midnight." in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+    assert "Kept and dismissed leads leave this page at midnight." in client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+
+
+def test_kept_leads_leave_discover_at_midnight(client, app):
+    """#121: shown for the rest of the day they were kept, then off the page; still on the board,
+    and not listed again if that day's file is imported again."""
+    from datetime import timedelta
+    from apps.leadpursuit.db import db
+    from apps.leadpursuit.services import discover
+
+    confirm(client, [VERSANA, COVA], day="2026-11-26")
+    versana = Candidate.query.filter_by(company="Versana").one()
+    decide(client, f"keep:{versana.id}")
+    just_before = discover.start_of_today() - timedelta(seconds=1)
+    page = lambda: client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+    Candidate.query.filter_by(id=versana.id).update({"decided_at": discover.start_of_today()}); db.session.commit()
+    assert "Versana" in page() and discover.days() == [(date(2026, 11, 26), 2, 1)]            # kept today
+    Candidate.query.filter_by(id=versana.id).update({"decided_at": just_before}); db.session.commit()
+    assert "Versana" not in page() and "Cova" in page() and discover.days() == [(date(2026, 11, 26), 1, 1)]
+    assert "David Kamp" in client.get("/leadpursuit").get_data(as_text=True)
+    assert discover.delete_dismissed(discover.start_of_today()) == 0 and Candidate.query.count() == 2   # hidden, not deleted
+    confirm(client, [VERSANA], day="2026-11-26")
+    assert Candidate.query.count() == 2 and discover.pending_count() == 1
+
+    decide(client, f"keep:{Candidate.query.filter_by(company='Cova').one().id}")
+    Candidate.query.update({"decided_at": just_before}); db.session.commit()
+    assert discover.days() == [] and "Nothing to review" in client.get("/leadpursuit/discover").get_data(as_text=True)
 
 
 def test_the_nightly_cleanup_runs_in_the_worker(app, monkeypatch, tmp_path):
@@ -250,3 +277,32 @@ def test_linkedin_shows_beside_an_email(client, app):
     for path in ("/leadpursuit", f"/leadpursuit/companies/{contact.company_id}"):
         html = client.get(path).get_data(as_text=True)
         assert f'class="tag tag-via" href="{SEARCH}"' in html and ">Email<" in html, path
+
+
+def test_a_lead_kept_from_discover_can_be_deleted(client, app):
+    """#119: the Discover row stays Kept, and offers the company instead of the lead."""
+    confirm(client, [VERSANA], day="2026-11-26")
+    decide(client, f"keep:{Candidate.query.one().id}")
+    contact_id = Contact.query.one().id
+    assert client.post(f"/leadpursuit/{contact_id}/delete").status_code == 302
+    versana = Candidate.query.one()
+    assert Contact.query.count() == 0 and (versana.status, versana.contact_id) == ("kept", None)
+    page = client.get("/leadpursuit/discover?day=2026-11-26").get_data(as_text=True)
+    assert "Open company" in page and "Open lead" not in page
+
+
+def test_clearing_to_reach_out_includes_leads_kept_from_discover(client, app):
+    confirm(client, [VERSANA, COVA], day="2026-11-26")
+    decide(client, "keep-selected", [c.id for c in Candidate.query])
+    assert Contact.query.count() == 2 and client.post("/leadpursuit/clear-reach").status_code == 302
+    assert Contact.query.count() == 0 and [(c.status, c.contact_id) for c in Candidate.query] == [("kept", None)] * 2
+
+
+def test_merging_companies_moves_a_duplicate_leads_discover_row(client, app):
+    confirm(client, [VERSANA, row("Versana Payments", "David Kamp", "dkamp@versana.io")], day="2026-11-26")
+    for name in ("Versana", "Versana Payments"):
+        decide(client, f"keep:{Candidate.query.filter_by(company=name).one().id}")
+    target, source = (Company.query.filter_by(name=name).one() for name in ("Versana", "Versana Payments"))
+    merge_companies(source.id, target.id)
+    kept = Contact.query.one()
+    assert {(c.contact_id, c.company_id) for c in Candidate.query} == {(kept.id, kept.company_id)}

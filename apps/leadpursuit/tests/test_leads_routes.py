@@ -312,3 +312,36 @@ def test_the_lead_shows_the_companys_openings_above_history(client, app):
         assert 'href="https://acme.com/j/1"' in body and "Data Scientist ↗" in body and "AI Engineer" in body and "no link" in body
     other = _lead("Solo", email="s@x.com", company="Solo")
     assert "No openings for Solo yet" in client.get(f"/leadpursuit/{other.id}").get_data(as_text=True)
+
+
+def test_deleting_the_last_lead_removes_their_company(client, app):
+    """#117: from any column, so a company card never appears in To reach out in their place."""
+    a, b = _lead("Ann One", email="a@x.com", company="Acme"), _lead("Bo Two", email="b@x.com", company="Acme", stage="contacted")
+    client.post(f"/leadpursuit/{a.id}/delete")
+    assert Company.query.one().on_leads_board                                  # Bo is still there
+    assert client.post(f"/leadpursuit/{b.id}/delete", headers=FETCH).get_json()["message"] == "Removed Bo Two and Acme."
+    assert Company.query.count() == 0 and "Acme" not in client.get("/leadpursuit/board-fragment").get_data(as_text=True)
+
+
+def test_clear_all_removes_the_companies_it_empties_only(client, app):
+    _lead("Ann One", email="a@x.com", company="Gone")
+    _lead("Bo Two", email="b@x.com", company="Busy"); _lead("Cy Three", email="c@x.com", company="Busy", stage="contacted")
+    db.session.add(Company(name="Lone", normalized_name="lone", on_leads_board=True)); db.session.commit()   # added without a person
+    client.post("/leadpursuit/clear-reach")
+    assert {c.name for c in Company.query} == {"Busy", "Lone"}
+
+
+def test_a_company_the_suite_still_needs_only_leaves_the_board(client, app):
+    from apps.leadpursuit.models import JobOpening
+    from core.models import ResumeVersion
+    target, tailored = _lead("Ann One", email="a@x.com", company="Target"), _lead("Bo Two", email="b@x.com", company="Tailored")
+    target.company.is_target = True          # on DreamList's target list, so AutoApply never applies there
+    role = JobOpening(company_id=tailored.company_id, source="import", title="Data Scientist")
+    db.session.add(role); db.session.flush()
+    db.session.add(ResumeVersion(run_id="20261129-090000-abcd", posting_id=role.id)); db.session.commit()
+    for lead in (target, tailored):
+        assert client.post(f"/leadpursuit/{lead.id}/delete").status_code == 302
+    assert {(c.name, c.is_target, c.on_leads_board) for c in Company.query} == {("Target", True, False), ("Tailored", False, False)}
+    assert JobOpening.query.one().title == "Data Scientist"
+    html = client.get("/leadpursuit/board-fragment").get_data(as_text=True)
+    assert "Target" not in html and "Tailored" not in html

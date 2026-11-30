@@ -575,13 +575,16 @@ class TsentaClient:
             args["query"] = query
         return self._call("list-applications", args)
 
-    def application_rows(self, pages=5):
-        """Tsenta's own most recent application rows (100 per page), newest first."""
+    def application_rows(self, pages=5, until=()):
+        """Tsenta's own most recent application rows (100 per page), newest first. With `until`
+        (application ids), stops at the page that has the last of them."""
         rows = []
+        wanted = set(until)
         for page in range(1, pages + 1):
             batch = self.list_applications(limit=100, page=page).get("applications") or []
             rows += batch
-            if len(batch) < 100:
+            wanted -= {r.get("applicationId") for r in batch}
+            if len(batch) < 100 or (until and not wanted):
                 break
         return rows
 

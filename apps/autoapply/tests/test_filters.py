@@ -147,10 +147,17 @@ def test_recency_with_nothing_is_unverifiable():
     ("https://apply.careers.microsoft.com/careers/job/1", True), ("https://www.dice.com/job-detail/abc", True),
     ("https://careers.microsoft.com/us/en/job/1", False),      # only the apply. host is blocked
     ("https://jobs.lever.co/acme/1", False), ("https://notlinkedin.com/x", False), ("https://boards.greenhouse.io/linkedinstuff/jobs/1", False),
+    ("https://www.indeed.com/viewjob?jk=1", True), ("https://smartapply.indeed.com/x", True),
+    ("https://careers-indeed.icims.com/jobs/1", False), ("https://notindeed.com/x", False),
     ("", False),
 ])
 def test_blocked_domain(url, skip):
     assert bool(f.rule_blocked_domain(cand(url=url))) is skip
+
+
+def test_blocked_domain_says_why():
+    assert "can't submit" in f.rule_blocked_domain(cand(url="https://www.linkedin.com/jobs/view/1"))
+    assert f.rule_blocked_domain(cand(url="https://www.indeed.com/viewjob?jk=1")) == "blocked domain indeed.com (its openings aren't relevant)"
 
 
 # ------------------------------------------------------------------ never-apply list
