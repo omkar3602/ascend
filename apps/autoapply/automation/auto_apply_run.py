@@ -340,7 +340,11 @@ def reconcile(client, now=None):
     ).all()
     if not tracked and not untracked:
         return 0
-    rows = client.application_rows(pages=5)
+    return _update_from(client.application_rows(pages=5), tracked + untracked)
+
+
+def _update_from(rows, jobs):
+    """Bring these jobs up to date with Tsenta's rows. Returns how many changed."""
     by_id = {r.get("applicationId"): r for r in rows}
     by_url = {}
     for r in rows:
@@ -348,13 +352,13 @@ def reconcile(client, now=None):
         if key:
             by_url.setdefault(key, r)                      # newest first, so the latest attempt wins
     changed = 0
-    for job in tracked + untracked:
+    for job in jobs:
         row = by_id.get(job.tsenta_application_id) if job.tsenta_application_id else by_url.get(filters.normalize_url(job.job_url))
         if row is None:
             continue
         outcome = tsenta_mcp.outcome_from_row(row)
-        if outcome.kind == "pending" and job.tsenta_application_id:
-            continue
+        if outcome.kind == "pending" and job.tsenta_application_id and job.status != "needs_review":
+            continue                                       # (one that needed you and is moving again is "Applying")
         job.tsenta_application_id = job.tsenta_application_id or outcome.application_id
         status = _status_for(outcome)
         message = _outcome_message(outcome)
@@ -364,6 +368,35 @@ def reconcile(client, now=None):
             job.status, job.status_message, job.status_changed_at = status, message, datetime.utcnow()
             changed += 1
     db.session.commit()
+    return changed
+
+
+WAITING_WINDOW_DAYS = 30                 # Tsenta's own window for a paused form
+
+
+def check_waiting(app, client_factory=None, lock=None, now=None):
+    """Between runs: re-read only the applications that wait on you or are still being sent, so one you
+    answer in Tsenta leaves "Needs you" within minutes (#129). Read-only on Tsenta, and no call at all
+    when nothing is waiting. Returns how many jobs changed."""
+    jobs = Job.query.filter(
+        Job.tsenta_application_id.isnot(None), Job.status.in_(("needs_review", "applying")),
+        Job.status_changed_at >= (now or datetime.utcnow()) - timedelta(days=WAITING_WINDOW_DAYS),
+    ).all()
+    if not jobs or (client_factory is None and not tsenta_mcp.is_configured()):
+        return 0
+    lock = lock or RunLock()
+    if not lock.acquire():                                 # a pass is running: it updates them itself
+        return 0
+    try:
+        with (client_factory or _default_client)(False) as client:
+            changed = _update_from(client.application_rows(until=[j.tsenta_application_id for j in jobs]), jobs)
+    except Exception:
+        db.session.rollback()
+        raise
+    finally:
+        lock.release()
+    if changed:
+        app.logger.info("[auto-apply] %s application(s) updated from Tsenta", changed)
     return changed
 
 

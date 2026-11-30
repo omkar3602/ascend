@@ -14,6 +14,9 @@ restart doesn't forget it - makes each (date, hour) slot fire exactly once.
 Two passes can't overlap: the run holds a lock (thread + file). If a slot comes due
 while the previous pass is still going, the slot is left unfired and retried on the
 next poll rather than lost.
+
+Between passes, at any hour, the same loop re-reads the applications waiting on you every
+CHECK_INTERVAL_S (#129). Being one loop, it never runs during a pass.
 """
 
 import threading
@@ -22,6 +25,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from apps.autoapply.automation import auto_apply_run, schedule_state
+from apps.autoapply.db import db
 
 STATE_KEY = "auto_apply_last_fired_slot"
 
@@ -29,6 +33,7 @@ SCHEDULE_TZ = ZoneInfo("America/New_York")
 SCHEDULE_DAYS = (0, 1, 2, 3, 4)                     # Monday=0 ... Friday=4 (#109)
 SCHEDULE_HOURS = tuple(range(6, 24))
 POLL_INTERVAL_S = 60
+CHECK_INTERVAL_S = 300
 
 # zapplyjobs and speedyapply were dropped from auto-apply on 2026-11-25 (still browsable in the
 # app). Their scrapers are untouched; only the scheduler stopped using them.
@@ -81,6 +86,19 @@ def tick(app, now=None):
     return run
 
 
+_last_check = None
+
+
+def check_tick(app, now=None):
+    """Re-read the applications waiting on you, at most every CHECK_INTERVAL_S. Returns how many changed."""
+    global _last_check
+    now = time.monotonic() if now is None else now
+    if _last_check is not None and now - _last_check < CHECK_INTERVAL_S:
+        return 0
+    _last_check = now                                    # first, so a failure also waits its turn
+    return auto_apply_run.check_waiting(app)
+
+
 def start_auto_apply_schedule(app):
     """Starts the background thread. Safe to call more than once."""
     global _auto_apply_started
@@ -96,6 +114,12 @@ def start_auto_apply_schedule(app):
                     tick(app)
                 except Exception:
                     app.logger.exception("[auto-apply schedule] run failed")
+                try:
+                    check_tick(app)
+                except Exception as exc:                 # Tsenta unreachable or signed out: the next check tries again
+                    app.logger.warning("[auto-apply schedule] couldn't re-read Tsenta: %s", exc)
+                finally:
+                    db.session.remove()                  # never hold rows read in this poll until the next
                 time.sleep(POLL_INTERVAL_S)
 
     threading.Thread(target=worker, daemon=True).start()

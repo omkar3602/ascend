@@ -1,5 +1,6 @@
 """The scheduler's pass end to end: a temporary database, a fake Tsenta client, no network."""
 import json
+import re
 import threading
 from datetime import datetime, timedelta, timezone
 
@@ -82,7 +83,8 @@ class FakeClient:
 
     rows = ()
 
-    def application_rows(self, pages=5):
+    def application_rows(self, pages=5, until=()):
+        self.rows_asked = list(until)
         return list(self.rows_list) if hasattr(self, "rows_list") else []
 
     def wait_for_outcomes(self, ids, timeout_s=0, **kw):
@@ -642,6 +644,115 @@ def test_jobs_tsenta_has_no_record_of_are_left_alone_and_old_ones_are_not_checke
     client.rows_list = [_row("app-o", "https://o.example/1", "FAILED", "nope")]
     assert run_mod.reconcile(client) == 0
     assert db.session.get(Job, fresh.id).status == "applied" and db.session.get(Job, old.id).status == "applied"
+
+
+def _needs_you_job(**kw):
+    job = Job(**{**dict(source="tsenta", external_id="ny", title="SWE", company="Acme", job_url="https://ny.example/1", status="needs_review", applied_via="auto",
+                        status_message="Tsenta: needs you", tsenta_application_id="app-ny", status_changed_at=datetime.utcnow()), **kw})
+    db.session.add(job)
+    db.session.commit()
+    return job
+
+
+def _check(app, status, message=""):
+    client = FakeClient(True)
+    client.rows_list = [_row("app-ny", "https://ny.example/1", status, message)]
+    made = []
+    changed = run_mod.check_waiting(app, client_factory=lambda allow: made.append(allow) or client)
+    return changed, made, client
+
+
+@pytest.mark.parametrize("tsenta,status", [("COMPLETED", "applied"), ("FAILED", "apply_failed"), ("SKIPPED", "apply_failed"), ("RUNNING", "applying")])
+def test_one_answered_in_tsenta_leaves_needs_you_between_runs(app, tsenta, status):
+    job = _needs_you_job()
+    changed, made, client = _check(app, tsenta)
+    assert changed == 1 and db.session.get(Job, job.id).status == status
+    assert made == [False] and client.rows_asked == ["app-ny"]               # a client that can't apply
+    assert run_mod.check_waiting(app, client_factory=lambda allow: client) == 0
+    assert _lock_is_free()
+
+
+def _lock_is_free():
+    lock = run_mod.RunLock()
+    if not lock.acquire():
+        return False
+    lock.release()
+    return True
+
+
+def test_one_still_waiting_in_tsenta_stays(app):
+    job = _needs_you_job(status_message="Tsenta: pending_submit_review")
+    assert _check(app, "PENDING_SUBMIT_REVIEW")[0] == 0 and db.session.get(Job, job.id).status == "needs_review"
+
+
+def test_nothing_waiting_means_no_call_to_tsenta(app):
+    _needs_you_job(status="applied")
+    _needs_you_job(external_id="old", tsenta_application_id="app-old", status_changed_at=datetime.utcnow() - timedelta(days=40))
+    _needs_you_job(external_id="none", tsenta_application_id=None, status="applying")
+    assert run_mod.check_waiting(app, client_factory=lambda allow: pytest.fail("called Tsenta")) == 0
+
+
+def test_the_check_leaves_a_running_pass_alone(app):
+    _needs_you_job()
+    lock = run_mod.RunLock()
+    assert lock.acquire()
+    try:
+        assert run_mod.check_waiting(app, client_factory=lambda allow: pytest.fail("called Tsenta")) == 0
+    finally:
+        lock.release()
+
+
+def test_a_failed_check_frees_the_lock(app):
+    _needs_you_job()
+
+    def broken(allow):
+        raise tm.TsentaError("down")
+    with pytest.raises(tm.TsentaError):
+        run_mod.check_waiting(app, client_factory=broken)
+    assert _lock_is_free()
+
+
+def test_the_check_runs_every_five_minutes_even_after_a_failure(app, monkeypatch):
+    calls = []
+
+    def check(a):
+        calls.append(1)
+        raise tm.TsentaError("down")
+    monkeypatch.setattr(sched, "_last_check", None)
+    monkeypatch.setattr(sched.auto_apply_run, "check_waiting", check)
+    for now in (1000.0, 1060.0, 1299.0, 1300.0):
+        try:
+            sched.check_tick(app, now)
+        except tm.TsentaError:
+            pass
+    assert len(calls) == 2
+
+
+def test_a_restart_does_not_fail_one_tsenta_already_has(app):
+    from apps.autoapply.automation import tasks
+    sent = _needs_you_job(status="applying")
+    unsure = _needs_you_job(external_id="u", tsenta_application_id=None, status="applying")
+    tasks._flag_orphaned_applying(app)
+    assert db.session.get(Job, sent.id).status == "applying" and db.session.get(Job, unsure.id).status == "apply_failed"
+
+
+def test_run_pages_show_where_an_application_stands_now(app):
+    run = AutoApplyRun(dry_run=False, status="done", applied=3, needs_you=2, failed=0)
+    db.session.add(run)
+    db.session.commit()
+    done = _needs_you_job(status="applied", status_message="Tsenta: sent")
+    waiting = _needs_you_job(external_id="w")
+    late = _needs_you_job(external_id="l", status="apply_failed", status_message="Tsenta: form rejected")
+    for job, action in ((done, "needs_you"), (waiting, "needs_you"), (late, "pending")):
+        db.session.add(AutoApplyDecision(run_id=run.id, verdict="pass", title="SWE", job_id=job.id, action=action, message=f"then {job.id}", company="Acme"))
+    db.session.commit()
+    page = app.test_client().get(f"/autoapply/history/auto/runs/{run.id}").data.decode()
+    assert "applied 3" in page and "failed 1, needs you 1" in page            # one answered (+1), one refused later (-1)
+    assert "Tsenta: sent" in page and f"then {done.id}<" not in page and f"then {waiting.id}<" in page and "form rejected" in page
+    listed = app.test_client().get("/autoapply/history/auto/runs").data.decode()
+    cells = re.findall(r"<td>(\d+)</td>", listed[listed.index("Recent runs"):])
+    assert cells[-3:] == ["3", "1", "1"]
+    assert {d.action for d in AutoApplyDecision.query} == {"needs_you", "pending"}   # what the caps count is untouched
 
 
 def test_old_decisions_are_pruned(app):
