@@ -59,7 +59,7 @@ call, so an edit takes effect on the next resume without a restart.
 | [`prompts/resume_tailor.md`](prompts/resume_tailor.md) | The main system prompt: what may change or be added, how to rework bullets, skills and bold, the one-page budget, and what to report back (every bullet and metric the base doesn't have is listed as "Added, not in your base") |
 | [`prompts/shorten.md`](prompts/shorten.md) | Trimming a draft that ran past one page |
 | [`prompts/extract.md`](prompts/extract.md) | Turning a base resume PDF's text into structured JSON, verbatim |
-| [`prompts/reachout_linkedin.md`](prompts/reachout_linkedin.md) | The Reachout tab's LinkedIn notes: how to fill in a template's blanks |
+| [`prompts/reachout_linkedin.md`](prompts/reachout_linkedin.md) | The Reachout tab's LinkedIn notes: how to fill in a template's blanks, and how far your instructions for one message may change it |
 | [`prompts/templates/`](prompts/templates/) | The messages themselves: a quick chat (the default) and a referral, each for LinkedIn and email. `{my_name}` and `{booking_link}` come from Settings |
 | [`prompts/reachout_email.md`](prompts/reachout_email.md) | The Reachout tab's emails: the same, for an email template |
 

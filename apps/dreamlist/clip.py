@@ -43,7 +43,7 @@ def _body():
 
 def _card_json(card):
     stage = board.stage_of(card.status)
-    return {"id": card.id, "title": card.posting.title, "company": card.posting.company_name, "stage": STAGE_LABELS[stage],
+    return {"id": card.id, "title": card.posting.title, "company": card.posting.company_label, "stage": STAGE_LABELS[stage],
             "url": url_for("dreamlist.card", card_id=card.id), "description": len(card.posting.description or "")}
 
 
@@ -80,7 +80,7 @@ def read():
     return jsonify({
         "why": opening.why_not if card is None else [],
         "opening": {
-            "company": (has and has.company_name) or opening.company,
+            "company": (has and has.company_label) or opening.company,
             "title": (has and has.title) or opening.title,
             "location": (has and has.location) or opening.location or (waiting and waiting.location) or "",
             "posted_at": posted_at.strftime("%Y-%m-%d") if posted_at else "",
@@ -169,8 +169,8 @@ def undo():
 def target():
     """"Add to target companies" for the company of a card on the board."""
     card = db.session.get(Application, _body().get("card") if isinstance(_body().get("card"), int) else 0)
-    if card is None or card.channel != CHANNEL_MANUAL or not card.posting.company_name:
+    if card is None or card.channel != CHANNEL_MANUAL or not card.posting.company_label:
         return jsonify({"ok": False, "message": "That card is gone."}), 404
-    company = imports.add_target(card.posting.company_name)
+    company = imports.add_target(card.posting.company_label)
     db.session.commit()
     return jsonify({"ok": True, "company": company.name})

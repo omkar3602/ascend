@@ -87,7 +87,7 @@ def fill_blanks(posting, location="", description="", posted_at=None):
 def edit(posting, new):
     """Make a posting say what you typed (the extension's form). Returns what changed."""
     changed = []
-    if companies.normalize_company_name(new.company) and new.company != posting.company_name:
+    if companies.normalize_company_name(new.company) and new.company != posting.company_label:
         posting.company_name, posting.company_id = new.company, companies.get_or_create(new.company).id
         changed.append("company")
     for name in ("title", "url", "location", "description"):

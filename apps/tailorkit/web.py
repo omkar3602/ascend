@@ -45,7 +45,7 @@ def reachout_page():
 @bp.route("/reachout/", methods=["POST"])
 def reachout_generate():
     form = {key: (request.form.get(key) or "").strip() for key in
-            ("run", "job_description", "name", "title", "company", "channel", "message")}
+            ("run", "job_description", "name", "title", "company", "channel", "message", "instructions")}
     form["message"] = form["message"] or reachout.MESSAGES[0][0]
     form["lead"] = request.form.get("lead", type=int)
     lead = ask("lead", form["lead"], default=None) if form["lead"] else None
@@ -64,6 +64,8 @@ def reachout_generate():
         problem = "Pick a tailoring run or paste the job description."
     elif not recipient["name"]:
         problem = "Who is it to? Pick a lead in LeadPursuit or type their name."
+    elif len(form["instructions"]) > MAX_INSTRUCTION_CHARS:
+        problem = f"Keep your instructions under {MAX_INSTRUCTION_CHARS:,} characters."
     elif not run and library.current() is None:
         problem = "Add your base resume first."
     if problem:
@@ -77,7 +79,8 @@ def reachout_generate():
         except (OSError, ValueError):
             base = None
     try:
-        draft = reachout.generate(jd, recipient, form["channel"], base=base, message=form["message"])
+        draft = reachout.generate(jd, recipient, form["channel"], base=base, message=form["message"],
+                                  instructions=form["instructions"])
     except Exception as exc:  # noqa: BLE001 - shown on the page
         flash(f"Couldn't write it: {exc}", "error")
         return _reachout_page(form, status=502)
@@ -91,7 +94,7 @@ def reachout_generate():
 def reachout_draft(draft_id):
     draft = reachout.load(draft_id) or abort(404)
     form = {"lead": draft.get("lead"), "run": draft.get("run_id") or "", "channel": draft["channel"],
-            "message": draft.get("message") or reachout.MESSAGES[0][0],
+            "instructions": draft.get("instructions", ""), "message": draft.get("message") or reachout.MESSAGES[0][0],
             "job_description": "" if draft.get("run_id") else draft.get("job_description", ""),
             **{k: (draft.get("recipient") or {}).get(k, "") for k in ("name", "title", "company")}}
     return _reachout_page(form, draft=draft)
@@ -170,9 +173,9 @@ def _posting_prefill(posting_id):
     posting = db.session.get(JobPosting, posting_id) if posting_id else None
     if posting is None:
         return {}
-    text = posting.description or "\n".join(x for x in (posting.title, posting.company_name, posting.url) if x)
+    text = posting.description or "\n".join(x for x in (posting.title, posting.company_label, posting.url) if x)
     return {"job_description": text, "posting_id": posting.id,
-            "posting_label": f"{posting.title} at {posting.company_name}" if posting.company_name else posting.title}
+            "posting_label": f"{posting.title} at {posting.company_label}" if posting.company_label else posting.title}
 
 
 @bp.route("/resume/")

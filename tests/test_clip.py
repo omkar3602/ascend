@@ -370,3 +370,18 @@ def test_the_extension_asks_for_no_more_than_it_needs():
         assert (ROOT / "extensions/dreamlist" / icon).exists()
     popup = (ROOT / "extensions/dreamlist/popup.js").read_text()
     assert "innerHTML" not in popup and "input, textarea, select" in popup      # page text is never markup; form fields never leave the page
+
+
+def test_a_renamed_company_shows_its_current_name_and_is_the_one_added(client):
+    """#139: the extension shows the company's current name, and saving it unchanged doesn't put the old one back."""
+    clip(client, page("https://initech.example/jobs/backend-engineer", title="Backend Engineer", og_title="", ld=[ld()]))
+    company = companies.find("Initech")
+    client.post(f"/leadpursuit/companies/{company.id}/edit", data={"name": "Newname"})
+    db.session.expire_all()
+    body = page("https://initech.example/jobs/backend-engineer", title="Backend Engineer", og_title="", ld=[ld()])
+    got = read(client, body)
+    assert got["opening"]["company"] == got["card"]["company"] == "Newname"
+    reply = clip(client, body)
+    assert reply["filled"] == [] and reply["card"]["company"] == "Newname"
+    added = client.post("/dreamlist/clip/target", json={"card": reply["card"]["id"]}, headers=EXTENSION).get_json()
+    assert added == {"ok": True, "company": "Newname"} and db.session.get(Company, company.id).is_target and companies.find("Initech") is None
