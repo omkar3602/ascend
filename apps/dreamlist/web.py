@@ -265,7 +265,7 @@ def applied(card_id):
     card = _card_or_404(card_id)
     board.mark_applied(card)
     db.session.commit()
-    flash(f"Applied to {card.posting.title} at {card.posting.company_name}." +
+    flash(f"Applied to {card.posting.title} at {card.posting.company_label}." +
           (" The tailored resume is attached." if card.resume_version_id else ""), "info")
     return redirect(request.form.get("next") or url_for("dreamlist.index", stage="applied"))
 
@@ -310,7 +310,7 @@ def init_app(app, background):
     # What DreamList offers the other apps (LeadPursuit's openings, #131).
     core_web.provide(app, "dreamlist_cards", find_cards)
     core_web.provide(app, "add_to_dreamlist", add_from_another_app)
-    core_web.back_label(app, "dreamlist.card", lambda card_id: getattr(getattr(db.session.get(Application, card_id), "posting", None), "company_name", None))
+    core_web.back_label(app, "dreamlist.card", lambda card_id: getattr(getattr(db.session.get(Application, card_id), "posting", None), "company_label", None))
     core_web.back_label(app, "dreamlist.targets", "Target companies")
     core_web.back_label(app, "dreamlist.discover_page", "Discover")
     core_web.back_label(app, "dreamlist.index", "DreamList")

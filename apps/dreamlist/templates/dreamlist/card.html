@@ -7,7 +7,7 @@
 {%- set back_to, back_name = back_link(url_for('dreamlist.index', stage=stage_of(card.status)), 'DreamList') %}<a class="back-link" href="{{ back_to }}">← {{ back_name }}</a>
 <header class="dl-head">
   <div>
-    <p class="dl-eyebrow">{% if company_page %}<a href="{{ company_page }}">{{ p.company_name }}</a>{% else %}{{ p.company_name }}{% endif %}</p>
+    <p class="dl-eyebrow">{% if company_page %}<a href="{{ company_page }}">{{ p.company_label }}</a>{% else %}{{ p.company_label }}{% endif %}</p>
     <h1>{{ p.title }}</h1>
     <p class="muted small">{{ stage_labels[stage_of(card.status)] }}{% if p.location %} · {{ p.location }}{% endif %}{% if card.applied_at %} · applied {{ card.applied_at | dl_date }}{% endif %}{% if nudge_due(card) %} · <span class="dl-warn">no reply in {{ nudge_days }} days: worth a nudge</span>{% endif %}</p>
   </div>
@@ -31,7 +31,7 @@
     <h2>Links</h2>
     <ul class="dl-links">
       {% if p.url %}<li><a href="{{ p.url }}" target="_blank" rel="noopener">The posting ↗</a>{% if p.board_label %} <span class="muted small">· {{ p.board_label }}</span>{% endif %}</li>{% endif %}
-      {% if company_page %}<li><a href="{{ company_page }}">{{ p.company_name }} in LeadPursuit</a> <span class="muted small">· people, roles, applications, resumes</span></li>{% endif %}
+      {% if company_page %}<li><a href="{{ company_page }}">{{ p.company_label }} in LeadPursuit</a> <span class="muted small">· people, roles, applications, resumes</span></li>{% endif %}
       {% for r in resumes %}
       {%- set run_page = with_back(app_url('tailorkit.show_job', job_id=r.run_id)) %}
       <li>{% if run_page %}<a href="{{ run_page }}">Tailored resume, {{ r.created_at | dl_date }}</a>{% else %}Tailored resume, {{ r.created_at | dl_date }}{% endif %}
@@ -53,7 +53,7 @@
     </form>
     <ul class="dl-links">{% for lead in leads %}<li><a href="{{ with_back(lead.url) }}">{{ lead.name }}</a>{% if lead.title %} <span class="muted small">· {{ lead.title }}</span>{% endif %}</li>{% endfor %}</ul>
     {% else %}
-    <p class="muted small">No contacts at {{ p.company_name }} yet.{% if company_page %} <a href="{{ company_page }}">Add one in LeadPursuit</a>.{% endif %}</p>
+    <p class="muted small">No contacts at {{ p.company_label }} yet.{% if company_page %} <a href="{{ company_page }}">Add one in LeadPursuit</a>.{% endif %}</p>
     {% endif %}
   </section>
 

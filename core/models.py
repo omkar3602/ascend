@@ -86,6 +86,11 @@ class JobPosting(db.Model):
     company = db.relationship(Company, backref=db.backref("postings", lazy="dynamic"))
 
     @property
+    def company_label(self):
+        """The company's current name, or the source's spelling when no company is linked (#139)."""
+        return (self.company.name if self.company else None) or self.company_name
+
+    @property
     def board(self):
         """The ATS or job board hosting the link, or "Unknown"."""
         return ats.board_name(self.url)

@@ -2,7 +2,7 @@
     `card` is an application with channel "manual". -#}
 {%- set p = card.posting %}
 {%- set stage = stage_of(card.status) %}
-{%- set company = p.company_name or (p.company.name if p.company else 'Company') %}
+{%- set company = p.company_label or 'Company' %}
 {%- set company_page = with_back(app_url('companies.detail', company_id=p.company_id)) if p.company_id else None %}
 <article class="kcard kcard-movable" data-card-id="{{ card.id }}" data-stage-url="{{ url_for('dreamlist.set_stage', card_id=card.id) }}">
   <button type="button" class="kcard-handle" data-drag-handle aria-label="Drag {{ p.title }} at {{ company }} to another stage" title="Drag to move">
