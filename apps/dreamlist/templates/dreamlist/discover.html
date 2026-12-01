@@ -77,7 +77,7 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
         {% for o in openings %}
         <tr class="dv-row dv-{{ o.status }}" id="dv-row-{{ o.id }}">
           <td class="dv-pick">{% if o.status == 'pending' %}<input type="checkbox" name="ids" value="{{ o.id }}" aria-label="Select {{ o.role }} at {{ o.company }}">{% endif %}</td>
-          <td class="dv-co">{{ o.company }}</td>
+          <td class="dv-co">{{ o.application.posting.company_label if o.application else o.company }}</td>
           <td class="dv-opening">{% if o.link %}<a href="{{ o.link }}" target="_blank" rel="noopener">{{ o.role }}</a>{% else %}{{ o.role }}{% endif %}</td>
           <td class="dv-contact">{{ o.location or "No location" }}</td>
           <td class="dv-reach">{% if o.posted_at %}<span class="dv-chip">{{ o.posted_at.strftime('%b %-d') }}</span>{% endif %}</td>

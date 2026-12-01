@@ -170,9 +170,9 @@ def _posting_prefill(posting_id):
     posting = db.session.get(JobPosting, posting_id) if posting_id else None
     if posting is None:
         return {}
-    text = posting.description or "\n".join(x for x in (posting.title, posting.company_name, posting.url) if x)
+    text = posting.description or "\n".join(x for x in (posting.title, posting.company_label, posting.url) if x)
     return {"job_description": text, "posting_id": posting.id,
-            "posting_label": f"{posting.title} at {posting.company_name}" if posting.company_name else posting.title}
+            "posting_label": f"{posting.title} at {posting.company_label}" if posting.company_label else posting.title}
 
 
 @bp.route("/resume/")
