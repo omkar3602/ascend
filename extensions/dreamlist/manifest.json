@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Ascend: add to DreamList",
-  "version": "1.0",
-  "description": "Puts the job posting you're looking at on your DreamList board, in one click.",
+  "version": "1.1",
+  "description": "Reads the job posting you're looking at, to check and save to your DreamList board.",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": ["http://127.0.0.1/*"],
   "action": { "default_title": "Add to DreamList", "default_popup": "popup.html" },

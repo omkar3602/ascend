@@ -84,6 +84,24 @@ def fill_blanks(posting, location="", description="", posted_at=None):
     return filled
 
 
+def edit(posting, new):
+    """Make a posting say what you typed (the extension's form). Returns what changed."""
+    changed = []
+    if companies.normalize_company_name(new.company) and new.company != posting.company_name:
+        posting.company_name, posting.company_id = new.company, companies.get_or_create(new.company).id
+        changed.append("company")
+    for name in ("title", "url", "location", "description"):
+        value, had = getattr(new, name) or "", getattr(posting, name) or ""
+        same = bool(had) and link_key(value) == link_key(had) if name == "url" else value.split() == had.split()
+        if not same:      # not for spacing, or tracking in a link
+            setattr(posting, name, value or None)
+            changed.append(name)
+    if (new.posted_at and new.posted_at.date()) != (posting.posted_at and posting.posted_at.date()):      # the form has no time of day
+        posting.posted_at = new.posted_at
+        changed.append("posted_at")
+    return changed
+
+
 def add_opening(company, title, url="", location="", description="", posted_at=None):
     """A role you'll apply to by hand: a posting and its card under To apply.
     Returns (card, created). The same link twice is the same card, with its blanks

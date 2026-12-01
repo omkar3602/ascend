@@ -1,6 +1,7 @@
 // Ascend's Chrome extension (build plan Red 1c, #39). On a click it collects the
-// page you're on and sends it to Ascend on this Mac, which decides what it is
-// and saves it (apps/dreamlist/page_reader.py, clip.py). Nothing is kept here.
+// page you're on and sends it to Ascend on this Mac, which reads it
+// (apps/dreamlist/page_reader.py) and fills in the form; Save sends the form
+// (clip.py). Only unsaved edits are kept here, until you save them.
 const ASCEND = "http://127.0.0.1:8000";
 const view = document.getElementById("view");
 
@@ -37,18 +38,82 @@ async function ask(path, body) {
 }
 
 function failed(error) {
-  show(el("h1", { textContent: "Not saved" }), el("p", { className: "error", textContent: error.message }), el("div", { className: "row" }, button("Try again", start, "primary")));
+  show(el("h1", { textContent: "Couldn't read this page" }), el("p", { className: "error", textContent: error.message }), el("div", { className: "row" }, button("Try again", start, "primary")));
 }
 
-const openCard = (card, primary = true) => button("Open card", () => { chrome.tabs.create({ url: ASCEND + card.url }); window.close(); }, primary ? "primary" : "");
+function openCard(card, primary = true) {
+  return button("Open card", () => { chrome.tabs.create({ url: ASCEND + card.url }); window.close(); }, primary ? "primary" : "");
+}
+
+// Chrome closes the popup when you click outside it, so edits that aren't saved yet
+// are kept here, for this posting only, until you save, start over, or open it on another.
+const draft = {
+  read(key) { try { const d = JSON.parse(localStorage.getItem("draft")); return d && d.key === key && Date.now() - d.at < 36e5 ? d.edits : {}; } catch { return {}; } },
+  write(key, edits) { try { localStorage.setItem("draft", JSON.stringify({ key, edits, at: Date.now() })); } catch { /* too long to keep */ } },
+  clear() { localStorage.removeItem("draft"); },
+};
+
+// What Ascend read, to check and change. Nothing is saved until Save.
+function form(data, pageUrl) {
+  const { opening, card } = data;
+  const key = [pageUrl, opening.title || "", card ? card.id : ""].join(" ");
+  const edits = draft.read(key);
+  if (data.source === "what you selected") delete edits.description;      // selecting text again is the newer choice
+  const restored = Object.keys(edits).length > 0;
+  const inputs = {};
+  const field = (name, text, tag = "input", type = "text") => {
+    const input = el(tag, { name, value: edits[name] ?? opening[name] ?? "", autocomplete: "off", spellcheck: false });
+    if (tag === "input") input.type = type;
+    inputs[name] = input;
+    return el("label", { textContent: text }, input);
+  };
+  const error = el("p", { className: "error small", hidden: true, role: "alert" });
+  const save = el("button", { type: "submit", className: "primary", textContent: card ? "Save changes" : "Save to DreamList" });
+  const from = { page: "from the page" }[data.source] || (data.source ? (data.source.endsWith("feed") ? `from the ${data.source}` : data.source) : "");
+  const description = field("description", "", "textarea");
+  const label = document.createTextNode("");
+  description.prepend(label);
+  const count = () => { label.data = inputs.description.value ? `Job description: ${inputs.description.value.length.toLocaleString()} characters${from && !("description" in edits) ? `, ${from}` : ""}` : "Job description: none found. Paste it, or select it on the page and open this again."; };
+
+  const node = el("form", {
+    oninput: (e) => { edits[e.target.name] = e.target.value; draft.write(key, edits); count(); },
+    onsubmit: async (e) => {
+      e.preventDefault();
+      save.disabled = true;
+      error.hidden = true;
+      try {
+        const body = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
+        const reply = await ask("/dreamlist/clip/save", { ...body, card: card ? card.id : null });
+        draft.clear();
+        saved(reply);
+      } catch (err) { error.textContent = err.message; error.hidden = false; save.disabled = false; }
+    },
+  },
+    field("company", "Company"), field("title", "Role"),
+    el("div", { className: "pair" }, field("location", "Location"), field("posted_at", "Date posted", "input", "date")),
+    field("url", "Link"), description,
+    el("div", { className: "actions" }, error, el("div", { className: "row" }, save,
+      card ? openCard(card, false) : null,
+      restored ? button("Start over", () => { draft.clear(); form(data, pageUrl); }) : null)));
+  count();
+
+  const notes = [
+    card ? `Already in Applications, under ${card.stage}.` : "Not saved yet.",
+    data.waiting ? "It's waiting in Discover; saving keeps it." : "",
+    restored ? "Your unsaved edits are back." : "",
+  ];
+  show(el("p", { className: "small", textContent: notes.filter(Boolean).join(" ") }),
+    data.why.length ? el("div", { className: "warn", textContent: data.why.join(" ") }) : null, node);
+}
 
 function saved(data) {
-  const { card, description } = data;
-  const isNew = data.status === "saved";
+  const { card } = data;
   const error = el("p", { className: "error small", hidden: true });
   const say = (e) => { error.textContent = e.message; error.hidden = false; };
-  const names = { location: "location", description: "job description", posted_at: "date posted" };
-  const filled = (data.filled || []).map((n) => names[n]);
+  const names = { company: "company", title: "role", url: "link", location: "location", description: "job description", posted_at: "date posted" };
+  const list = data.filled.map((n) => names[n]).join(", ");
+  const what = { saved: "Saved under To apply", changed: list ? "Changes saved" : "Nothing to change", already: `Already in Applications, under ${card.stage}` }[data.status];
+  const note = data.status === "changed" ? (list ? `Changed its ${list}.` : "") : data.status === "already" ? `${list ? `Added its ${list}. ` : ""}Its other details weren't changed.` : "";
 
   let target = null;
   if (data.off_target) {
@@ -65,41 +130,10 @@ function saved(data) {
   });
 
   show(
-    el("p", { className: "small", textContent: isNew ? "Saved under To apply" : `Already in Applications, under ${card.stage}` }),
-    el("h1", { textContent: card.title }), el("p", { textContent: card.company }),
-    filled.length ? el("p", { className: "small", textContent: `Added its ${filled.join(", ")}.` }) : null,
-    description.length
-      ? el("div", {}, el("p", { className: "small", textContent: `Job description: ${description.length.toLocaleString()} characters${description.source ? `, from ${description.source === "page" ? "the page" : description.source.endsWith("feed") ? `the ${description.source}` : description.source}` : ""}` }), el("p", { className: "quote", textContent: `${description.start}…` }))
-      : pasteBox(data, say),
+    el("p", { className: "small", textContent: what }), el("h1", { textContent: card.title }), el("p", { textContent: card.company }),
+    note ? el("p", { className: "small", textContent: note }) : null,
+    el("p", { className: "small", textContent: card.description ? `Job description: ${card.description.toLocaleString()} characters` : "No job description." }),
     target, error, el("div", { className: "row" }, openCard(card), undo));
-}
-
-function pasteBox(data, say) {
-  const text = el("textarea", { placeholder: "Paste the job description, for Tailor resume" });
-  return el("div", {}, el("div", { className: "warn", textContent: "No job description found. Select it on the page and click the button again, or paste it." }), text,
-    el("div", { className: "row" }, button("Save description", async () => {
-      if (!text.value.trim()) return;
-      try { saved({ ...(await ask("/dreamlist/clip", { typed: true, url: data.sent_url, company: data.card.company, title: data.card.title, description: text.value })), undo: data.undo, status: data.status, sent_url: data.sent_url }); }
-      catch (err) { say(err); }
-    })));
-}
-
-function form(data, why) {
-  const o = data.opening;
-  const field = (name, text, value, tag = "input") => el("label", { textContent: text }, el(tag, { name, value: value || "", autocomplete: "off" }));
-  const error = el("p", { className: "error small", hidden: true });
-  const node = el("form", { onsubmit: async (e) => {
-    e.preventDefault();
-    const body = Object.fromEntries(new FormData(node));
-    try {
-      const reply = await ask("/dreamlist/clip", { typed: true, ...body });
-      if (reply.status === "form") { error.textContent = reply.why.join(" "); error.hidden = false; } else saved({ ...reply, sent_url: body.url });
-    } catch (err) { error.textContent = err.message; error.hidden = false; }
-  } },
-    field("company", "Company", o.company), field("title", "Role", o.title), field("location", "Location (optional)", o.location),
-    field("url", "Link", o.url), field("description", "Job description (optional)", o.description, "textarea"),
-    error, el("div", { className: "row" }, el("button", { type: "submit", className: "primary", textContent: "Save" })));
-  show(el("h1", { textContent: "Add an opening" }), el("p", { className: "small", textContent: why.join(" ") }), node);
 }
 
 async function start() {
@@ -114,8 +148,7 @@ async function start() {
       try { page = (await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: collect }))[0].result || page; }
       catch { page = { url }; }      // a PDF, the Chrome Web Store: the form, with the link
     }
-    const reply = await ask("/dreamlist/clip", page);
-    if (reply.status === "form") form(reply, reply.why); else saved({ ...reply, sent_url: page.url });
+    form(await ask("/dreamlist/clip/read", page), page.url);
   } catch (err) { failed(err); }
 }
 

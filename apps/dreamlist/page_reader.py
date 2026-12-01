@@ -25,7 +25,7 @@ class Opening:
     description: str = ""
     posted_at: datetime | None = None
     source: str = ""                 # where the description came from
-    sure: bool = False               # a posting with its role and company: save it straight away
+    sure: bool = False               # a posting with its role and company
     why_not: list = field(default_factory=list)
 
 
@@ -234,7 +234,7 @@ def _company(page, ld, feed, title):
 # --- the two ways in -------------------------------------------------------------
 
 def read(page):
-    """An Opening from what the extension collected. `sure` when it can be saved as it is."""
+    """An Opening from what the extension collected. `sure` when nothing it needs is missing."""
     url = page["url"]
     opening = Opening(url=tidy_url(url))
     if is_linkedin(url):      # LinkedIn bans extensions that copy its pages: nothing is read there
@@ -271,8 +271,9 @@ def read(page):
 def typed(form):
     """An Opening from the popup's own form."""
     opening = Opening(url=tidy_url(form["url"]), company=_words(form.get("company")), title=_words(form.get("title")),
-                      location=_words(form.get("location")), description=job_feeds.tidy(form.get("description")), source="you")
-    for value, name in ((opening.company, "a company"), (opening.title, "a role")):
+                      location=_words(form.get("location")), description=job_feeds.tidy(form.get("description")),
+                      posted_at=_date(form.get("posted_at")), source="you")
+    for value, name in ((companies.normalize_company_name(opening.company), "a company"), (opening.title, "a role")):
         if not value:
             opening.why_not.append(f"It needs {name}.")
     opening.sure = not opening.why_not

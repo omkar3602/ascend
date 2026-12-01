@@ -1,7 +1,8 @@
 """The Chrome extension's side of DreamList (build plan Red 1c, #39).
 
-    POST /dreamlist/clip           the page you're on, or the popup's form
-    POST /dreamlist/clip/undo      remove the card a click just made
+    POST /dreamlist/clip/read      the page you're on: what's on it. Saves nothing.
+    POST /dreamlist/clip/save      the popup's form, when you press Save
+    POST /dreamlist/clip/undo      remove the card a Save just made
     POST /dreamlist/clip/target    put its company on the target list
 
 JSON, and only from an extension: a website's script can send a request here,
@@ -46,30 +47,72 @@ def _card_json(card):
             "url": url_for("dreamlist.card", card_id=card.id), "description": len(card.posting.description or "")}
 
 
-@bp.route("", methods=["POST"])
-def clip():
+def _is_link(url):
+    try:
+        parts = urlsplit(url or "")
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
+def _card_for(url):
+    posting = board.find_posting(url)
+    return Application.query.filter_by(posting_id=posting.id, channel=CHANNEL_MANUAL).first() if posting is not None else None
+
+
+@bp.route("/read", methods=["POST"])
+def read():
+    """What the popup's form starts with. Nothing is saved, whatever the page is."""
     data = _body()
     page = {k: v if isinstance(v, str) else "" for k, v in data.items()}
     for name in ("headings", "ld"):
         page[name] = [x for x in data[name] if isinstance(x, str)] if isinstance(data.get(name), list) else []
-    try:
-        parts = urlsplit(page.get("url") or "")
-    except ValueError:
-        parts = None
-    if parts is None or parts.scheme not in ("http", "https") or not parts.hostname:
-        return jsonify({"status": "form", "why": ["Chrome doesn't let an extension read this page."], "opening": {"url": ""}})
-    opening = page_reader.typed(page) if data.get("typed") else page_reader.read(page)
-    if not opening.sure:
-        return jsonify({"status": "form", "why": opening.why_not, "opening": {
-            "url": opening.url, "company": opening.company, "title": opening.title, "location": opening.location, "description": opening.description}})
-
-    # Waiting in Discover (#112): a click is its Keep, so it doesn't stay there too.
+    if not _is_link(page.get("url")):
+        return jsonify({"why": ["Chrome doesn't let an extension read this page."], "opening": {"url": ""}, "source": "", "card": None, "waiting": False})
+    opening = page_reader.read(page)
+    card = _card_for(opening.url)
     waiting = discover.listed(opening.url)
-    if waiting is not None:
-        opening.location, opening.posted_at = opening.location or waiting.location or "", opening.posted_at or waiting.posted_at
+    # Already on the board: what its card says, with its blanks filled in from the page.
+    has = card.posting if card is not None else None
+    if has is not None and has.description:
+        opening.source = ""
+    posted_at = (has and has.posted_at) or opening.posted_at or (waiting and waiting.posted_at)
+    return jsonify({
+        "why": opening.why_not if card is None else [],
+        "opening": {
+            "company": (has and has.company_name) or opening.company,
+            "title": (has and has.title) or opening.title,
+            "location": (has and has.location) or opening.location or (waiting and waiting.location) or "",
+            "posted_at": posted_at.strftime("%Y-%m-%d") if posted_at else "",
+            "url": (has and has.url) or opening.url,
+            "description": (has and has.description) or opening.description,
+        },
+        "source": opening.source,
+        "card": _card_json(card) if card is not None else None,
+        "waiting": card is None and waiting is not None and waiting.status == OPENING_PENDING,
+    })
+
+
+@bp.route("/save", methods=["POST"])
+def save():
+    """The form as you left it: a new card, or your changes to the one it was opened on ("card")."""
+    data = _body()
+    form = {k: v for k, v in data.items() if isinstance(v, str)}
+    if not _is_link(form.get("url")):
+        return jsonify({"ok": False, "message": "It needs a link, starting with https://."}), 400
+    opening = page_reader.typed(form)
+    if not opening.sure:
+        return jsonify({"ok": False, "message": " ".join(opening.why_not)}), 400
+    if data.get("card") is not None:
+        return _save_changes(data["card"], opening)
+
+    # Waiting in Discover (#112): saving is its Keep, so it doesn't stay there too.
+    waiting = discover.listed(opening.url)
     had = board.find_posting(opening.url)
     blank = [n for n in ("location", "description", "posted_at") if had is not None and not getattr(had, n)]
     card, created = board.add_opening(opening.company, opening.title, opening.url, opening.location, opening.description, opening.posted_at)
+    if created and had is not None:      # a posting whose card was removed: as you typed it now
+        board.edit(card.posting, opening)
     db.session.flush()
     was = None
     if waiting is not None and waiting.status != OPENING_KEPT:
@@ -78,21 +121,30 @@ def clip():
     elif waiting is not None:
         waiting.application_id = card.id
     db.session.commit()
-    text = card.posting.description or ""
+    return _saved(card, "saved" if created else "already", filled=[n for n in blank if getattr(card.posting, n)] if not created else [],
+                  undo=_signer().dumps([card.id, was]) if created else None)
+
+
+def _save_changes(card_id, opening):
+    card = db.session.get(Application, card_id) if isinstance(card_id, int) else None
+    if card is None or card.channel != CHANNEL_MANUAL:
+        return jsonify({"ok": False, "message": "That card is gone. Open this again to add it."}), 404
+    other = _card_for(opening.url)
+    if other is not None and other.id != card.id:
+        return jsonify({"ok": False, "message": "Another card already has that link."}), 409
+    changed = board.edit(card.posting, opening)
+    db.session.commit()
+    return _saved(card, "changed", filled=changed)
+
+
+def _saved(card, status, filled=(), undo=None):
     company = card.posting.company
-    return jsonify({
-        "status": "saved" if created else "already",
-        "card": _card_json(card),
-        "filled": [n for n in blank if getattr(card.posting, n)] if not created else [],
-        "description": {"length": len(text), "start": " ".join(text.split())[:140], "source": opening.source if created or "description" in blank else ""},
-        "off_target": bool(company) and not company.is_target,
-        "undo": _signer().dumps([card.id, was]) if created else None,
-    })
+    return jsonify({"status": status, "card": _card_json(card), "filled": list(filled), "off_target": bool(company) and not company.is_target, "undo": undo})
 
 
 @bp.route("/undo", methods=["POST"])
 def undo():
-    """Only the card that click made, and only while nothing has been done with it."""
+    """Only the card that Save made, and only while nothing has been done with it."""
     try:
         card_id, was = _signer().loads(str(_body().get("undo") or ""), max_age=UNDO_FOR_S)
     except (BadSignature, TypeError, ValueError):

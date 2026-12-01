@@ -1,5 +1,5 @@
-"""Red 1c (#39), done when: one click on a posting page puts it on the DreamList board with its role,
-company, link and description, and a second click, or Duet listing the same link, adds nothing."""
+"""Red 1c (#39), done when: the extension shows a posting's role, company, link and description to check and
+edit, nothing is saved until Save, and a second Save, or Duet listing the same link, adds nothing."""
 import json
 import pathlib
 
@@ -51,28 +51,89 @@ def page(url=URL, **kw):
             "ld": [], "selected": "", "main_text": MAIN, "html": PAGE, **kw}
 
 
-def clip(client, body=None, **headers):
-    return client.post("/dreamlist/clip", json=body if body is not None else page(), headers=headers or EXTENSION)
+def read(client, body=None):
+    return client.post("/dreamlist/clip/read", json=body if body is not None else page(), headers=EXTENSION).get_json()
+
+
+def save(client, form):
+    return client.post("/dreamlist/clip/save", json=form, headers=EXTENSION)
+
+
+def clip(client, body=None, **edits):
+    """Open the popup on a page, edit what it read, press Save."""
+    got = read(client, body)
+    return save(client, {**got["opening"], "card": got["card"] and got["card"]["id"], **edits}).get_json()
 
 
 def cards():
     return Application.query.filter_by(channel="manual").all()
 
 
-def test_one_click_saves_the_posting(client):
-    reply = clip(client).get_json()
+def test_opening_it_saves_nothing(client):
+    assert duet().added
+    before = (JobPosting.query.count(), Company.query.count())
+    got = read(client)
+    assert got["opening"]["title"] == "Backend Engineer" and got["source"] == "page" and got["card"] is None and got["waiting"] and not got["why"]
+    assert got["opening"]["location"] == "New York, NY"      # from Discover: the page had none
+    read(client, page("https://careers.newco.example/jobs/1234567", title="Backend Engineer", og_title="", ld=[ld(hiringOrganization={"name": "Newco"})]))
+    assert not cards() and (JobPosting.query.count(), Company.query.count()) == before and discover.pending_count() == 1
+    for path in ("", "/"):      # what saved on a click before: an old popup can't
+        assert client.post(f"/dreamlist/clip{path}", json=page(), headers=EXTENSION).status_code in (404, 405)
+
+
+def test_save_keeps_what_you_changed(client):
+    reply = clip(client, company="Initech", title="Backend Engineer II", location="Remote", posted_at="2026-11-25", description="My own words.\n- one",
+                 url="https://initech.example/jobs/9?utm_source=x")
+    assert reply["status"] == "saved" and reply["off_target"]
+    posting = cards()[0].posting
+    assert (posting.company_name, posting.title, posting.location, str(posting.posted_at)[:10], posting.description, posting.url) == (
+        "Initech", "Backend Engineer II", "Remote", "2026-11-25", "My own words.\n- one", "https://initech.example/jobs/9")
+
+
+def test_save_changes_on_a_card_already_there(client):
+    first = clip(client)
+    got = read(client)
+    assert got["card"]["id"] == first["card"]["id"] and got["card"]["stage"] == "To apply" and not got["why"]
+    posting = cards()[0].posting
+    posting.url, posting.description = posting.url + "?utm_source=x", posting.description.replace("\n", "  \n")
+    db.session.commit()
+    assert clip(client)["filled"] == []      # spacing and tracking aren't changes
+    reply = clip(client, title="Backend Engineer, Payments", location="Seattle, WA", company="Initech")
+    assert reply["status"] == "changed" and reply["filled"] == ["company", "title", "location"] and reply["undo"] is None and len(cards()) == 1
+    assert (posting.title, posting.location, posting.company.name) == ("Backend Engineer, Payments", "Seattle, WA", "Initech")
+    assert clip(client, location="")["filled"] == ["location"] and posting.location is None
+    assert read(client)["opening"]["title"] == "Backend Engineer, Payments"      # the card's own, not the page's
+
+
+def test_changes_need_their_card_and_their_own_link(client):
+    clip(client)
+    form = {"company": "Stripe", "title": "SWE", "url": "https://careers.stripe.com/jobs/1111111"}
+    other = save(client, form).get_json()["card"]["id"]
+    assert save(client, {**form, "url": URL, "card": other}).status_code == 409
+    assert save(client, {**form, "card": 999}).status_code == 404 and save(client, {**form, "card": "x"}).status_code == 404
+    assert len(cards()) == 2
+
+
+def test_saving_under_a_link_that_has_a_card_adds_and_overwrites_nothing(client):
+    clip(client)
+    reply = save(client, {"company": "Initech", "title": "Other", "url": URL}).get_json()
+    assert reply["status"] == "already" and cards()[0].posting.title == "Backend Engineer" and len(cards()) == 1
+
+
+def test_save_puts_the_posting_on_the_board(client):
+    reply = clip(client)
     card, = cards()
     assert reply["status"] == "saved" and reply["card"]["id"] == card.id and not reply["off_target"] and reply["undo"]
     assert (card.posting.title, card.posting.company_name, card.posting.url) == ("Backend Engineer", "Stripe", "https://careers.stripe.com/jobs/7654321")
     assert card.status == "saved" and "2+ years of experience" in card.posting.description and "First Name" not in card.posting.description
-    assert reply["description"]["source"] == "page" and reply["description"]["length"] == len(card.posting.description)
+    assert reply["card"]["description"] == len(card.posting.description)
     assert b"Backend Engineer" in client.get("/dreamlist/").data
 
 
 def test_a_second_click_or_duet_adds_nothing(client):
     clip(client)
-    again = clip(client, page("https://www.careers.stripe.com/jobs/7654321/?gh_src=x#apply")).get_json()
-    assert again["status"] == "already" and again["undo"] is None and len(cards()) == 1
+    again = clip(client, page("https://www.careers.stripe.com/jobs/7654321/?gh_src=x#apply"))
+    assert again["status"] == "changed" and again["filled"] == [] and again["undo"] is None and len(cards()) == 1
     report = imports.import_openings("d.csv", b'company,role,location,link\nStripe,Software Engineer,"New York, NY",https://careers.stripe.com/jobs/7654321?ref=duet\n')
     assert report.already and report.added == [] and len(cards()) == 1 and discover.pending_count() == 0
 
@@ -85,7 +146,7 @@ def duet(link=b"https://careers.stripe.com/jobs/7654321?ref=duet", title=b"Softw
 
 def test_clicking_on_an_opening_waiting_in_discover_keeps_it(client):
     assert duet().added and discover.pending_count() == 1
-    reply = clip(client).get_json()
+    reply = clip(client)
     row = DiscoveredOpening.query.one()
     assert reply["status"] == "saved" and row.status == "kept" and row.application_id == reply["card"]["id"]
     assert discover.pending_count() == 0 and cards()[0].posting.location == "New York, NY" and "2+ years" in cards()[0].posting.description
@@ -104,7 +165,7 @@ def test_a_dismissed_opening_you_click_on_is_saved_and_undo_dismisses_it_again(c
     row = DiscoveredOpening.query.one()
     discover.dismiss(row)
     db.session.commit()
-    undo = clip(client).get_json()["undo"]
+    undo = clip(client)["undo"]
     assert len(cards()) == 1 and row.status == "kept"
     client.post("/dreamlist/clip/undo", json={"undo": undo}, headers=EXTENSION)
     assert not cards() and row.status == "dismissed"
@@ -124,24 +185,24 @@ def test_clicking_on_a_card_from_duet_fills_in_its_blanks_and_nothing_else(clien
     card, = cards()
     board.mark_applied(card)
     db.session.commit()
-    reply = clip(client).get_json()
-    assert reply["status"] == "already" and reply["filled"] == ["description"] and reply["card"]["stage"] == "Applied"
+    reply = clip(client)
+    assert reply["status"] == "changed" and reply["filled"] == ["description"] and reply["card"]["stage"] == "Applied"
     assert card.posting.title == "Software Engineer II" and card.posting.location == "New York, NY" and "2+ years" in card.posting.description
-    assert clip(client).get_json()["filled"] == []
+    assert clip(client)["filled"] == []
 
 
 def test_the_feeds_text_and_place_come_first(client, monkeypatch):
     monkeypatch.setattr(job_feeds, "fetch", lambda url, html="": job_feeds.Posting("Lever", "Platform Engineer", "Seattle, WA", "2026-11-20T10:00:00Z", JOB))
-    reply = clip(client, page("https://jobs.lever.co/acme-labs/1234/apply", title="Acme - Apply", headings=[], main_text="")).get_json()
+    body = page("https://jobs.lever.co/acme-labs/1234/apply", title="Acme - Apply", headings=[], main_text="")
+    assert read(client, body)["source"] == "Lever feed" and clip(client, body)["off_target"]
     posting = cards()[0].posting
-    assert reply["description"]["source"] == "Lever feed" and reply["off_target"]
     assert (posting.title, posting.company_name, posting.location, str(posting.posted_at)[:10], posting.url) == (
         "Platform Engineer", "Acme Labs", "Seattle, WA", "2026-11-20", "https://jobs.lever.co/acme-labs/1234")
 
 
 def test_text_you_selected_is_the_description(client):
-    reply = clip(client, page(selected="My own selection of this job. " * 10)).get_json()
-    assert reply["description"]["source"] == "what you selected" and cards()[0].posting.description.startswith("My own selection")
+    body = page(selected="My own selection of this job. " * 10)
+    assert read(client, body)["source"] == "what you selected" and clip(client, body)["status"] == "saved" and cards()[0].posting.description.startswith("My own selection")
 
 
 def test_a_stray_selection_is_not(client):
@@ -176,9 +237,8 @@ def test_the_last_jobs_data_left_behind_is_not_used(client):
     page(title="", og_title="", headings=[]),                                                                                              # no role
     page("https://careers.unknown.example/jobs/7654321", title="Backend Engineer", og_title=""),                                           # no company
 ])
-def test_anything_unsure_is_a_form_and_saves_nothing(client, body):
-    reply = clip(client, body).get_json()
-    assert reply["status"] == "form" and reply["why"] and not cards()
+def test_anything_unsure_says_why(client, body):
+    assert read(client, body)["why"] and not cards()
 
 
 def test_the_sites_name_without_its_careers_words(client):
@@ -188,48 +248,44 @@ def test_the_sites_name_without_its_careers_words(client):
 
 def test_a_job_site_that_does_not_say_whose_it_is_asks(client):
     body = page("https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210701234", title="Backend Engineer", og_title="Backend Engineer", site_name="JPMC Candidate Experience page")
-    assert clip(client, body).get_json()["status"] == "form"
+    assert read(client, body)["opening"]["company"] == "" and clip(client, body)["ok"] is False
     companies.get_or_create("JPMC")
     db.session.commit()
-    assert clip(client, body).get_json()["card"]["company"] == "JPMC"
+    assert clip(client, body)["card"]["company"] == "JPMC"
 
 
 def test_pages_chrome_will_not_let_it_read(client):
     for url in ("chrome://extensions", "", "file:///x.pdf", "https://[bad"):
-        assert clip(client, {"url": url}).get_json()["status"] == "form"
-    assert clip(client, {"url": "https://x.example/a.pdf"}).get_json()["status"] == "form"
-    assert clip(client, {"url": ["x"], "ld": "x", "headings": [1, {}], "html": {}}).status_code == 200
+        assert read(client, {"url": url})["why"] and save(client, {"url": url, "company": "A", "title": "B"}).status_code == 400
+    assert read(client, {"url": "https://x.example/a.pdf"})["why"]
+    assert read(client, {"url": ["x"], "ld": "x", "headings": [1, {}], "html": {}})["why"]
     assert not cards()
 
 
 def test_nothing_is_read_on_linkedin(client):
-    reply = clip(client, page("https://www.linkedin.com/jobs/view/4479031834")).get_json()
-    assert reply["status"] == "form" and "LinkedIn" in reply["why"][0]
+    reply = read(client, page("https://www.linkedin.com/jobs/view/4479031834"))
+    assert "LinkedIn" in reply["why"][0]
     assert reply["opening"]["title"] == reply["opening"]["company"] == reply["opening"]["description"] == ""
     popup = (ROOT / "extensions/dreamlist/popup.js").read_text()
     assert popup.index("linkedin") < popup.index("executeScript({")        # the extension doesn't look either
 
 
-def test_the_popups_form_saves_what_you_typed(client):
-    form = {"typed": True, "url": "https://www.linkedin.com/jobs/view/1", "company": " Initech ", "title": "SWE", "location": "", "description": "short"}
-    assert clip(client, {**form, "company": ""}).get_json()["status"] == "form"
-    assert clip(client, form).get_json()["status"] == "saved"
+def test_a_form_needs_a_company_and_a_role(client):
+    form = {"url": "https://www.linkedin.com/jobs/view/1", "company": " Initech ", "title": "SWE", "location": "", "description": "short", "posted_at": "soon"}
+    for gap in ({"company": ""}, {"company": "!!!"}, {"title": " "}):
+        bad = save(client, {**form, **gap})
+        assert bad.status_code == 400 and bad.get_json()["message"] and not cards()
+    assert save(client, form).get_json()["status"] == "saved"
     posting = cards()[0].posting
-    assert (posting.company_name, posting.title, posting.description) == ("Initech", "SWE", "short")
-
-
-def test_a_pasted_description_fills_the_card(client):
-    clip(client, {"typed": True, "url": URL, "company": "Stripe", "title": "SWE"})
-    reply = clip(client, {"typed": True, "url": URL, "company": "Stripe", "title": "SWE", "description": JOB}).get_json()
-    assert reply["status"] == "already" and reply["filled"] == ["description"] and len(cards()) == 1
+    assert (posting.company_name, posting.title, posting.description, posting.posted_at) == ("Initech", "SWE", "short", None)
 
 
 def test_undo_removes_only_a_card_that_click_made_and_nothing_touched(client):
-    undo = clip(client).get_json()["undo"]
+    undo = clip(client)["undo"]
     assert client.post("/dreamlist/clip/undo", json={"undo": undo}, headers=EXTENSION).get_json()["ok"]
     assert not cards() and JobPosting.query.count() == 0
     assert client.post("/dreamlist/clip/undo", json={"undo": undo}, headers=EXTENSION).get_json()["ok"]      # twice is fine
-    undo = clip(client).get_json()["undo"]
+    undo = clip(client)["undo"]
     board.move(cards()[0], "applied")
     db.session.commit()
     assert client.post("/dreamlist/clip/undo", json={"undo": undo}, headers=EXTENSION).status_code == 409 and len(cards()) == 1
@@ -239,21 +295,21 @@ def test_undo_removes_only_a_card_that_click_made_and_nothing_touched(client):
 
 
 def test_undo_leaves_a_card_with_a_tailored_resume(client):
-    undo = clip(client).get_json()["undo"]
+    undo = clip(client)["undo"]
     db.session.add(ResumeVersion(run_id="r", posting_id=cards()[0].posting_id, status="queued"))
     db.session.commit()
     assert client.post("/dreamlist/clip/undo", json={"undo": undo}, headers=EXTENSION).status_code == 409
 
 
 def test_a_company_off_the_list_is_saved_and_can_be_added(client):
-    reply = clip(client, page("https://initech.example/jobs/backend-engineer", title="Backend Engineer", og_title="", ld=[ld()])).get_json()
+    reply = clip(client, page("https://initech.example/jobs/backend-engineer", title="Backend Engineer", og_title="", ld=[ld()]))
     assert reply["status"] == "saved" and reply["off_target"] and not companies.find("Initech").is_target
     added = client.post("/dreamlist/clip/target", json={"card": reply["card"]["id"]}, headers=EXTENSION).get_json()
     assert added == {"ok": True, "company": "Initech"} and companies.find("Initech").is_target
     assert client.post("/dreamlist/clip/target", json={"card": "x"}, headers=EXTENSION).status_code == 404
 
 
-@pytest.mark.parametrize("path", ["", "/undo", "/target"])
+@pytest.mark.parametrize("path", ["/read", "/save", "/undo", "/target"])
 @pytest.mark.parametrize("headers", [{}, {"Origin": "https://evil.example"}, {"Origin": "null"}, {"Origin": "http://127.0.0.1:8000"}])
 def test_no_website_can_use_it(client, path, headers):
     assert client.post(f"/dreamlist/clip{path}", json=page(), headers=headers or {"X": "1"}).status_code == 403
@@ -262,7 +318,7 @@ def test_no_website_can_use_it(client, path, headers):
 
 
 def test_the_addresses_are_json_with_no_get(client):
-    assert client.get("/dreamlist/clip").status_code in (403, 405)
+    assert client.get("/dreamlist/clip/save").status_code in (403, 405)
 
 
 @pytest.mark.parametrize("url, company", [
