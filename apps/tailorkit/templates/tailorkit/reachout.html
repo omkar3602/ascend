@@ -40,6 +40,10 @@
       <fieldset class="ro-segment"><legend class="ro-label">Message</legend>
         {% for key, label in messages %}<label><input type="radio" name="message" value="{{ key }}" {% if key == form.message %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
       </fieldset>
+      <label class="field">
+        <span>Your instructions <span class="muted">(optional)</span></span>
+        <textarea name="instructions" rows="3" maxlength="5000" placeholder="e.g. Mention we met at the Boston meetup. Lead with the data pipeline work. Ask for 15 minutes next week.">{{ form.instructions or '' }}</textarea>
+      </label>
       <button class="btn btn-primary" type="submit" {% if not has_prompt %}disabled{% endif %}>{{ 'Regenerate' if draft else 'Generate draft' }}</button>
     </form>
   </section>

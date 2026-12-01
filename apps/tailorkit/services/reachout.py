@@ -87,8 +87,9 @@ def _fill_settings(template):
     return template.replace("{booking_link}", settings.get_text("tailorkit.booking_link") or "[MISSING: booking_link]")
 
 
-def generate(job_description, recipient, channel, base=None, message=MESSAGES[0][0]):
-    """One draft. recipient: {name, title, company}; message: which template. Returns a dict ready to save."""
+def generate(job_description, recipient, channel, base=None, message=MESSAGES[0][0], instructions=""):
+    """One draft. recipient: {name, title, company}; message: which template;
+    instructions: your own words for this one message (#138). Returns a dict ready to save."""
     if not os.path.exists(prompt_path(channel)):
         raise RuntimeError(f"There's no Reachout prompt yet (prompts/{PROMPTS[channel]}.md).")
     base = base or library.structured(library.current())
@@ -104,7 +105,8 @@ def generate(job_description, recipient, channel, base=None, message=MESSAGES[0]
             f"CHANNEL: {dict(CHANNELS)[channel]}. {limit}\n"
             f"TEMPLATE:\n{template_text}\n\n"
             f"JOB DESCRIPTION:\n{job_description}\n\n"
-            f"BASE RESUME (the only facts you may use about the candidate):\n{_facts(base)}")
+            f"BASE RESUME (the only facts about the candidate's background you may use):\n{_facts(base)}\n\n"
+            f"CANDIDATE INSTRUCTIONS:\n{instructions or '(none)'}")
     result = llm.complete_json(system, user, ReachoutDraft, max_tokens=6000)   # the deployment reasons before it writes
     body = result.body.strip()
     return {
@@ -116,6 +118,7 @@ def generate(job_description, recipient, channel, base=None, message=MESSAGES[0]
         "prompt_file": f"{PROMPTS[channel]}.md",
         "prompt_version": version(prompt_path(channel)),
         "message": message,
+        "instructions": instructions,
         "template_file": os.path.basename(template),
         "template_version": version(template),
     }
