@@ -68,6 +68,18 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
 .card .warning { color: var(--as-warm); font-weight: 600; }
 .card.hero .warning { color: #F08A4B; }
 
+/* Today so far (#142): what you did since midnight. */
+.so-far { display: flex; flex-direction: column; gap: 10px; }
+.so-far-title { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--as-body); }
+.so-far-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+/* Tinted in the app's colour, with a bolder edge, so they stand apart from the app cards below. */
+.so-far-tile { --tile: var(--as-accent); display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; background: color-mix(in srgb, var(--tile) 12%, var(--as-card)); border: 2px solid color-mix(in srgb, var(--tile) 55%, transparent); border-radius: 16px; color: var(--as-ink); text-decoration: none; box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--tile) 70%, transparent); }
+.so-far-leadpursuit { --tile: var(--as-app-leadpursuit); }
+.so-far-dreamlist { --tile: var(--as-app-dreamlist); }
+a.so-far-tile:hover { color: var(--as-ink); border-color: var(--tile); }
+.so-far-n { font-family: var(--as-font-heading); font-size: 40px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--tile); }
+.so-far-label { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
 .app-autoapply { color: var(--as-app-autoapply); }
 .app-leadpursuit { color: var(--as-app-leadpursuit); }
 .app-dreamlist { color: var(--as-app-dreamlist); }
@@ -98,6 +110,10 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
   .page-head { gap: 4px; padding-bottom: 4px; }
   .page-head h1 { font-size: 28px; }
   .cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .so-far-tiles { gap: 10px; }
+  .so-far-tile { padding: 14px 16px; border-radius: 12px; }
+  .so-far-n { font-size: 30px; }
+  .so-far-label { font-size: 13px; }
   .card { gap: 6px; padding: 16px; }
   .card .label { font-size: 12px; }
   .card .headline { font-size: 18px; }

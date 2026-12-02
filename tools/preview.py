@@ -88,7 +88,11 @@ def seed():
                            status_changed_at=datetime.utcnow() - timedelta(hours=i)))
     # TailorKit: a resume tailored for Acme (shows on its company page).
     db.session.add(ResumeVersion(run_id="preview-run", company_id=acme.id, company_name="Acme", role="Platform Engineer",
-                                 base_label="Software Engineer", status="done"))
+                                 base_label="Software Engineer", status="done", finished_at=datetime.utcnow()))
+    # Today so far (#142): Ann messaged today; Google's card was marked applied just now (Meta's is 20 days old).
+    from apps.leadpursuit.models import ACT_OUTREACH, LeadActivity
+    ann = Contact.query.filter_by(full_name="Ann Lee").one()
+    db.session.add(LeadActivity(contact_id=ann.id, kind=ACT_OUTREACH, channel="email", happened_at=datetime.utcnow(), text="Sample message"))
     db.session.commit()
 
 

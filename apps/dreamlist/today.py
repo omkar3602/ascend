@@ -19,3 +19,11 @@ def summary(now_utc=None):
         "nudges": sum(1 for c in cards if board.nudge_due(c, now_utc)),
         "url": url_for("dreamlist.index"),
     }
+
+
+def done_today(since_utc):
+    """For Today so far (#142): openings you applied to since midnight (marked I applied or moved to Applied)."""
+    from apps.dreamlist.models import Application
+    from core.models import CHANNEL_MANUAL
+    count = Application.query.filter(Application.channel == CHANNEL_MANUAL, Application.applied_at >= since_utc).count()
+    return {"count": count, "url": url_for("dreamlist.index", stage="applied")}
