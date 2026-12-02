@@ -25,7 +25,37 @@ SUMMARIES = {
     "autoapply": autoapply_today.summary,
 }
 
+# Today so far (#142): what you did since midnight, New York time. (key, label, the app's counter)
+DONE_TODAY = (
+    ("leadpursuit", "leads messaged", "lead messaged", leadpursuit_today.done_today),
+    ("dreamlist", "applied in DreamList", "applied in DreamList", dreamlist_today.done_today),
+    ("tailorkit", "resumes tailored", "resume tailored", tailorkit_today.done_today),
+)
+
 bp = Blueprint("today", __name__, template_folder="templates")
+
+
+def day_start_utc(now_utc=None):
+    """Midnight New York time, as naive UTC: when Today so far starts again."""
+    local = (now_utc or datetime.utcnow()).replace(tzinfo=timezone.utc).astimezone(TZ)
+    return local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def done_today(now_utc=None):
+    """[(app key, label, count or None, url)] for the mounted apps; None when an app's count failed."""
+    mounted = current_app.extensions.get("ascend_apps", ())
+    since = day_start_utc(now_utc)
+    tiles = []
+    for key, many, one, counter in DONE_TODAY:
+        if key not in mounted:
+            continue
+        try:
+            found = counter(since)
+            tiles.append((key, one if found["count"] == 1 else many, found["count"], found["url"]))
+        except Exception:  # one app's trouble shouldn't take down the home page
+            log.exception("[today] %s done_today failed", key)
+            tiles.append((key, many, None, None))
+    return tiles
 
 
 def _gather():
@@ -117,6 +147,7 @@ def index():
         "today/index.html",
         active_app="today",
         cards=cards,
+        done=done_today(),
         groups=by_app(up_next(cards)),
         date_long=now.strftime("%A, %B %-d"),
         date_short=now.strftime("%A, %b %-d"),

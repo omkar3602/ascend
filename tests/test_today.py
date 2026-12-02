@@ -204,3 +204,54 @@ def test_up_next_is_one_table_per_app_without_an_app_column(client):
     assert "<th>App</th>" not in section
     assert section.count('class="up-next-app app-leadpursuit">LeadPursuit</h3>') == 1
     assert "Dee Due" in section
+
+
+def test_today_so_far_counts_since_midnight_new_york(client):
+    """#142: leads messaged, DreamList applications and resumes tailored, since midnight New York time."""
+    from apps.leadpursuit.models import ACT_OUTREACH
+    from core.models import CHANNEL_MANUAL, Application, JobPosting, ResumeVersion
+    since = today.day_start_utc()
+    now, before = datetime.utcnow(), since - timedelta(minutes=1)
+    sam, kim, old = _lead("Sam Roe", "contacted"), _lead("Kim Lee", "contacted"), _lead("Old Lead", "contacted")
+    for who, when in ((sam, now), (sam, now), (kim, now), (old, before)):   # Sam twice is one lead
+        db.session.add(LeadActivity(contact_id=who.id, kind=ACT_OUTREACH, happened_at=when, text="hi"))
+    db.session.add(LeadActivity(contact_id=old.id, kind=ACT_REPLY, happened_at=now, text="a reply isn't you messaging"))
+    for i, applied in enumerate((now, now, before, None)):
+        posting = JobPosting(source="dreamlist", company_name="Acme", title=f"Role {i}")
+        db.session.add(posting)
+        db.session.flush()
+        db.session.add(Application(posting_id=posting.id, channel=CHANNEL_MANUAL, status="applied" if applied else "saved", applied_at=applied))
+    posting = JobPosting(source="tsenta", company_name="Acme", title="Auto")
+    db.session.add(posting)
+    db.session.flush()
+    db.session.add(Application(posting_id=posting.id, channel="auto", status="applied", applied_at=now))   # AutoApply's isn't yours
+    for i, (status, finished) in enumerate((("done", now), ("done", now), ("done", now), ("failed", now), ("done", before), ("running", None))):
+        db.session.add(ResumeVersion(run_id=f"run-{i}", status=status, finished_at=finished))
+    db.session.commit()
+
+    html = client.get("/").get_data(as_text=True)
+    assert "Today so far" in html
+    assert '<span class="so-far-n">2</span><span class="so-far-label app-leadpursuit">leads messaged</span>' in html
+    assert '<span class="so-far-n">2</span><span class="so-far-label app-dreamlist">applied in DreamList</span>' in html
+    assert '<span class="so-far-n">3</span><span class="so-far-label app-tailorkit">resumes tailored</span>' in html
+    assert 'href="/dreamlist/?stage=applied"' in html
+
+
+def test_today_so_far_starts_again_at_midnight_new_york():
+    assert today.day_start_utc(_ny_to_utc(2026, 12, 2, 23, 59)) == _ny_to_utc(2026, 12, 2, 0)
+    assert today.day_start_utc(_ny_to_utc(2026, 12, 3, 0, 1)) == _ny_to_utc(2026, 12, 3, 0)
+    assert today.day_start_utc(_ny_to_utc(2026, 7, 1, 1)) == _ny_to_utc(2026, 7, 1, 0)   # summer time
+
+
+def test_today_so_far_says_one_and_survives_a_failing_count(client, monkeypatch):
+    from core.models import ResumeVersion
+    db.session.add(ResumeVersion(run_id="one", status="done", finished_at=datetime.utcnow()))
+    db.session.commit()
+
+    def broken(since):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(today, "DONE_TODAY", (("leadpursuit", "leads messaged", "lead messaged", broken),) + today.DONE_TODAY[1:])
+    html = client.get("/").get_data(as_text=True)
+    assert "1</span><span class=\"so-far-label app-tailorkit\">resume tailored</span>" in html
+    assert '<span class="so-far-n">–</span><span class="so-far-label app-leadpursuit">leads messaged</span>' in html
+    assert '0</span><span class="so-far-label app-dreamlist">applied in DreamList' in html

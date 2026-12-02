@@ -28,3 +28,12 @@ def summary(today=None, now_utc=None):
         ],
         "url": url_for("leads.board"),
     }
+
+
+def done_today(since_utc):
+    """For Today so far (#142): leads you messaged since midnight (one per lead, however many messages)."""
+    from core.db import db
+    from apps.leadpursuit.models import ACT_OUTREACH
+    count = (db.session.query(db.func.count(db.distinct(LeadActivity.contact_id)))
+             .filter(LeadActivity.kind == ACT_OUTREACH, LeadActivity.happened_at >= since_utc).scalar())
+    return {"count": count or 0, "url": url_for("leads.board")}

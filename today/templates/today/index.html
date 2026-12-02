@@ -20,6 +20,21 @@
 {%- endfor %}
 {%- if off_items %}<p class="as-off-banner">Off in <a href="{{ with_back(url_for('today.settings_page')) }}">Settings</a>: {{ off_items | join(' · ') }}.</p>{% endif %}
 
+{%- if done %}
+<section class="so-far" aria-labelledby="so-far-title">
+  <h2 id="so-far-title" class="so-far-title">Today so far</h2>
+  <div class="so-far-tiles">
+    {%- for key, label, count, url in done %}
+    {%- if count is none %}
+    <div class="so-far-tile"><span class="so-far-n">–</span><span class="so-far-label app-{{ key }}">{{ label }}</span></div>
+    {%- else %}
+    <a class="so-far-tile" href="{{ url }}"><span class="so-far-n">{{ count }}</span><span class="so-far-label app-{{ key }}">{{ label }}</span></a>
+    {%- endif %}
+    {%- endfor %}
+  </div>
+</section>
+{%- endif %}
+
 <div class="cards">
   {%- set lp = cards.get("leadpursuit") %}
   {%- if lp %}
