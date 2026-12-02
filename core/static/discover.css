@@ -50,7 +50,12 @@ a.dv-chip:hover { color: var(--as-accent-text); }
 .dv-dismissed td { color: var(--muted); }
 .dv-dismissed .dv-co { font-weight: 600; }
 .dv-restore { background: none; border: 0; padding: 4px; font: inherit; font-size: 14px; color: var(--as-accent-text); cursor: pointer; }
-.dv-bulk { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.dv-bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+/* Select all (#144): above the table with the two buttons; shown by discover.js, since it needs it. */
+.dv-all { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px 0 22px; margin-right: auto; font-size: 15px; font-weight: 600; cursor: pointer; }
+.dv-all[hidden] { display: none; }
+.dv-all input { width: 18px; height: 18px; margin: 0; }
+.dv-picked { font-weight: 400; font-size: 14px; }
 .dv-toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px);
   width: max-content; padding: 10px 16px; border-radius: 12px; background: var(--as-ink); color: var(--as-card); font-size: 14px; text-align: center;
@@ -79,6 +84,7 @@ a.dv-chip:hover { color: var(--as-accent-text); }
   .dv-decision .btn { min-height: 44px; }
   .dv-kept { background: var(--as-accent-fill) !important; border-color: color-mix(in srgb, var(--as-accent) 45%, transparent) !important; }
   .dv-table .dv-kept .dv-decision, .dv-table .dv-dismissed .dv-decision { display: flex; align-items: center; justify-content: space-between; }
+  .dv-all { flex-basis: 100%; padding-left: 16px; }
   .dv-bulk .btn { flex: 1; }
   .dv-toast { bottom: calc(88px + env(safe-area-inset-bottom)); }   /* above the bottom bar */
 }

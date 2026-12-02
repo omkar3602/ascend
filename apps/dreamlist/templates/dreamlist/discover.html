@@ -70,6 +70,14 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
   <form class="dv-decide" method="post" action="{{ url_for('dreamlist.decide') }}">
     <input type="hidden" name="day" value="{{ day.isoformat() }}">
     {% if openings %}
+    {% set to_review = openings | selectattr('status', 'equalto', 'pending') | list %}
+    {% if to_review %}
+    <div class="dv-bulk">
+      <label class="dv-all" hidden><input type="checkbox" data-select-all> <span>Select all</span> <span class="dv-picked muted" data-picked></span></label>
+      <button class="btn btn-primary" type="submit" name="action" value="keep-selected">Keep selected</button>
+      <button class="btn btn-secondary" type="submit" name="action" value="dismiss-selected">Dismiss selected</button>
+    </div>
+    {% endif %}
     <div class="dv-box">
     <table class="dv-table">
       <thead><tr><th class="dv-pick"><span class="visually-hidden">Select</span></th><th>Company</th><th>Opening</th><th>Location</th><th>Posted</th><th class="dv-decision">Decision</th></tr></thead>
@@ -97,12 +105,6 @@ Datadog,Data Engineer,Remote (US),,"></textarea>
       </tbody>
     </table>
     </div>
-    {% if openings | selectattr('status', 'equalto', 'pending') | list %}
-    <div class="dv-bulk">
-      <button class="btn btn-primary" type="submit" name="action" value="keep-selected">Keep selected</button>
-      <button class="btn btn-secondary" type="submit" name="action" value="dismiss-selected">Dismiss selected</button>
-    </div>
-    {% endif %}
     {% endif %}
   </form>
   {% endif %}
