@@ -256,3 +256,30 @@ def test_today_so_far_says_one_and_survives_a_failing_count(client, monkeypatch)
     html = client.get("/").get_data(as_text=True)
     assert '1</span><span class="so-far-label app-dreamlist">applied in DreamList</span>' in html
     assert '<span class="so-far-n">–</span><span class="so-far-label app-leadpursuit">leads messaged</span>' in html
+
+
+def test_a_lead_moved_to_contacted_counts_as_messaged(client):
+    """#146: dragging a lead to Contacted counts, once per lead, with or without a logged message."""
+    from apps.leadpursuit.models import ACT_OUTREACH
+    dragged, logged, both = _lead("Dee Drag", "reach"), _lead("Lo Logged", "reach"), _lead("Bo Both", "reach")
+    other, yesterday = _lead("Ot Other", "reach"), _lead("Yes Terday", "reach")
+    dragged.set_stage("contacted")
+    both.set_stage("contacted")
+    both.activities.append(LeadActivity(kind=ACT_OUTREACH, happened_at=datetime.utcnow(), text="hi"))
+    logged.log_contact(ACT_OUTREACH, datetime.utcnow(), "email", "hi")        # moves it to Contacted as well
+    other.set_stage("replied")                                                 # not Contacted
+    yesterday.set_stage("contacted", when=today.day_start_utc() - timedelta(minutes=1))
+    db.session.commit()
+    html = client.get("/").get_data(as_text=True)
+    assert '<span class="so-far-n">3</span><span class="so-far-label app-leadpursuit">leads messaged</span>' in html
+
+
+def test_a_dreamlist_card_dragged_to_applied_counts(client):
+    """#146: the board's drag (JSON) to Applied counts in "applied in DreamList", like I applied."""
+    client.post("/dreamlist/openings", data={"company": "Acme", "title": "Engineer", "url": "https://jobs.example/drag"})
+    from core.models import Application
+    card = Application.query.filter_by(channel="manual").one()
+    assert client.post(f"/dreamlist/cards/{card.id}/stage", data={"stage": "applied"},
+                       headers={"X-Requested-With": "fetch", "Accept": "application/json"}).get_json()["ok"]   # as dreamlist.js drags
+    html = client.get("/").get_data(as_text=True)
+    assert '<span class="so-far-n">1</span><span class="so-far-label app-dreamlist">applied in DreamList</span>' in html

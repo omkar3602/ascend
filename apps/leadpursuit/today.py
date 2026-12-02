@@ -31,9 +31,13 @@ def summary(today=None, now_utc=None):
 
 
 def done_today(since_utc):
-    """For Today so far (#142): leads you messaged since midnight (one per lead, however many messages)."""
+    """For Today so far (#142): leads you messaged since midnight, one per lead however many messages.
+    A move to Contacted counts too (#146): dragging a lead there means you reached out, even with no message logged."""
     from core.db import db
-    from apps.leadpursuit.models import ACT_OUTREACH
+    from apps.leadpursuit.models import ACT_OUTREACH, ACT_STAGE, STAGE_CONTACTED, STAGE_LABELS
+    to_contacted = f"% → {STAGE_LABELS[STAGE_CONTACTED]}"   # set_stage's text, "<from> → Contacted", maybe with " (reason)"
+    moved = db.and_(LeadActivity.kind == ACT_STAGE,
+                    db.or_(LeadActivity.text.like(to_contacted), LeadActivity.text.like(to_contacted + " (%")))
     count = (db.session.query(db.func.count(db.distinct(LeadActivity.contact_id)))
-             .filter(LeadActivity.kind == ACT_OUTREACH, LeadActivity.happened_at >= since_utc).scalar())
+             .filter(db.or_(LeadActivity.kind == ACT_OUTREACH, moved), LeadActivity.happened_at >= since_utc).scalar())
     return {"count": count or 0, "url": url_for("leads.board")}
