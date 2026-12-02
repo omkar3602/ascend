@@ -35,7 +35,8 @@ def application_for(company, role, link=""):
     """The card an opening already has in Applications, or None."""
     query = Application.query.filter_by(channel=CHANNEL_MANUAL).join(JobPosting).filter(JobPosting.source == board.SOURCE)
     if link:
-        return query.filter(JobPosting.url == link).first()
+        posting = board.find_posting(link)      # however the link is written (#39)
+        return query.filter(Application.posting_id == posting.id).first() if posting else None
     row = companies.find(company)
     if row is None:
         return None
@@ -43,10 +44,23 @@ def application_for(company, role, link=""):
                         db.func.lower(JobPosting.title) == role.lower()).first()
 
 
+def listed(link):
+    """The opening already in Discover with this link, however it's written (#39), or None."""
+    if not link:
+        return None
+    exact = DiscoveredOpening.query.filter_by(dedupe_key=opening_key("", "", link)).first()
+    if exact is not None:
+        return exact
+    key = board.link_key(link)
+    rows = db.session.query(DiscoveredOpening.id, DiscoveredOpening.link).filter(DiscoveredOpening.link.isnot(None))
+    found = next((i for i, other in rows if board.link_key(other) == key), None)
+    return db.session.get(DiscoveredOpening, found) if found else None
+
+
 def add(company, role, location, link, posted_at, day):
     """File one opening under `day`. False if it's already here or in Applications."""
     key = opening_key(company, role, link)
-    if DiscoveredOpening.query.filter_by(dedupe_key=key).first() or application_for(company, role, link):
+    if listed(link) or DiscoveredOpening.query.filter_by(dedupe_key=key).first() or application_for(company, role, link):
         return False
     db.session.add(DiscoveredOpening(day=day, company=company, role=role, location=location or None, link=link or None,
                                      posted_at=posted_at, dedupe_key=key))

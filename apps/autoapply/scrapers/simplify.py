@@ -19,8 +19,11 @@ from apps.autoapply import config as cfg
 from apps.autoapply.db import db
 from apps.autoapply.models import Job
 from apps.autoapply.scrapers import common, description_fetch
+from core import job_page
 
 REQUEST_TIMEOUT_S = 30
+REREAD_LIMIT = 25   # waiting postings with a bad description, read again per sync
+_reread = set()     # ... once each while the process runs: their ids
 
 
 def sync_jobs(app):
@@ -52,14 +55,17 @@ def sync_jobs(app):
                 skipped += 1
                 continue
 
-            # listings.json never has a JD (see _parse_entry). Fetch it from
-            # the application link itself - but only once per job: if we
-            # already captured one, keep it rather than let a transient
-            # fetch failure on resync wipe it back out.
-            if existing and existing.description:
+            # listings.json never has a JD (see _parse_entry). Read it from the
+            # posting itself - but only once per job: a description already
+            # captured is kept, rather than let a transient failure on resync
+            # wipe it back out. One that isn't a description (an application
+            # form, a cookie notice: saved before #107) is read again.
+            if existing and existing.description and (existing.id in _reread or not job_page.problem(existing.description)):
                 data["description"] = existing.description
             else:
                 data["description"] = fetch_description(data["job_url"])
+                if existing and existing.description:
+                    _reread.add(existing.id)
 
             is_new = common.upsert_job("simplify", data)
             if is_new:
@@ -72,7 +78,21 @@ def sync_jobs(app):
             # transaction around the whole run would stay open, holding its row
             # locks, for the entire sync (~12 min on a cold backfill).
             db.session.commit()
-    return {"created": created, "updated": updated, "skipped": skipped, "too_old": too_old}
+        reread = _reread_bad_descriptions(fetch_description)
+    return {"created": created, "updated": updated, "skipped": skipped, "too_old": too_old, "reread": reread}
+
+
+def _reread_bad_descriptions(fetch_description):
+    """Postings still waiting, no longer in the fresh list, whose stored text
+    isn't a description (#107): read once more. Anything applied to or passed
+    on is never touched. Returns how many were read."""
+    waiting = Job.query.filter(Job.source == "simplify", Job.status == "new", Job.description.isnot(None)).order_by(Job.id.desc())
+    bad = [job for job in waiting if job.id not in _reread and job.description and job_page.problem(job.description)][:REREAD_LIMIT]
+    for job in bad:
+        _reread.add(job.id)
+        job.description = fetch_description(job.job_url)
+        db.session.commit()
+    return len(bad)
 
 
 def _parse_entry(entry):

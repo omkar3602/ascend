@@ -23,6 +23,8 @@ BARS = [
     ((33, 21, 11, 37), "#F08A4B"),
     ((47, 8, 11, 50), "#A78BFA"),
 ]
+EXTENSION_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "extensions", "dreamlist")
+EXTENSION_SIZES = (16, 32, 48, 128)      # the Chrome extension's (#39)
 SIZES = {"icon-192.png": 192, "icon-512.png": 512, "apple-touch-icon.png": 180}
 
 
@@ -44,6 +46,8 @@ def main():
     for name, size in SIZES.items():
         draw(size).save(os.path.join(OUT_DIR, name), optimize=True)
         print(f"wrote {name} ({size}x{size})")
+    for size in EXTENSION_SIZES:
+        draw(size).save(os.path.join(EXTENSION_DIR, f"icon-{size}.png"), optimize=True)
 
 
 if __name__ == "__main__":

@@ -82,6 +82,41 @@ On import, apply auto-apply's title keywords, US-location and experience rules, 
 
 **Done when:** a day's Duet openings appear under To apply (Saved until #98) with no download or upload by you, with no duplicates.
 
+### Red 1c: a Chrome extension adds an opening from its page (Phase 7, #39)
+
+**Status:** built Nov 28 on branch `p7-description-reader`, with #107 (the shared description reader in `core`), by Omkar's choice one PR for both; not merged yet. No migration. Changed Dec 1 at Omkar's request: opening it saves nothing; it shows what it read in a form to edit, and Save saves it.
+
+On a posting's page in Chrome on the Mac, click Ascend's toolbar button, check or edit what it read, and Save: the opening goes on the DreamList board under To apply (called Saved until #98), with its job description, so Tailor resume has the real posting to work from. Today openings come from Duet's file or the Add an opening form, and neither usually has a description: on Nov 28 none of the 28 cards on the board had one.
+
+**What posting pages give us.** Checked Nov 28 by opening one posting each at 13 places. Seven carry the standard JobPosting data (Meta, Microsoft, NVIDIA's Workday, Adobe, Capital One, Snowflake, Ashby); six don't (Amazon, Databricks, Google, Apple, Airbnb, Greenhouse). Every one has the role in `og:title`, some with the company added on the end. The page heading alone isn't safe: Google's says "Job Details" and Microsoft's "Single Position". JobPosting's company isn't always safe either: NVIDIA's says "DE01 NVIDIA Germany". Not checked: Stripe and Uber (the listing didn't load), Netflix (no posting page opened), and the targets not named here.
+
+**The extension** (`extensions/dreamlist/`, Manifest V3, no build step, loaded unpacked):
+
+- Permissions: `activeTab` and `scripting` (it can read a page only when you click, only that tab) and `http://127.0.0.1:8000/*`. It runs on the Mac only.
+- On a click it collects the link, the page title, `og:title`, the site's name, headings, JobPosting data, any text you selected, and the page's text and HTML without its scripts and form fields, and sends them to Ascend, which keeps only the opening. It decides nothing itself: Ascend reads the page, so a fix for a site is Python with a test, and needs no extension reload.
+- The popup is a form with what was read: company, role, location, date posted, link and job description, all editable. Nothing is saved until Save to DreamList; then it says so, with Open card and Undo. What couldn't be read is said above the form. If the opening is already in Applications, it says under which stage, the form has the card's own details (blanks filled in from the page), and Save changes changes the card; its stage stays. Chrome closes the popup when you click outside it, so unsaved edits are kept in the browser for that posting, for an hour, and come back (Start over drops them). If Ascend isn't running, it says so.
+- On LinkedIn it reads nothing: LinkedIn bans extensions that scrape or copy its pages and may restrict the account. The popup asks you to open the company's own posting, or paste the details into the form.
+
+**Ascend's side:**
+
+- `POST /dreamlist/clip/read` (JSON only), which saves nothing, and `/save`, plus Undo, which removes only a card that Save made. The address that saved on a click (`/dreamlist/clip`) is gone. Requests from a website's origin are refused, so no page you visit can add cards.
+- `apps/dreamlist/page_reader.py`, page data in, opening out:
+  - Company: the target company whose careers page this is (host without `www.`, and the path too for Google); then JobPosting's; then the name in a Greenhouse, Lever or Ashby link; then the site's name.
+  - Role: the feed's, then JobPosting's title, then `og:title`, with the company's name trimmed off the end.
+  - Location and date posted: the feed's, then JobPosting's, or blank.
+  - Description: text you selected before clicking; else #107's reader: the job site's official feed, found from the link (Ascend asks the job site for that job; nothing about you is sent), then the page's text as sent by the extension, and nothing if neither passes its quality check. Never JobPosting's: Microsoft's stops partway (2,250 and 1,295 characters on two postings, one ending mid-list) and Meta's keeps responsibilities and qualifications in separate fields. No AI model. The popup shows its length and where it came from, and it can be edited or pasted.
+  - A feed's role, location and date are used when there is one. Its company isn't: it's often only the name in the link.
+  - JobPosting data is used only when its title is on the page: sites that change jobs without reloading leave the last job's behind.
+- The same opening is one card, whichever way it came in. `board.add_opening` compares links cleaned up: no `www.`, `#...`, trailing slash or tracking (`utm_*`, `gh_src`, ...), and no query at all when the path already has the job's number. Discover (Duet's openings, #112) and LeadPursuit's + DreamList (#131) match links the same way. An opening waiting in Discover is kept by Save, and Undo puts it back. Duet's import and Add an opening fill in an existing card's blank description, location and date and overwrite nothing; only Save changes does, with what the form shows.
+- AutoApply's role rules don't apply: saving is your choice, as with Add an opening.
+- A company that isn't on the target list is still saved. The popup says AutoApply may apply there too, with an "Add to target companies" button.
+
+**Out of scope:** filling in application forms, the phone, marking a card Applied, the Chrome Web Store, descriptions for the cards already on the board (opening it on their postings and saving fills them in), and postings inside another site's frame that have no feed.
+
+**Order:** #107; this entry; then `page_reader.py` with saved pages from the sites above as fixtures; then the endpoint and link matching; then the extension, tried in Chrome against `tools/preview.py`. On the Mac after merging: `git pull`, `./ascend restart`, then once in `chrome://extensions`: Developer mode, Load unpacked, `extensions/dreamlist`.
+
+**Done when:** on a posting page the extension shows its role, company, link and description (when the page or its feed has one) to check and edit, nothing is saved until Save puts it on the DreamList board, and a second Save, or Duet listing the same link, adds nothing.
+
 ## Red 2: DreamList, the Manual Application Tracker
 
 **Status:** done Nov 27 (PR #26, migration `0004_dreamlist` live). Omkar checked it live: a target-company opening went from Saved through Tailor resume to Applied with its resume attached, and its card listed the company's LeadPursuit contacts. The board at `/dreamlist` follows the mockup: stages as columns on the laptop (drag a card to move it), one stage at a time behind chips on the phone. Built after Phase 3, so a card is the suite's application with channel "manual" on a job posting (no separate `ManualApplication` table), with when you applied, the tailored resume you sent, a referral and notes; `application_activities` (migration `0004_dreamlist`) logs every move. "Tailor resume" opens TailorKit with the posting's description filled in and ties the run to the posting; "I applied" attaches the newest finished resume. The card page lists the company's LeadPursuit contacts (LeadPursuit offers them through `core.web.provide`, so neither app imports the other), and LeadPursuit's company page links back to the card. An Applied card gets a nudge tag after 14 quiet days; Today counts roles to apply to, applications sent and nudges due. Openings are added by hand until red 1's import and target list; the "AutoApply skips your target list" banner comes with red 1's guard. Done when: met in `tests/test_dreamlist.py` and confirmed on the Mac on Nov 27. **Since (Phase 7, #98):** five stages (To apply, Applied, Interviewing, Offer, Closed; migration `0007_dreamlist_stages`) on LeadPursuit's own board, moved by six-dot handles; Tailor resume leaves the card under To apply; the target-list note is on the Target companies page.
