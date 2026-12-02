@@ -34,6 +34,7 @@
     form.replaceWith(fresh);
 
     fresh.querySelectorAll("input[name=ids]").forEach(function (t) { t.checked = ticked.indexOf(t.value) !== -1; });
+    syncAll();
     if (box && fresh.querySelector(".dv-box")) fresh.querySelector(".dv-box").scrollLeft = left;
     row = rowId && document.getElementById(rowId);
     var target = row ? window.scrollY + row.getBoundingClientRect().top - top : scroll;
@@ -44,6 +45,27 @@
     }
     return true;
   }
+
+  // Select all (#144): ticks every lead or opening still to review on the day shown.
+  function syncAll() {
+    var all = document.querySelector("form.dv-decide [data-select-all]");
+    if (!all) return;
+    var boxes = document.querySelectorAll("form.dv-decide input[name=ids]");
+    var ticked = document.querySelectorAll("form.dv-decide input[name=ids]:checked").length;
+    all.closest(".dv-all").hidden = !boxes.length;
+    all.checked = boxes.length > 0 && ticked === boxes.length;
+    all.indeterminate = ticked > 0 && ticked < boxes.length;
+    var picked = document.querySelector("form.dv-decide [data-picked]");
+    if (picked) picked.textContent = ticked ? "(" + ticked + " of " + boxes.length + ")" : "";
+  }
+
+  document.addEventListener("change", function (e) {
+    if (e.target.matches("form.dv-decide [data-select-all]")) {
+      var on = e.target.checked;
+      document.querySelectorAll("form.dv-decide input[name=ids]").forEach(function (t) { t.checked = on; });
+    }
+    if (e.target.matches("form.dv-decide [data-select-all], form.dv-decide input[name=ids]")) syncAll();
+  });
 
   document.addEventListener("submit", function (e) {
     var form = e.target, button = e.submitter;
@@ -69,4 +91,6 @@
       toast("That didn't save. Check the connection and try again.", true);
     });
   });
+  syncAll();
+  window.addEventListener("pageshow", syncAll);   // Back restores ticks without a change event
 })();
