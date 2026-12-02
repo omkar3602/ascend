@@ -207,7 +207,7 @@ def test_up_next_is_one_table_per_app_without_an_app_column(client):
 
 
 def test_today_so_far_counts_since_midnight_new_york(client):
-    """#142: leads messaged, DreamList applications and resumes tailored, since midnight New York time."""
+    """#142: leads messaged and DreamList applications, since midnight New York time."""
     from apps.leadpursuit.models import ACT_OUTREACH
     from core.models import CHANNEL_MANUAL, Application, JobPosting, ResumeVersion
     since = today.day_start_utc()
@@ -225,15 +225,14 @@ def test_today_so_far_counts_since_midnight_new_york(client):
     db.session.add(posting)
     db.session.flush()
     db.session.add(Application(posting_id=posting.id, channel="auto", status="applied", applied_at=now))   # AutoApply's isn't yours
-    for i, (status, finished) in enumerate((("done", now), ("done", now), ("done", now), ("failed", now), ("done", before), ("running", None))):
-        db.session.add(ResumeVersion(run_id=f"run-{i}", status=status, finished_at=finished))
+    db.session.add(ResumeVersion(run_id="run-1", status="done", finished_at=now))   # tailoring isn't a tile
     db.session.commit()
 
     html = client.get("/").get_data(as_text=True)
     assert "Today so far" in html
     assert '<span class="so-far-n">2</span><span class="so-far-label app-leadpursuit">leads messaged</span>' in html
     assert '<span class="so-far-n">2</span><span class="so-far-label app-dreamlist">applied in DreamList</span>' in html
-    assert '<span class="so-far-n">3</span><span class="so-far-label app-tailorkit">resumes tailored</span>' in html
+    assert "resumes tailored" not in html and "resume tailored" not in html
     assert 'href="/dreamlist/?stage=applied"' in html
 
 
@@ -244,14 +243,16 @@ def test_today_so_far_starts_again_at_midnight_new_york():
 
 
 def test_today_so_far_says_one_and_survives_a_failing_count(client, monkeypatch):
-    from core.models import ResumeVersion
-    db.session.add(ResumeVersion(run_id="one", status="done", finished_at=datetime.utcnow()))
+    from core.models import CHANNEL_MANUAL, Application, JobPosting
+    posting = JobPosting(source="dreamlist", company_name="Acme", title="Role")
+    db.session.add(posting)
+    db.session.flush()
+    db.session.add(Application(posting_id=posting.id, channel=CHANNEL_MANUAL, status="applied", applied_at=datetime.utcnow()))
     db.session.commit()
 
     def broken(since):
         raise RuntimeError("boom")
     monkeypatch.setattr(today, "DONE_TODAY", (("leadpursuit", "leads messaged", "lead messaged", broken),) + today.DONE_TODAY[1:])
     html = client.get("/").get_data(as_text=True)
-    assert "1</span><span class=\"so-far-label app-tailorkit\">resume tailored</span>" in html
+    assert '1</span><span class="so-far-label app-dreamlist">applied in DreamList</span>' in html
     assert '<span class="so-far-n">–</span><span class="so-far-label app-leadpursuit">leads messaged</span>' in html
-    assert '0</span><span class="so-far-label app-dreamlist">applied in DreamList' in html

@@ -29,7 +29,6 @@ SUMMARIES = {
 DONE_TODAY = (
     ("leadpursuit", "leads messaged", "lead messaged", leadpursuit_today.done_today),
     ("dreamlist", "applied in DreamList", "applied in DreamList", dreamlist_today.done_today),
-    ("tailorkit", "resumes tailored", "resume tailored", tailorkit_today.done_today),
 )
 
 bp = Blueprint("today", __name__, template_folder="templates")

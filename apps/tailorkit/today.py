@@ -16,10 +16,3 @@ def summary():
         "last_url": url_for("tailorkit.show_job", job_id=last["id"]) if last else None,
         "url": url_for("tailorkit.index"),
     }
-
-
-def done_today(since_utc):
-    """For Today so far (#142): resumes tailored since midnight, revisions included (finished, not failed)."""
-    from core.models import ResumeVersion
-    count = ResumeVersion.query.filter(ResumeVersion.status == jobs.DONE, ResumeVersion.finished_at >= since_utc).count()
-    return {"count": count, "url": url_for("tailorkit.index")}

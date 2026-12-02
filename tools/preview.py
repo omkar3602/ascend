@@ -86,7 +86,7 @@ def seed():
                            job_url=f"https://jobs.example/{i}", location="New York, NY", status=status,
                            applied_via="auto" if status == "applied" else None,
                            status_changed_at=datetime.utcnow() - timedelta(hours=i)))
-    # TailorKit: a resume tailored for Acme (shows on its company page), finished today.
+    # TailorKit: a resume tailored for Acme (shows on its company page).
     db.session.add(ResumeVersion(run_id="preview-run", company_id=acme.id, company_name="Acme", role="Platform Engineer",
                                  base_label="Software Engineer", status="done", finished_at=datetime.utcnow()))
     # Today so far (#142): Ann messaged today; Google's card was marked applied just now (Meta's is 20 days old).

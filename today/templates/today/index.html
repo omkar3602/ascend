@@ -26,9 +26,9 @@
   <div class="so-far-tiles">
     {%- for key, label, count, url in done %}
     {%- if count is none %}
-    <div class="so-far-tile"><span class="so-far-n">–</span><span class="so-far-label app-{{ key }}">{{ label }}</span></div>
+    <div class="so-far-tile so-far-{{ key }}"><span class="so-far-n">–</span><span class="so-far-label app-{{ key }}">{{ label }}</span></div>
     {%- else %}
-    <a class="so-far-tile" href="{{ url }}"><span class="so-far-n">{{ count }}</span><span class="so-far-label app-{{ key }}">{{ label }}</span></a>
+    <a class="so-far-tile so-far-{{ key }}" href="{{ url }}"><span class="so-far-n">{{ count }}</span><span class="so-far-label app-{{ key }}">{{ label }}</span></a>
     {%- endif %}
     {%- endfor %}
   </div>
