@@ -5,6 +5,7 @@ import types
 
 import pytest
 
+from apps.autoapply.automation import filters
 from apps.autoapply.automation import tsenta_mcp as tm
 from apps.autoapply.automation import tsenta_oauth as oauth
 
@@ -141,11 +142,41 @@ def test_feed_pages_each_location_set_and_dedupes():
     pages = {("country:US", 1): {"jobs": [{"id": "a"}, {"id": "b"}], "hasMore": True}, ("country:US", 2): {"jobs": [{"id": "c"}], "hasMore": False},
              ("state:NY", 1): {"jobs": [{"id": "b"}, {"id": "d"}], "hasMore": False}}
     c = client({"get-job-recommendations": lambda args: pages[(args["locations"][0], args["page"])]})
-    assert [j["id"] for j in c.feed()] == ["a", "b", "c", "d"]
+    assert [j["id"] for j in c.feed(searches=("Software Engineer",))] == ["a", "b", "c", "d"]
     sent = [a for _, a, _ in c._call.calls]
     assert [(a["locations"], a["page"]) for a in sent] == [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1)]
     assert all(a["limit"] == 50 and a["datePosted"] == "24h" and a["needsSponsorship"] is True and a["excludeSearch"].startswith("Staff|") for a in sent)
     assert "jobTypes" not in sent[0]                                        # no ENTRY_LEVEL restriction
+
+
+def test_the_titles_go_out_as_searches_tsenta_accepts():
+    # Tsenta answers TEMPORARILY_UNAVAILABLE to a search of more than 36 terms (#148).
+    titles = (*filters.STRONG_TITLES, *filters.GENERIC_TITLES)
+    terms = [q.split("|") for q in filters.SEARCH_QUERIES]
+    assert len(filters.SEARCH_QUERIES) > 1 and all(len(t) <= filters.SEARCH_TERMS_PER_CALL for t in terms)
+    assert [t for ts in terms for t in ts] == list(titles)                    # every title, once, in order
+    assert filters.search_queries(["a", "b", "c"], per_call=2) == ("a|b", "c")
+    assert filters.search_queries(["a", "b"], per_call=20) == ("a|b",)
+
+
+def test_feed_runs_every_search_for_every_location_set_and_merges():
+    def reply(args):
+        return {"jobs": [{"id": f"{args['search']}-{args['locations'][0]}"}, {"id": "shared"}], "hasMore": False}
+    c = client({"get-job-recommendations": reply})
+    ids = [j["id"] for j in c.feed(searches=("s1", "s2"))]
+    assert ids == ["s1-country:US", "shared", "s1-state:NY", "s2-country:US", "s2-state:NY"]     # "shared" once
+    assert [(a["search"], a["locations"]) for _, a, _ in c._call.calls] == [
+        ("s1", ["country:US"]), ("s1", ["state:NY"]), ("s2", ["country:US"]), ("s2", ["state:NY"])]
+
+
+def test_a_failing_search_keeps_what_the_other_search_fetched():
+    def reply(args):
+        if args["search"] == "s2":
+            return {"jobs": [], "zeroResultReason": "TEMPORARILY_UNAVAILABLE"}
+        return {"jobs": [{"id": "a"}], "hasMore": False}
+    c = client({"get-job-recommendations": reply})
+    assert [j["id"] for j in c.feed(searches=("s1", "s2"), location_sets=(["country:US"],))] == ["a"]
+    assert any(n.startswith("search 2/2 ['country:US']: page 1 failed after 3 tries") for n in c.last_feed_notes)
 
 
 def test_feed_notes_odd_replies_and_raises_when_the_feed_is_down():
@@ -168,7 +199,7 @@ def test_a_temporarily_unavailable_page_is_retried_then_succeeds():
             return {"jobs": [], "zeroResultReason": "TEMPORARILY_UNAVAILABLE"}
         return {"jobs": [{"id": "a"}], "hasMore": False}
     c = client({"get-job-recommendations": reply})
-    assert [j["id"] for j in c.feed(location_sets=(["country:US"],))] == ["a"] and attempts["n"] == 3
+    assert [j["id"] for j in c.feed(searches=("Software Engineer",), location_sets=(["country:US"],))] == ["a"] and attempts["n"] == 3
 
 
 def test_one_failing_search_keeps_what_the_others_fetched():

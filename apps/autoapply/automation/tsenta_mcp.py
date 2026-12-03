@@ -45,7 +45,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation import tsenta_oauth as oauth
-from apps.autoapply.automation.filters import EXCLUDE_QUERY, SEARCH_QUERY
+from apps.autoapply.automation.filters import EXCLUDE_QUERY, SEARCH_QUERIES
 
 log = logging.getLogger(__name__)
 
@@ -513,40 +513,46 @@ class TsentaClient:
             return jobs, more, payload
         raise last
 
-    def feed(self, *, search=SEARCH_QUERY, exclude_search=EXCLUDE_QUERY, location_sets=DEFAULT_LOCATION_SETS, date_posted=FEED_DATE_WINDOW,
+    def feed(self, *, searches=SEARCH_QUERIES, exclude_search=EXCLUDE_QUERY, location_sets=DEFAULT_LOCATION_SETS, date_posted=FEED_DATE_WINDOW,
              limit=50, max_pages=20, needs_sponsorship=True):
-        """Every page of the feed for each location set, de-duplicated by Tsenta job id.
+        """Every page of the feed for each search and location set, de-duplicated by Tsenta job id.
 
-        A page that keeps failing (after retries) ends only its own location set: what was already
-        fetched is kept and a note is added to `last_feed_notes`. Only a feed that produced nothing at
-        all because of failures raises. Notes about odd replies (zero-result reasons) end up there too."""
+        The titles go out as several searches (`searches`, see filters.SEARCH_QUERIES) because Tsenta
+        refuses one with too many terms. A page that keeps failing (after retries) ends only its own
+        search and location set: what was already fetched is kept and a note is added to
+        `last_feed_notes`. Only a feed that produced nothing at all because of failures raises. Notes
+        about odd replies (zero-result reasons) end up there too."""
+        if isinstance(searches, str):
+            searches = (searches,)
         self.last_feed_notes = []
         found = {}
         failure = None
-        for locations in location_sets:
-            for page in range(1, max_pages + 1):
-                try:
-                    jobs, more, payload = self._feed_page(
-                        search=search, exclude_search=exclude_search, locations=locations, date_posted=date_posted,
-                        limit=limit, page=page, needs_sponsorship=needs_sponsorship)
-                except TsentaError as exc:
-                    if "NO_PROFILE" in str(exc):
-                        raise
-                    failure = exc
-                    self.last_feed_notes.append(f"{locations}: page {page} failed after {FEED_ATTEMPTS} tries ({exc}); kept the {len(found)} job(s) fetched so far")
-                    break
-                reason = payload.get("zeroResultReason")
-                # PAGINATION_EXCEEDED just means "no page after the last one" once we
-                # already have results; it isn't a problem worth reporting.
-                if not jobs and reason and not (reason == "PAGINATION_EXCEEDED" and found):
-                    self.last_feed_notes.append(f"{locations}: no results ({reason})")
-                for job in jobs:
-                    if job.get("id"):
-                        found.setdefault(job["id"], job)
-                if not more:
-                    break
-            else:
-                self.last_feed_notes.append(f"{locations}: stopped at {max_pages} pages")
+        for n, search in enumerate(searches, 1):
+            part = f"search {n}/{len(searches)} " if len(searches) > 1 else ""
+            for locations in location_sets:
+                for page in range(1, max_pages + 1):
+                    try:
+                        jobs, more, payload = self._feed_page(
+                            search=search, exclude_search=exclude_search, locations=locations, date_posted=date_posted,
+                            limit=limit, page=page, needs_sponsorship=needs_sponsorship)
+                    except TsentaError as exc:
+                        if "NO_PROFILE" in str(exc):
+                            raise
+                        failure = exc
+                        self.last_feed_notes.append(f"{part}{locations}: page {page} failed after {FEED_ATTEMPTS} tries ({exc}); kept the {len(found)} job(s) fetched so far")
+                        break
+                    reason = payload.get("zeroResultReason")
+                    # PAGINATION_EXCEEDED just means "no page after the last one" once we
+                    # already have results; it isn't a problem worth reporting.
+                    if not jobs and reason and not (reason == "PAGINATION_EXCEEDED" and found):
+                        self.last_feed_notes.append(f"{part}{locations}: no results ({reason})")
+                    for job in jobs:
+                        if job.get("id"):
+                            found.setdefault(job["id"], job)
+                    if not more:
+                        break
+                else:
+                    self.last_feed_notes.append(f"{part}{locations}: stopped at {max_pages} pages")
         if not found and failure is not None:
             raise failure
         return list(found.values())

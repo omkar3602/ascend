@@ -36,6 +36,8 @@ Job boards wired up so far:
 - **Zapply** (`scrapers/zapplyjobs.py`) and **SpeedyApply** (`scrapers/speedyapply.py`) — the
   Markdown tables in their GitHub repos. Browsing only: the hourly run doesn't use them.
 - **Tsenta's own feed** (`automation/tsenta_mcp.py`) — read only by the hourly run; it has no tab.
+  The target titles go out as two searches of 20 (`filters.SEARCH_QUERIES`): Tsenta refuses a
+  search of more than 36 terms with TEMPORARILY_UNAVAILABLE.
 
 A sync pulls only postings under 24 hours old (`scrapers/common.py`).
 
