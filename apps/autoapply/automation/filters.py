@@ -121,6 +121,20 @@ GENERIC_TITLES = (
     "Systems Engineer", "System Engineer", "Solutions Engineer", "Solution Engineer",
 )
 SEARCH_QUERY = "|".join((*STRONG_TITLES, *GENERIC_TITLES))
+# Tsenta's feed answers TEMPORARILY_UNAVAILABLE, every time, to a search of more than 36 terms
+# (found 2026-12-03, #148), so the titles go out as several searches of at most this many each.
+SEARCH_TERMS_PER_CALL = 20
+
+
+def search_queries(titles=(*STRONG_TITLES, *GENERIC_TITLES), per_call=SEARCH_TERMS_PER_CALL):
+    """The titles as "|"-joined searches of at most `per_call` terms, split as evenly as possible."""
+    titles = list(titles)
+    calls = max(1, -(-len(titles) // per_call))
+    size = -(-len(titles) // calls)
+    return tuple("|".join(titles[i:i + size]) for i in range(0, len(titles), size))
+
+
+SEARCH_QUERIES = search_queries()
 # Sent to Tsenta as `excludeSearch`; the local title rule (whole words) is the real gate.
 EXCLUDE_QUERY = "Staff|Principal|Lead|Manager|Director|Intern"
 _STRONG_TITLES = tuple(_words(t) for t in STRONG_TITLES)

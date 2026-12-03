@@ -114,9 +114,11 @@ def test_balance_and_feed_over_the_real_transport(fake_tsenta):
         jobs = tsenta.feed()
     assert [j["id"] for j in jobs] == ["a", "b", "c", "d"]                          # both pages, both location sets, "c" once
     calls = fake_tsenta["feed_calls"]
-    assert [(c["locations"], c["page"]) for c in calls] == [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1)]
-    assert all(c["needsSponsorship"] is True and c["datePosted"] == "24h" for c in calls)
-    assert "Software Engineer" in calls[0]["search"] and "Forward Deployed Engineer" in calls[0]["search"] and calls[0]["excludeSearch"].startswith("Staff|")
+    one_search = [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1)]
+    assert [(c["locations"], c["page"]) for c in calls] == one_search * 2                # the titles go out as two searches (#148)
+    assert all(c["needsSponsorship"] is True and c["datePosted"] == "24h" and c["excludeSearch"].startswith("Staff|") for c in calls)
+    assert "Software Engineer" in calls[0]["search"] and "Forward Deployed Engineer" in calls[3]["search"]
+    assert all(len(c["search"].split("|")) <= 20 for c in calls)
 
 
 def test_descriptions_are_converted_to_text(fake_tsenta):
