@@ -430,3 +430,16 @@ def test_lockheed_martin_is_on_the_never_apply_list(company, website, url):
 
 def test_lockheed_does_not_catch_unrelated_names():
     assert f.rule_never_apply(cand(company="Lockwood Labs", url="https://x.example/1"), NOW) is None
+
+
+@pytest.mark.parametrize("company,website,url", [
+    ("NVIDIA", None, "https://x.example/1"), ("Nvidia Corporation", None, "https://x.example/1"),
+    ("Acme", "https://www.nvidia.com", "https://x.example/1"),
+    ("Acme", None, "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Software-Engineer_JR2000000"),
+])
+def test_nvidia_is_on_the_never_apply_list(company, website, url):
+    assert "never-apply list" in f.rule_never_apply(cand(company=company, company_website=website, url=url), NOW)
+
+
+def test_nvidia_does_not_catch_unrelated_names():
+    assert f.rule_never_apply(cand(company="Envidian Labs", url="https://x.example/1"), NOW) is None
