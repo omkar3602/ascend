@@ -1,1 +1,1 @@
-Hi {first_name}, I'm interested in the {role} opening at {company}. It calls for {requirement}, and I {resume_point}. Would you be open to a quick chat about the role? Thanks, {my_name}
+Hi {first_name}, I'm a recent Computer Science MS grad from Stony Brook University, and I previously worked at JPMorgan Chase on ETL pipelines and ML/NLP. I saw the {role} opening at {company} and would love to connect and learn more. Thanks, {my_name}
