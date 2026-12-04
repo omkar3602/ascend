@@ -39,4 +39,4 @@ You fill in a LinkedIn connection note template. Don't write a new message. Repl
 
 - `body`: only the filled template. No other words, no quotation marks, no code block.
 - `subject`: empty.
-- `facts_used`: the resume fact used in {resume_point}, as a short phrase.
+- `facts_used`: each fact about the candidate's background the message mentions (in {resume_point}, or written into the template), each as a short phrase.

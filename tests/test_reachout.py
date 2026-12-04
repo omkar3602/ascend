@@ -189,7 +189,7 @@ def test_each_prompt_fills_in_a_template_from_the_base_resume(channel, limit):
 
 
 @pytest.mark.parametrize("channel, message, ask", [
-    ("linkedin", "quick_chat", "a quick chat about the role?"), ("linkedin", "referral", "referring me for this role?"),
+    ("linkedin", "quick_chat", "would love to connect and learn more."), ("linkedin", "referral", "referring me for this role?"),
     ("email", "quick_chat", "a quick chat about this role?"), ("email", "referral", "referring me for this role?")])
 def test_each_template_uses_the_blanks_its_prompt_explains(channel, message, ask):
     with open(reachout.template_path(channel, message), encoding="utf-8") as fh:
@@ -197,8 +197,18 @@ def test_each_template_uses_the_blanks_its_prompt_explains(channel, message, ask
     assert ask in template and template.startswith("Subject: ") == (channel == "email")
     assert len(template) < reachout.LINKEDIN_NOTE_LIMIT if channel == "linkedin" else len(template.split()) < 90
     blanks = set(re.findall(r"{\w+}", template)) - {"{booking_link}"}   # filled from Settings, not by the model
-    assert {"{first_name}", "{role}", "{company}", "{requirement}", "{resume_point}"} <= blanks
+    assert {"{first_name}", "{role}", "{company}", "{my_name}"} <= blanks
+    if (channel, message) != ("linkedin", "quick_chat"):   # the LinkedIn connection note states its facts itself (#152)
+        assert {"{requirement}", "{resume_point}"} <= blanks
     assert all(f"- {blank}:" in _prompt(channel) for blank in blanks)
+
+
+def test_the_linkedin_connection_note_is_the_one_asked_for():
+    with open(reachout.template_path("linkedin", "quick_chat"), encoding="utf-8") as fh:
+        template = fh.read().strip()
+    assert template.startswith("Hi {first_name}, I'm a recent Computer Science MS grad from Stony Brook University")
+    assert "JPMorgan Chase on ETL pipelines and ML/NLP" in template and template.endswith("Thanks, {my_name}")
+    assert set(re.findall(r"{\w+}", template)) == {"{first_name}", "{role}", "{company}", "{my_name}"}
 
 
 @pytest.mark.parametrize("channel", ["linkedin", "email"])
@@ -209,7 +219,8 @@ def test_the_chosen_template_is_used_and_quick_chat_by_default(client, prompt, c
     client.post("/tailorkit/reachout/", data=post)
     resp = client.post("/tailorkit/reachout/", data={**post, "message": "referral"})
     (_, chat), (_, referral) = prompt
-    assert "I'm interested in the {role} opening" in chat and "referring me" not in chat
+    opening = "I saw the {role} opening at {company}" if channel == "linkedin" else "I'm interested in the {role} opening"
+    assert opening in chat and "referring me" not in chat
     assert "referring me for this role?" in referral and "quick chat" not in referral
     assert ("Subject: Referral for {role}" in referral) == (channel == "email")
     page = client.get(resp.headers["Location"]).get_data(as_text=True)   # Regenerate keeps the choice
