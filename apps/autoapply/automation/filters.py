@@ -12,7 +12,9 @@ into `Candidate`s by automation/candidates.py.
 Decisions that shaped these rules (2026-11-25):
 - 3-hour recency (was 72h until 2026-11-25, then 24h until 2026-11-26); JobRight labels of a day or more ("1 day ago", "3 days ago") and "Reposted ..." labels can't be
   verified, so they are skipped. Exact timestamps (Tsenta, Simplify) are used
-  when present.
+  when present. Since #154 an unverifiable one counts its age from when a run
+  first saw it, if that run came right after the previous run of its source
+  (automation/seen.py); first seen after a gap, it is still skipped.
 - The same role in different cities is several roles (apply to all). Only the
   same job posted twice - same URL, or same company + title + a shared
   location - is a duplicate (see DuplicateFilter).
@@ -58,6 +60,8 @@ class Candidate:
     description: Optional[str] = None
     match_score: Optional[int] = None
     ref: Any = None                            # the source's own handle (Tsenta job id, Job row id)
+    first_seen_at: Optional[datetime] = None   # when a run first saw it (naive UTC), set by automation/seen.py (#154)
+    first_seen_fresh: bool = False             # that first sighting came right after the previous run of its source
 
 
 @dataclass(frozen=True)
@@ -331,17 +335,33 @@ def label_age(label):
     return timedelta(seconds=int(m.group(1)) * per), None
 
 
+def first_seen_age(c, now):
+    """Time since a run first saw it, when that first sighting can stand in for a posting
+    time (#154: it came right after the previous run of its source); else None."""
+    if c.first_seen_at is None or not c.first_seen_fresh:
+        return None
+    return max(timedelta(0), now - _as_utc(c.first_seen_at))
+
+
 def estimated_age(c, now=None):
     """How long ago the job was posted, or None if unknown: exact when the source gives a time,
-    otherwise read from a label like "2 hours ago" (approximate - "2 days ago" is at least 48h)."""
+    otherwise read from a label like "2 hours ago" (approximate - "2 days ago" is at least 48h),
+    otherwise its first sighting when that can be trusted (#154)."""
     now = _as_utc(now) if now else datetime.now(timezone.utc)
     if c.posted_at is not None:
         return max(timedelta(0), now - _as_utc(c.posted_at))
-    return label_age(c.posted_label)[0]
+    age = label_age(c.posted_label)[0]
+    return age if age is not None else first_seen_age(c, now)
+
+
+def _ago(age):
+    hours = age.total_seconds() / 3600
+    return f"{hours:.1f}h ago" if hours < 48 else f"{hours / 24:.0f} days ago"
 
 
 def rule_recency(c, now=None):
-    """Posted within MAX_AGE (3 hours) - and provably so: no verifiable time, no apply."""
+    """Posted within MAX_AGE (3 hours) - and provably so: no verifiable time, no apply.
+    With no verifiable posting time, a trusted first sighting counts instead (#154)."""
     now = _as_utc(now) if now else datetime.now(timezone.utc)
     if c.posted_at is not None:
         age = now - _as_utc(c.posted_at)
@@ -351,7 +371,16 @@ def rule_recency(c, now=None):
     else:
         age, why = label_age(c.posted_label)
         if age is None:
-            return f"posting time can't be verified: {why}"
+            age = first_seen_age(c, now)
+            if age is None:
+                if c.first_seen_at is not None:
+                    return (f"posting time can't be verified: {why}; first seen {_ago(now - _as_utc(c.first_seen_at))} "
+                            "after a gap in runs, so its age is unknown")
+                return f"posting time can't be verified: {why}"
+            over = age > MAX_AGE
+            if over:
+                return f"first seen {_ago(age)} ({why}), over the {int(MAX_AGE.total_seconds() // 3600)}h limit"
+            return None
         described = f"'{c.posted_label.strip()}'"
     # An exact time may be exactly at the limit; a label like "3 hours ago" only says
     # "at least 3h", so there it already counts as over.
