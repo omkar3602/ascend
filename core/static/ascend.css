@@ -68,17 +68,29 @@ a.card.hero:hover { color: var(--as-hero-text); border-color: var(--as-accent); 
 .card .warning { color: var(--as-warm); font-weight: 600; }
 .card.hero .warning { color: #F08A4B; }
 
-/* Today so far (#142): what you did since midnight. */
-.so-far { display: flex; flex-direction: column; gap: 10px; }
-.so-far-title { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--as-body); }
-.so-far-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-/* Tinted in the app's colour, with a bolder edge, so they stand apart from the app cards below. */
-.so-far-tile { --tile: var(--as-accent); display: flex; flex-direction: column; gap: 4px; padding: 20px 24px; background: color-mix(in srgb, var(--tile) 12%, var(--as-card)); border: 2px solid color-mix(in srgb, var(--tile) 55%, transparent); border-radius: 16px; color: var(--as-ink); text-decoration: none; box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--tile) 70%, transparent); }
+/* Today so far (#142), since #158 two counters in the title row, tinted in each app's colour. */
+.title-row:has(.so-far) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.so-far { justify-self: end; min-width: 0; }
+.so-far-tiles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.so-far-tile { --tile: var(--as-accent); display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; background: color-mix(in srgb, var(--tile) 12%, var(--as-card)); border: 2px solid color-mix(in srgb, var(--tile) 55%, transparent); border-radius: 999px; color: var(--as-ink); text-decoration: none; }
 .so-far-leadpursuit { --tile: var(--as-app-leadpursuit); }
 .so-far-dreamlist { --tile: var(--as-app-dreamlist); }
 a.so-far-tile:hover { color: var(--as-ink); border-color: var(--tile); }
-.so-far-n { font-family: var(--as-font-heading); font-size: 40px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--tile); }
+.so-far-n { font-family: var(--as-font-heading); font-size: 22px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--tile); }
 .so-far-label { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Today's app cards (#158): one compact row of four on a wide laptop, two by two below that,
+   so the Notes card shows without scrolling on a small laptop. */
+.cards-row { gap: 14px; }
+.cards-row .card { gap: 4px; padding: 16px 18px; border-radius: 14px; }
+.cards-row .card .label { font-size: 12px; }
+.cards-row .card .headline { font-size: 19px; }
+.cards-row .card .detail { font-size: 14px; }
+@media (min-width: 1180px) {
+  .cards-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cards-row .card-extra { display: none; }
+}
 
 .app-autoapply { color: var(--as-app-autoapply); }
 .app-leadpursuit { color: var(--as-app-leadpursuit); }
@@ -110,9 +122,11 @@ a.so-far-tile:hover { color: var(--as-ink); border-color: var(--tile); }
   .page-head { gap: 4px; padding-bottom: 4px; }
   .page-head h1 { font-size: 28px; }
   .cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .so-far-tiles { gap: 10px; }
-  .so-far-tile { padding: 14px 16px; border-radius: 12px; }
-  .so-far-n { font-size: 30px; }
+  .title-row:has(.so-far) { grid-template-columns: minmax(0, 1fr) auto; }
+  .title-row .so-far { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
+  .so-far-tiles { justify-content: flex-start; gap: 8px; }
+  .so-far-tile { padding: 5px 12px; }
+  .so-far-n { font-size: 18px; }
   .so-far-label { font-size: 13px; }
   .card { gap: 6px; padding: 16px; }
   .card .label { font-size: 12px; }
@@ -162,7 +176,7 @@ a.so-far-tile:hover { color: var(--as-ink); border-color: var(--tile); }
 
 /* Today's Notes card (#155): todos beside a scratchpad on a laptop, stacked on a phone. */
 .notes-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.notes-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 14px; }
+.notes-pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; background: var(--as-card); border: 1px solid var(--as-border); border-radius: 14px; }
 .notes-sub { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--as-body); }
 .notes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .note-status { font-size: 13px; color: var(--as-body); }
@@ -180,7 +194,7 @@ a.so-far-tile:hover { color: var(--as-ink); border-color: var(--tile); }
 .todo-x { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--as-body); font-size: 22px; line-height: 1; cursor: pointer; }
 .todo-x:hover { color: var(--as-error); }
 .todo-empty { padding: 10px 0; color: var(--as-body); }
-.note-text { flex: 1 1 auto; min-height: 180px; padding: 12px; border: 1px solid var(--as-button-border); border-radius: 10px; background: var(--as-card); color: var(--as-ink); font: inherit; line-height: 1.5; resize: vertical; }
+.note-text { flex: 1 1 auto; min-height: 150px; padding: 12px; border: 1px solid var(--as-button-border); border-radius: 10px; background: var(--as-card); color: var(--as-ink); font: inherit; line-height: 1.5; resize: vertical; }
 @media (max-width: 899px) {
   .notes-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .notes-pane { padding: 16px; }

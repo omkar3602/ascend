@@ -173,3 +173,13 @@ def test_today_still_draws_when_the_notes_tables_are_missing(tmp_path):
         html = resp.get_data(as_text=True)
         assert "Couldn't load your notes just now." in html and "Up next" in html
         db.session.remove()
+
+
+def test_today_so_far_sits_in_the_title_row_and_the_cards_are_one_compact_row(client):
+    """#158: the counters move up beside the title and the app cards become one row, so the
+    Notes card shows without scrolling on a small laptop."""
+    html = _page(client)
+    title_row = html[html.index('<div class="title-row">'):html.index("</header>")]
+    assert 'class="so-far"' in title_row and "Today so far" in title_row
+    assert '<div class="cards cards-row">' in html
+    assert html.index('class="cards cards-row"') < html.index('id="notes"') < html.index('id="up-next"')
