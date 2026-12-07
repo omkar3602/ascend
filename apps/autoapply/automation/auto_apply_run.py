@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation import candidates as cand_mod
-from apps.autoapply.automation import filters, schedule_state, tsenta_mcp
+from apps.autoapply.automation import filters, schedule_state, seen, tsenta_mcp
 from apps.autoapply.automation.tsenta_oauth import NeedsLogin, find_needs_login
 from core import push
 from apps.autoapply.db import db
@@ -145,11 +145,11 @@ def _scraper_candidates():
     return [cand_mod.from_job(j) for j in jobs]
 
 
-def _evaluate_tsenta(client, rows, now, want_all):
-    """Rules on Tsenta feed rows. Cheap rules first without a description; only the rows still
+def _evaluate_tsenta(client, cands, now, want_all):
+    """Rules on Tsenta feed candidates. Cheap rules first without a description; only the ones still
     in the running get their description fetched (best score first) and are judged again.
     Returns [(Candidate, Verdict)] in score order."""
-    cands = [cand_mod.from_tsenta(r) for r in rows]
+    cands = list(cands)
     cands.sort(key=lambda c: -(c.match_score or 0))
     verdicts = {id(c): filters.evaluate(c, now) for c in cands}
     contenders = [c for c in cands if verdicts[id(c)].passed]
@@ -554,7 +554,9 @@ def _execute(app, run, dry, client_factory, now, notes, skipped):
             if find_needs_login(exc):
                 raise
             notes.append(f"Tsenta feed unavailable: {exc}")
-        judged = _evaluate_tsenta(client, feed_rows, now, want_all=dry)
+        tsenta_cands = [cand_mod.from_tsenta(r) for r in feed_rows]
+        seen.note(tsenta_cands + scrapers, now)   # #154: first sightings, before the recency rule reads them
+        judged = _evaluate_tsenta(client, tsenta_cands, now, want_all=dry)
         judged += [(c, filters.evaluate(c, now)) for c in scrapers]
 
         # Newest first across every source (best match breaks ties), so the per-run cap (RUN_CAP) is spent on

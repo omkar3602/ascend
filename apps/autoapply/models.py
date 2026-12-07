@@ -171,3 +171,22 @@ class AutoApplyDecision(db.Model):
     # would_apply | capped | applied | pending | needs_you | failed | rejected | already_applied | none
     action = db.Column(db.String(20), default="none", nullable=False)
     message = db.Column(db.Text)
+
+
+class SeenOpening(db.Model):
+    """Every opening a run has looked at, by normalized URL (#154). Its first sighting stands in
+    for a posting time when the source gives none that can be verified (JobRight's "Reposted ..."),
+    but only if that first sighting came right after the previous run that saw the same source
+    (`fresh`); after a gap (overnight, a weekend, a failed source) its age is unknown."""
+
+    __tablename__ = "seen_openings"
+    __table_args__ = (db.Index("ix_seen_openings_source_last_seen", "source", "last_seen_at"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    url_key = db.Column(db.Text, nullable=False, unique=True)   # filters.normalize_url
+    source = db.Column(db.String(30), nullable=False)
+    company = db.Column(db.Text)
+    title = db.Column(db.Text)
+    first_seen_at = db.Column(db.DateTime, nullable=False)      # naive UTC
+    last_seen_at = db.Column(db.DateTime, nullable=False)       # naive UTC
+    fresh = db.Column(db.Boolean, nullable=False, default=False)
