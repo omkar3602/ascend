@@ -1,6 +1,6 @@
 """Ascend: one Flask app for the whole suite, on one port.
 
-    Today        /             today/            the suite home; reads every app, writes nothing
+    Today        /             today/            the suite home; reads every app, writes only its Notes card
     AutoApply    /autoapply    apps/autoapply
     LeadPursuit  /leadpursuit  apps/leadpursuit
     TailorKit    /tailorkit    apps/tailorkit    plus its PDFs and .docx files in apps/tailorkit/instance/
