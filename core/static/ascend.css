@@ -193,6 +193,13 @@ a.so-far-tile:hover { color: var(--as-ink); border-color: var(--tile); }
 .todo.done .todo-text { color: var(--as-body); text-decoration: line-through; }
 .todo-x { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--as-body); font-size: 22px; line-height: 1; cursor: pointer; }
 .todo-x:hover { color: var(--as-error); }
+/* Reorder (#160): a grip on each open todo; drag it, or focus it and use the arrow keys. */
+.todo-handle, .todo-handle-gap { flex: none; width: 24px; height: 44px; }
+.todo-handle { padding: 0; border: 0; background: none; color: var(--as-body); cursor: grab; touch-action: none; display: grid; place-items: center; opacity: 0.55; }
+.todo-handle::before { content: ""; width: 8px; height: 14px; background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 / 4px 4.67px; }
+.todo:hover .todo-handle, .todo-handle:focus-visible { opacity: 1; }
+.todo.dragging { background: var(--as-card); box-shadow: 0 6px 18px -8px rgba(20, 33, 61, 0.45); border-radius: 10px; position: relative; z-index: 1; }
+.todo.dragging .todo-handle { cursor: grabbing; opacity: 1; }
 .todo-empty { padding: 10px 0; color: var(--as-body); }
 .note-text { flex: 1 1 auto; min-height: 150px; padding: 12px; border: 1px solid var(--as-button-border); border-radius: 10px; background: var(--as-card); color: var(--as-ink); font: inherit; line-height: 1.5; resize: vertical; }
 @media (max-width: 899px) {

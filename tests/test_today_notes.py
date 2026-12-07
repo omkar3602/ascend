@@ -183,3 +183,86 @@ def test_today_so_far_sits_in_the_title_row_and_the_cards_are_one_compact_row(cl
     assert 'class="so-far"' in title_row and "Today so far" in title_row
     assert '<div class="cards cards-row">' in html
     assert html.index('class="cards cards-row"') < html.index('id="notes"') < html.index('id="up-next"')
+
+
+# ---------------------------------------------------------------- reorder (#160)
+
+def _texts():
+    return [t.text for t in notes.todos(today.day_start_utc())]
+
+
+def test_new_todos_go_to_the_bottom(app):
+    for text in ("a", "b", "c"):
+        notes.add_todo(text)
+    assert _texts() == ["a", "b", "c"]
+
+
+def test_reordering_saves_the_new_order(client):
+    a, b, c = (notes.add_todo(t) for t in ("a", "b", "c"))
+    resp = client.post("/todos/order", json={"ids": [c.id, a.id, b.id]}, headers=JSON)
+    assert resp.status_code == 200
+    html = resp.get_json()["html"]
+    assert html.index(">c<") < html.index(">a<") < html.index(">b<")
+    assert _texts() == ["c", "a", "b"]
+    page = _page(client)   # a reload, or the phone, shows the same order
+    assert page.index(">c<") < page.index(">a<") < page.index(">b<")
+
+
+def test_a_reorder_from_an_out_of_date_page_moves_only_what_it_names(app):
+    a, b, c = (notes.add_todo(t) for t in ("a", "b", "c"))
+    d = notes.add_todo("added on the phone")   # the laptop's page doesn't know about d
+    notes.reorder([b.id, a.id, 9999])
+    assert _texts() == ["b", "a", "c", "added on the phone"]
+    notes.reorder([d.id, c.id])
+    assert _texts() == ["b", "a", "added on the phone", "c"]
+
+
+def test_ticked_todos_stay_below_and_untick_back_into_place(app):
+    a, b, c = (notes.add_todo(t) for t in ("a", "b", "c"))
+    notes.set_done(a, True)
+    notes.reorder([c.id, b.id, a.id])   # a ticked one in the list is ignored
+    assert _texts() == ["c", "b", "a"]
+    notes.set_done(a, False)
+    assert _texts() == ["a", "c", "b"]
+
+
+def test_moving_one_place_by_the_plain_form(client):
+    a, b, c = (notes.add_todo(t) for t in ("a", "b", "c"))
+    resp = client.post(f"/todos/{c.id}/move", data={"direction": "up"})
+    assert resp.status_code == 302 and resp.headers["Location"].endswith("/#notes")
+    assert _texts() == ["a", "c", "b"]
+    client.post(f"/todos/{a.id}/move", json={"direction": "up"}, headers=JSON)   # already at the top
+    client.post(f"/todos/{a.id}/move", json={"direction": "down"}, headers=JSON)
+    assert _texts() == ["c", "a", "b"]
+
+
+@pytest.mark.parametrize("body", [{}, {"ids": "1,2"}, {"ids": [1, "2"]}, {"ids": [True]}])
+def test_a_bad_order_is_refused(client, body):
+    notes.add_todo("a")
+    assert client.post("/todos/order", json=body, headers=JSON).status_code == 400
+
+
+def test_a_bad_move_is_refused(client):
+    a = notes.add_todo("a")
+    assert client.post(f"/todos/{a.id}/move", json={"direction": "sideways"}, headers=JSON).status_code == 400
+    assert client.post("/todos/9999/move", json={"direction": "up"}, headers=JSON).status_code == 404
+
+
+def test_rows_without_a_position_still_sort_and_reorder(app):
+    """Rows that somehow lack a position sit where their id puts them, and a reorder fixes them up."""
+    a, b, c = (notes.add_todo(t) for t in ("a", "b", "c"))
+    for t in (a, b, c):
+        t.position = None
+    db.session.commit()
+    assert _texts() == ["a", "b", "c"]
+    notes.reorder([c.id, a.id, b.id])
+    assert _texts() == ["c", "a", "b"]
+    assert len({t.position for t in TodayTodo.query}) == 3
+
+
+def test_only_open_todos_get_a_drag_handle(client):
+    a, b = notes.add_todo("open one"), notes.add_todo("ticked one")
+    notes.set_done(b, True)
+    html = _page(client)
+    assert html.count('class="todo-handle"') == 1
+    assert 'aria-label="Move: open one"' in html and 'id="todo-move-help"' in html
