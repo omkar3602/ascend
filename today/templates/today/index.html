@@ -8,6 +8,20 @@
   <p class="eyebrow"><span class="phone-only">{{ logo(16) }}</span><span class="phone-only">Ascend · {{ date_short }}</span><span class="laptop-only">{{ date_long }}</span></p>
   <div class="title-row">
     <h1>Today</h1>
+    {%- if done %}
+    <section class="so-far" aria-labelledby="so-far-title">
+      <h2 id="so-far-title" class="visually-hidden">Today so far</h2>
+      <div class="so-far-tiles">
+        {%- for key, label, count, url in done %}
+        {%- if count is none %}
+        <div class="so-far-tile so-far-{{ key }}"><span class="so-far-n">–</span><span class="so-far-label app-{{ key }}">{{ label }}</span></div>
+        {%- else %}
+        <a class="so-far-tile so-far-{{ key }}" href="{{ url }}"><span class="so-far-n">{{ count }}</span><span class="so-far-label app-{{ key }}">{{ label }}</span></a>
+        {%- endif %}
+        {%- endfor %}
+      </div>
+    </section>
+    {%- endif %}
     <div class="title-actions">
       {{ shell.settings_link("bell") }}
     </div>
@@ -20,22 +34,8 @@
 {%- endfor %}
 {%- if off_items %}<p class="as-off-banner">Off in <a href="{{ with_back(url_for('today.settings_page')) }}">Settings</a>: {{ off_items | join(' · ') }}.</p>{% endif %}
 
-{%- if done %}
-<section class="so-far" aria-labelledby="so-far-title">
-  <h2 id="so-far-title" class="so-far-title">Today so far</h2>
-  <div class="so-far-tiles">
-    {%- for key, label, count, url in done %}
-    {%- if count is none %}
-    <div class="so-far-tile so-far-{{ key }}"><span class="so-far-n">–</span><span class="so-far-label app-{{ key }}">{{ label }}</span></div>
-    {%- else %}
-    <a class="so-far-tile so-far-{{ key }}" href="{{ url }}"><span class="so-far-n">{{ count }}</span><span class="so-far-label app-{{ key }}">{{ label }}</span></a>
-    {%- endif %}
-    {%- endfor %}
-  </div>
-</section>
-{%- endif %}
 
-<div class="cards">
+<div class="cards cards-row">
   {%- set lp = cards.get("leadpursuit") %}
   {%- if lp %}
   {%- if lp.error %}
@@ -44,7 +44,7 @@
   <a class="card" href="{{ lp.discover_url }}">
     <span class="label app-leadpursuit">LeadPursuit</span>
     <span class="headline">{{ n_of(lp.to_review, "new lead") }} to review</span>
-    <span class="detail">{{ n_of(lp.follow_ups_due, "follow-up") }} due today<span class="laptop-only"> · {{ n_of(lp.replies_7d, "reply", "replies") }} in the last 7 days</span></span>
+    <span class="detail">{{ n_of(lp.follow_ups_due, "follow-up") }} due today<span class="laptop-only card-extra"> · {{ n_of(lp.replies_7d, "reply", "replies") }} in the last 7 days</span></span>
   </a>
   {%- endif %}
   {%- endif %}
@@ -85,7 +85,7 @@
   <div class="card hero"><span class="label">AutoApply</span><span class="detail">Couldn't load AutoApply just now.</span></div>
   {%- else %}
   <a class="card hero" href="{{ aa.runs_url }}">
-    <span class="label">AutoApply · {{ aa.schedule }}{% if aa.dry_run %} · <span class="warning">dry run</span>{% endif %}</span>
+    <span class="label">AutoApply<span class="card-extra"> · {{ aa.schedule }}</span>{% if aa.dry_run %} · <span class="warning">dry run</span>{% endif %}</span>
     <span class="headline">{{ aa.applied_today }} of {{ aa.daily_cap }} applied today</span>
     <span class="detail">{% if aa.last_run_at %}Last run {{ when_utc(aa.last_run_at) }}{% else %}No runs yet{% endif %}{% if aa.next_run_at %} · next run {{ when_utc(aa.next_run_at) }}{% endif %}</span>
   </a>
