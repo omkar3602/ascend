@@ -155,3 +155,13 @@ def test_a_run_records_every_source(app):
     scraper_job(1)
     go(app, FakeClient(True, rows=[feed_row(1)]))
     assert {r.source for r in SeenOpening.query} == {"tsenta", "simplify"}
+
+
+def test_a_run_still_works_before_the_migration(app):
+    """Code pulled before ./ascend migrate: no seen_openings table yet."""
+    SeenOpening.__table__.drop(db.engine)
+    job = _repost_job(1)
+    run = go(app, FakeClient(True))
+    assert run.status == "done"
+    d = AutoApplyDecision.query.filter_by(run_id=run.id, url=job.job_url).one()
+    assert d.verdict == "skip" and d.reason.startswith("posting time can't be verified")
