@@ -11,7 +11,7 @@ A job-search suite: four apps in one Flask app on one port (the website, plus a 
 
 | App | What it does |
 |---|---|
-| **Today** | One card per app and what's waiting on you. One push at 10 AM on weekdays sums it up. |
+| **Today** | One card per app and what's waiting on you, plus a Notes card: a todo list and a scratchpad, the same on every device. One push at 10 AM on weekdays sums it up. |
 | [**LeadPursuit**](#leadpursuit) | People to reach out to: each day's leads to review, and a board from first message to interview. |
 | [**DreamList**](#dreamlist) | The roles you apply to yourself, at your target companies. |
 | [**TailorKit**](#tailorkit) | A one-page resume tailored to a job, and a short message to one person about it. |
@@ -100,7 +100,7 @@ flowchart LR
 
 | App | Path | Folder | Data |
 |---|---|---|---|
-| Today | `/` | `today/` | none: the suite home reads each app's `apps/<app>/today.py` summary and writes nothing |
+| Today | `/` | `today/` | `today_notes`, `today_todos` (its Notes card); it reads each app's `apps/<app>/today.py` summary and writes nothing to the apps |
 | AutoApply | `/autoapply` | `apps/autoapply` | the database; `apps/autoapply/instance/` (`tsenta_oauth.json`, VAPID key); `apps/autoapply/browser_profiles/` |
 | LeadPursuit | `/leadpursuit` | `apps/leadpursuit` | the database; `apps/leadpursuit/instance/` (its daily jobs' and inbox's last run) |
 | TailorKit | `/tailorkit` | `apps/tailorkit` | the database; `apps/tailorkit/instance/` (base resume, one folder per run) |

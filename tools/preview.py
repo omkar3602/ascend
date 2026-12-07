@@ -93,6 +93,11 @@ def seed():
     from apps.leadpursuit.models import ACT_OUTREACH, LeadActivity
     ann = Contact.query.filter_by(full_name="Ann Lee").one()
     db.session.add(LeadActivity(contact_id=ann.id, kind=ACT_OUTREACH, channel="email", happened_at=datetime.utcnow(), text="Sample message"))
+    # Today's Notes card (#155): two open todos, one ticked today, and a scratchpad.
+    from today.notes import TodayNote, TodayTodo
+    db.session.add_all([TodayTodo(text="Follow up with the Acme recruiter"), TodayTodo(text="Tailor a resume for Globex"),
+                        TodayTodo(text="Answer Tsenta's questions", done_at=datetime.utcnow()),
+                        TodayNote(id=1, text="Sample note: questions for Friday's call.")])
     db.session.commit()
 
 

@@ -2,18 +2,20 @@
 
 Today reads from several apps, so it lives in the root, not in apps/ (an app
 may never import another app). Each app provides its part through
-apps/<app>/today.py summary(), which only reads; Today never writes.
+apps/<app>/today.py summary(), which only reads. The only thing Today writes is
+its own Notes card (#155, today/notes.py): a todo list and a free notes box.
 """
 import logging
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, current_app, render_template
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, url_for
 
 from apps.autoapply import today as autoapply_today
 from apps.dreamlist import today as dreamlist_today
 from apps.leadpursuit import today as leadpursuit_today
 from apps.tailorkit import today as tailorkit_today
+from today import notes
 
 log = logging.getLogger(__name__)
 TZ = ZoneInfo("America/New_York")
@@ -138,9 +140,22 @@ def _day_prefix(day, today):
     return day.strftime("%b %-d") + ", "
 
 
+def _notes_card():
+    """(todos, note text, error): the Notes card still draws if its tables aren't there yet
+    (code pulled before ./ascend migrate) or the database has trouble."""
+    try:
+        return notes.todos(day_start_utc()), notes.note_text(), False
+    except Exception:
+        log.exception("[today] notes failed")
+        from core.db import db
+        db.session.rollback()
+        return [], "", True
+
+
 @bp.route("/")
 def index():
     cards = _gather()
+    todos, note, notes_error = _notes_card()
     now = datetime.now(TZ)
     return render_template(
         "today/index.html",
@@ -152,7 +167,80 @@ def index():
         date_short=now.strftime("%A, %b %-d"),
         when_utc=when_utc,
         when_local=when_local,
+        todos=todos,
+        note=note,
+        notes_error=notes_error,
+        note_limit=notes.NOTE_LIMIT,
+        todo_limit=notes.TODO_LIMIT,
     )
+
+
+# ---------------------------------------------------------------- Notes card (#155)
+# Each change works as a plain form post (back to Today) and, from the page's script,
+# as a fetch that gets the re-drawn todo list back, so nothing reloads.
+
+def _wants_json():
+    return request.is_json or request.accept_mimetypes.best == "application/json"
+
+
+def _todos_changed():
+    if _wants_json():
+        return jsonify(html=render_template("today/_todos.html", todos=notes.todos(day_start_utc())))
+    return redirect(url_for("today.index") + "#notes")
+
+
+def _form_value(name):
+    body = request.get_json(silent=True) if request.is_json else request.form
+    return (body or {}).get(name)
+
+
+@bp.route("/notes", methods=["POST"])
+def note_save():
+    text, why = notes.clean(_form_value("text"), notes.NOTE_LIMIT)
+    if why:
+        return jsonify(error=why), 400
+    notes.save_note(text)
+    if _wants_json():
+        return jsonify(saved=True)
+    return redirect(url_for("today.index") + "#notes")
+
+
+@bp.route("/todos", methods=["POST"])
+def todo_add():
+    text, why = notes.clean(_form_value("text"), notes.TODO_LIMIT)
+    if why:
+        return jsonify(error=why), 400
+    text = " ".join(text.split())
+    if not text:
+        return jsonify(error="write the todo first"), 400
+    notes.add_todo(text)
+    return _todos_changed()
+
+
+@bp.route("/todos/<int:todo_id>/done", methods=["POST"])
+def todo_done(todo_id):
+    todo = db_get_todo(todo_id)
+    done = _form_value("done")
+    if not request.is_json and done in ("0", "1"):   # the plain form sends "1" or "0"
+        done = done == "1"
+    if not isinstance(done, bool):
+        return jsonify(error='send {"done": true} or {"done": false}'), 400
+    notes.set_done(todo, done)
+    return _todos_changed()
+
+
+@bp.route("/todos/<int:todo_id>/delete", methods=["POST"])
+def todo_delete(todo_id):
+    notes.delete_todo(db_get_todo(todo_id))
+    return _todos_changed()
+
+
+def db_get_todo(todo_id):
+    from core.db import db
+    todo = db.session.get(notes.TodayTodo, todo_id)
+    if todo is None:
+        abort(404)
+    return todo
 
 
 @bp.route("/settings")

@@ -1,0 +1,18 @@
+{#- The todo list in Today's Notes card (#155); also sent back after each change. -#}
+<ul class="todo-list" id="todo-list">
+  {%- for t in todos %}
+  <li class="todo{% if t.done_at %} done{% endif %}">
+    <form class="todo-tick" method="post" action="{{ url_for('today.todo_done', todo_id=t.id) }}">
+      <input type="hidden" name="done" value="{{ '0' if t.done_at else '1' }}">
+      <button type="submit" class="todo-box" role="checkbox" aria-checked="{{ 'true' if t.done_at else 'false' }}"
+              aria-label="{{ 'Untick' if t.done_at else 'Tick' }}: {{ t.text }}"></button>
+    </form>
+    <span class="todo-text">{{ t.text }}</span>
+    <form class="todo-delete" method="post" action="{{ url_for('today.todo_delete', todo_id=t.id) }}">
+      <button type="submit" class="todo-x" aria-label="Delete: {{ t.text }}" title="Delete">×</button>
+    </form>
+  </li>
+  {%- else %}
+  <li class="todo-empty">Nothing to do yet.</li>
+  {%- endfor %}
+</ul>

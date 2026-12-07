@@ -93,6 +93,29 @@
   {%- endif %}
 </div>
 
+<section class="section notes-card" id="notes" aria-labelledby="notes-title">
+  <h2 id="notes-title">Notes</h2>
+  {%- if notes_error %}
+  <div class="table-wrap"><p class="empty">Couldn't load your notes just now.</p></div>
+  {%- else %}
+  <div class="notes-grid">
+    <div class="notes-pane">
+      <h3 class="notes-sub">To do</h3>
+      <form class="todo-add" id="todo-add" method="post" action="{{ url_for('today.todo_add') }}">
+        <input class="todo-input" type="text" name="text" maxlength="{{ todo_limit }}" placeholder="Add a todo" aria-label="Add a todo" autocomplete="off" required>
+        <button class="notes-btn" type="submit">Add</button>
+      </form>
+      {% include "today/_todos.html" %}
+    </div>
+    <form class="notes-pane" id="note-form" method="post" action="{{ url_for('today.note_save') }}">
+      <div class="notes-head"><label class="notes-sub" for="note-text">Scratchpad</label><span class="note-status" id="note-status" aria-live="polite"></span></div>
+      <textarea class="note-text" id="note-text" name="text" maxlength="{{ note_limit }}" placeholder="Anything. It saves as you type.">{{ note }}</textarea>
+      <noscript><button class="notes-btn" type="submit">Save</button></noscript>
+    </form>
+  </div>
+  {%- endif %}
+</section>
+
 <section class="section laptop-only" aria-labelledby="up-next">
   <h2 id="up-next">Up next</h2>
   {%- for key, label, items in groups %}
@@ -113,4 +136,57 @@
 </section>
 
 <p class="footnote phone-only">Manual and automated applications stay in separate apps, so you always know which ones a person sent.</p>
+
+<script>
+  // Notes card (#155). Todos: each form posts by fetch and gets the re-drawn list back.
+  (function () {
+    var card = document.getElementById("notes");
+    if (!card) return;
+    var status = document.getElementById("note-status");
+
+    function post(url, body) {
+      return fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "Accept": "application/json"},
+                         body: JSON.stringify(body), keepalive: true})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    }
+
+    function redraw(data) { document.getElementById("todo-list").outerHTML = data.html; }
+
+    var add = document.getElementById("todo-add");
+    add.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var input = add.querySelector("input[name=text]");
+      if (!input.value.trim()) return;
+      post(add.action, {text: input.value}).then(function (data) { redraw(data); input.value = ""; input.focus(); })
+        .catch(function () { status.textContent = "Couldn't add that. Try again."; });
+    });
+
+    card.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (!form.classList.contains("todo-tick") && !form.classList.contains("todo-delete")) return;
+      e.preventDefault();
+      var body = form.classList.contains("todo-tick") ? {done: form.querySelector("input[name=done]").value === "1"} : {};
+      post(form.action, body).then(redraw)
+        .catch(function () { status.textContent = "Couldn't save that. Try again."; });
+    });
+
+    // Scratchpad: saves a second after typing stops, and when you leave the box or the page.
+    var box = document.getElementById("note-text"), noteForm = document.getElementById("note-form");
+    var saved = box.value, timer = null;
+    function save() {
+      clearTimeout(timer);
+      timer = null;
+      var text = box.value;
+      if (text === saved) return;
+      post(noteForm.action, {text: text})
+        .then(function () { saved = text; status.textContent = "Saved"; setTimeout(function () { if (status.textContent === "Saved") status.textContent = ""; }, 1500); })
+        .catch(function () { status.textContent = "Not saved. Check your connection."; });
+    }
+    box.addEventListener("input", function () { status.textContent = ""; clearTimeout(timer); timer = setTimeout(save, 1000); });
+    box.addEventListener("blur", save);
+    noteForm.addEventListener("submit", function (e) { e.preventDefault(); save(); });
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") save(); });
+    window.addEventListener("pagehide", save);
+  })();
+</script>
 {% endblock %}
