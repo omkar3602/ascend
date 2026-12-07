@@ -77,7 +77,7 @@ def test_downgrade_to_nothing_and_back(app, url):
 def test_status_says_when_the_database_is_behind(app, caplog):
     caplog.set_level(logging.WARNING)
     current, head = migrations.status(app)
-    assert current is None and head == "0011_seen_openings"
+    assert current is None and head == "0012_todo_position"
     assert migrations.warn_if_behind(app) is True
     assert "run ./ascend migrate" in caplog.text
     caplog.clear()
@@ -202,3 +202,26 @@ def test_0008_drops_two_unused_columns_and_keeps_every_run(app):
         assert run("SELECT drafts_created, step_log FROM search_runs").fetchall() == [(0, None)]
         db.session.commit()
         flask_migrate.upgrade()
+
+
+def test_0012_keeps_the_todos_in_the_order_they_showed(app):
+    """#160: the new position column is filled oldest first, so nothing moves on upgrade."""
+    import sqlalchemy as sa
+    from today import day_start_utc, notes
+    with app.app_context():
+        flask_migrate.upgrade(revision="0011_seen_openings")
+        run = lambda sql: db.session.execute(sa.text(sql))
+        for i, text in ((1, "first"), (2, "second"), (3, "third")):
+            run(f"INSERT INTO today_todos (id, text, created_at) VALUES ({i}, '{text}', '2026-12-07 1{i}:00:00')")
+        db.session.commit()
+        flask_migrate.upgrade()
+        assert run("SELECT id, position FROM today_todos ORDER BY id").fetchall() == [(1, 1), (2, 2), (3, 3)]
+        assert [t.text for t in notes.todos(day_start_utc())] == ["first", "second", "third"]
+        notes.add_todo("fourth")
+        assert [t.text for t in notes.todos(day_start_utc())][-1] == "fourth"
+        db.session.commit()
+        flask_migrate.downgrade(revision="0011_seen_openings")
+        assert "position" not in {c["name"] for c in inspect(db.engine).get_columns("today_todos")}
+        db.session.commit()
+        flask_migrate.upgrade()
+        db.session.remove()

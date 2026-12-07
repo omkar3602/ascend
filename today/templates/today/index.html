@@ -163,11 +163,66 @@
 
     card.addEventListener("submit", function (e) {
       var form = e.target;
+      if (form.classList.contains("todo-move")) { e.preventDefault(); return; }   // the script drags instead
       if (!form.classList.contains("todo-tick") && !form.classList.contains("todo-delete")) return;
       e.preventDefault();
       var body = form.classList.contains("todo-tick") ? {done: form.querySelector("input[name=done]").value === "1"} : {};
       post(form.action, body).then(redraw)
         .catch(function () { status.textContent = "Couldn't save that. Try again."; });
+    });
+
+    // Reorder (#160): drag a todo's handle (mouse or finger), or focus it and press up or down.
+    function openRows(ul) { return [].slice.call(ul.querySelectorAll("li.todo:not(.done)")); }
+    function sendOrder(ul, focusId) {
+      var ids = openRows(ul).map(function (li) { return Number(li.dataset.id); });
+      post(ul.dataset.orderUrl, {ids: ids}).then(function (data) {
+        redraw(data);
+        if (focusId) {
+          var h = document.querySelector('#todo-list li[data-id="' + focusId + '"] .todo-handle');
+          if (h) h.focus();
+        }
+      }).catch(function () { status.textContent = "Couldn't save the order. Try again."; });
+    }
+
+    card.addEventListener("pointerdown", function (e) {
+      var handle = e.target.closest(".todo-handle");
+      if (!handle || e.button > 0) return;
+      e.preventDefault();
+      var li = handle.closest("li"), ul = li.parentNode, before = li.nextElementSibling;
+      handle.setPointerCapture(e.pointerId);
+      li.classList.add("dragging");
+      function place(ev) {
+        var others = openRows(ul).filter(function (x) { return x !== li; }), target = null;
+        for (var i = 0; i < others.length; i++) {
+          var r = others[i].getBoundingClientRect();
+          if (ev.clientY < r.top + r.height / 2) { target = others[i]; break; }
+        }
+        if (target) { if (li.nextElementSibling !== target) ul.insertBefore(li, target); }
+        else if (others.length) { var last = others[others.length - 1]; if (last.nextElementSibling !== li) last.after(li); }
+      }
+      function done() {
+        handle.removeEventListener("pointermove", place);
+        handle.removeEventListener("pointerup", done);
+        handle.removeEventListener("pointercancel", done);
+        li.classList.remove("dragging");
+        if (li.nextElementSibling !== before) sendOrder(ul);
+      }
+      handle.addEventListener("pointermove", place);
+      handle.addEventListener("pointerup", done);
+      handle.addEventListener("pointercancel", done);
+    });
+
+    card.addEventListener("keydown", function (e) {
+      var handle = e.target.closest(".todo-handle");
+      if (!handle || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      var li = handle.closest("li"), ul = li.parentNode, rows = openRows(ul), i = rows.indexOf(li);
+      var j = e.key === "ArrowUp" ? i - 1 : i + 1;
+      if (j < 0 || j >= rows.length) return;
+      if (j < i) ul.insertBefore(li, rows[j]); else rows[j].after(li);
+      handle.focus();
+      status.textContent = "Moved to " + (j + 1) + " of " + rows.length;
+      sendOrder(ul, li.dataset.id);
     });
 
     // Scratchpad: saves a second after typing stops, and when you leave the box or the page.

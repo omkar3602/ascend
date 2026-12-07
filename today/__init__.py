@@ -235,6 +235,27 @@ def todo_delete(todo_id):
     return _todos_changed()
 
 
+@bp.route("/todos/order", methods=["POST"])
+def todo_order():
+    """The page's drag or arrow keys send the open todos' ids in their new order (#160)."""
+    ids = _form_value("ids")
+    if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+        return jsonify(error='send {"ids": [todo ids, top first]}'), 400
+    notes.reorder(ids)
+    return _todos_changed()
+
+
+@bp.route("/todos/<int:todo_id>/move", methods=["POST"])
+def todo_move(todo_id):
+    """One place up or down: the handle's plain form (no script) sends "up"."""
+    todo = db_get_todo(todo_id)
+    step = {"up": -1, "down": 1}.get(_form_value("direction"))
+    if step is None:
+        return jsonify(error='send {"direction": "up"} or {"direction": "down"}'), 400
+    notes.move(todo, step)
+    return _todos_changed()
+
+
 def db_get_todo(todo_id):
     from core.db import db
     todo = db.session.get(notes.TodayTodo, todo_id)
