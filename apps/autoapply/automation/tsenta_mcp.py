@@ -594,6 +594,17 @@ class TsentaClient:
                 break
         return rows
 
+    def inbox_messages(self, category, *, since_days, max_pages=50):
+        """Every message of one category in your Tsenta inbox from the last `since_days` days, newest
+        first, without bodies (20 a page is Tsenta's limit)."""
+        rows = []
+        for page in range(1, max_pages + 1):
+            payload = self._call("list-inbox-messages", {"category": category, "sinceDays": since_days, "limit": 20, "page": page})
+            rows += payload.get("messages") or []
+            if page >= int((payload.get("pagination") or {}).get("totalPages") or 1):
+                break
+        return rows
+
     # ----- applying (costs credits)
     def _require_apply(self):
         if not self.allow_apply:

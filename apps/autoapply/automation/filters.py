@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit
+from zoneinfo import ZoneInfo
 
 MAX_AGE = timedelta(hours=3)           # permanent age limit for every source (24h until 2026-11-26)
 MAX_YEARS = 5
@@ -37,7 +38,8 @@ NO_SPONSORSHIP = "NO_SPONSORSHIP"
 # What the per-run summary counts, in display order.
 CATEGORIES = (
     "title", "location", "recency", "experience", "blocked-domain",
-    "no-apply-list", "target-company", "sponsorship", "clearance", "unsupported-ats", "duplicate", "company-limit",
+    "no-apply-list", "target-company", "sponsorship", "clearance", "unsupported-ats", "recent-rejection",
+    "duplicate", "company-limit",
 )
 
 
@@ -494,6 +496,66 @@ def rule_target_company(c, now=None):
     return None
 
 
+# ---------------------------------------------------------------- companies that just rejected you
+
+REJECTED_FOR = timedelta(days=14)      # how long after its rejection email a company is skipped (#162)
+
+
+@dataclass(frozen=True)
+class Rejection:
+    """One rejection email. `company` is the one Tsenta matched it to; without one, `text` is
+    the sender's name and the subject, where the company usually is."""
+
+    at: datetime                       # when it arrived (aware UTC)
+    company: Optional[str] = None
+    text: str = ""
+
+
+# Loaded from Tsenta's inbox at the start of each pass (automation/rejections.py), newest first.
+_rejected_companies: dict = {}         # company_key -> the latest Rejection
+_unmatched_rejections: tuple = ()
+
+
+def set_recent_rejections(rejections):
+    global _rejected_companies, _unmatched_rejections
+    newest = sorted(rejections, key=lambda r: r.at, reverse=True)
+    by_company: dict = {}
+    for r in newest:
+        key = company_key(r.company)
+        if key:
+            by_company.setdefault(key, r)
+    _rejected_companies = by_company
+    _unmatched_rejections = tuple(r for r in newest if not company_key(r.company) and r.text)
+
+
+def _names_company(text, company):
+    """Does this sender and subject name the company? Whole words only. A one-word name must also
+    match its capitals and have 4+ letters, so "Target" isn't found in "your target role"."""
+    key = company_key(company)
+    if " " in key:
+        return f" {key} " in f" {_name_key(text)} "
+    word = re.split(r"[\s,]+", (company or "").strip())[0]
+    return len(key) >= 4 and re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text) is not None
+
+
+def day_text(dt):
+    """"Dec 9", the New York day."""
+    local = _as_utc(dt).astimezone(ZoneInfo("America/New_York"))
+    return f"{local:%b} {local.day}"
+
+
+def rule_recent_rejection(c, now=None):
+    key = company_key(c.company)
+    if not key:
+        return None
+    now = _as_utc(now) if now else datetime.now(timezone.utc)
+    hits = [r for r in (_rejected_companies.get(key), next((r for r in _unmatched_rejections if _names_company(r.text, c.company)), None)) if r]
+    latest = max(hits, key=lambda r: r.at, default=None)
+    if latest is None or now - latest.at >= REJECTED_FOR:
+        return None
+    return f"{c.company} sent you a rejection on {day_text(latest.at)} - skipped until {day_text(latest.at + REJECTED_FOR)}"
+
+
 # ---------------------------------------------------------------- experience
 
 _NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "fifteen": 15}
@@ -684,6 +746,7 @@ RULES: list = [
     ("experience", rule_experience),
     ("sponsorship", rule_sponsorship),
     ("clearance", rule_clearance_citizenship),
+    ("recent-rejection", rule_recent_rejection),     # last, so it counts only jobs that fit in every other way
 ]
 
 

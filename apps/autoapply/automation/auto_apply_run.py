@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation import candidates as cand_mod
-from apps.autoapply.automation import filters, schedule_state, seen, tsenta_mcp
+from apps.autoapply.automation import filters, rejections, schedule_state, seen, tsenta_mcp
 from apps.autoapply.automation.tsenta_oauth import NeedsLogin, find_needs_login
 from core import push
 from apps.autoapply.db import db
@@ -545,6 +545,7 @@ def _execute(app, run, dry, client_factory, now, notes, skipped):
         balance = client.balance()
         run.balance_before = balance.total
         reconcile(client)
+        rejections.load(client, notes)            # #162: companies that rejected you in the last two weeks
 
         feed_rows = []
         try:

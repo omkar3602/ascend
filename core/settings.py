@@ -41,7 +41,8 @@ SWITCHES = [
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
            "Weekdays, hourly, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
            "Monday to Friday, every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
-           "in the last 3 hours and runs them through its rules. Whether it then applies is the Apply for real "
+           "in the last 3 hours and runs them through its rules. A company that sent you a rejection email in the last 14 days is "
+           "skipped. Whether it then applies is the Apply for real "
            "switch below; while that's off, it doesn't scrape Simplify and JobRight. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
            "Turned back on within the hour, that hour still runs.",
            "no hourly runs"),
