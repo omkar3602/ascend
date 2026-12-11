@@ -56,6 +56,12 @@ class FakeClient:
     def feed(self, **kw):
         return list(self.rows)
 
+    rejection_rows = ()
+
+    def inbox_messages(self, category, *, since_days):
+        assert category == "REJECTION"
+        return list(self.rejection_rows)
+
     def descriptions(self, ids, max_chars=6000):
         self.description_calls.append(list(ids))
         return {i: self.descriptions_map.get(i, "A fine job working with Python.") for i in ids}
@@ -92,6 +98,13 @@ class FakeClient:
         return {i: tm.Outcome(application_id=i, status="COMPLETED" if self.outcome_kind == "applied" else "FAILED", kind=self.outcome_kind,
                               message="done" if self.outcome_kind == "applied" else "Could not submit. It will be retried automatically.",
                               will_retry=self.outcome_kind == "failed") for i in ids}
+
+
+@pytest.fixture(autouse=True)
+def no_rejections_left():
+    """The rule's list lives in the filters module: never let one test's reach the next."""
+    yield
+    run_mod.filters.set_recent_rejections(())
 
 
 @pytest.fixture

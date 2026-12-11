@@ -32,7 +32,7 @@ Applications you send and ones the automation sends stay in separate apps: AutoA
 
 - **Swipe mode:** left passes, right applies. There are buttons, optional arrow keys and an undo for the last pass.
 - **Hourly run:** on weekdays, 6 AM to 11 PM, it takes jobs posted in the last 3 hours from Tsenta, Simplify and JobRight through a set of rules: title, location, experience, age and more. A job with no posting time it can trust (JobRight's "Reposted ...") counts its age from when a run first saw it, as long as the run before had seen that source within the hour.
-- **Reports by default:** it submits nothing until "Hourly run applies for real" is on in Settings. Then it's capped per run and per day, with one application per company a day. Jobs you swipe right on are always sent.
+- **Reports by default:** it submits nothing until "Hourly run applies for real" is on in Settings. Then it's capped per run and per day, with one application per company a day, and none to a company that sent you a rejection email in the last 14 days. Jobs you swipe right on are always sent.
 - **Explains itself:** every run lists what it found and why each job was skipped.
 
 More in [apps/autoapply](apps/autoapply/README.md).
