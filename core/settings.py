@@ -39,13 +39,21 @@ SWITCHES = [
            "Tapping it opens Today. Off: no push; turned back on after 10 AM, it comes the next weekday morning.",
            "no 10 AM summary"),
     Switch("autoapply.schedule", "autoapply", "Hourly apply run",
-           "Weekdays, hourly, 6 AM to 11 PM: finds new jobs and runs them through the rules.",
-           "Monday to Friday, every hour from 6 AM to 11 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
+           "Weekdays, hourly, 6 AM to 9 PM: finds new jobs and runs them through the rules.",
+           "Monday to Friday, every hour from 6 AM to 9 PM, AutoApply checks Tsenta's feed, Simplify and JobRight for jobs posted "
            "in the last 3 hours and runs them through its rules. A company that sent you a rejection email in the last 14 days is "
            "skipped. Whether it then applies is the Apply for real "
            "switch below; while that's off, it doesn't scrape Simplify and JobRight. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
            "Turned back on within the hour, that hour still runs.",
            "no hourly runs"),
+    Switch("autoapply.daily_report", "autoapply", "Daily report",
+           "Saves a PDF of each day's runs at 9:45 PM, ready by 10.",
+           "At 9:45 PM, after the day's last run at 9, AutoApply saves a PDF of the day's hourly runs: the companies applied to, the ones "
+           "skipped and why, with a pie chart, and the companies skipped for a rejection email in the last 14 days. "
+           "Each job counts once a day. The reports are under Auto History, Daily reports, where today's so far can be "
+           "opened at any time. Off: no report is saved; a finished day can still be made there by hand while its runs' "
+           "details are kept (14 days).",
+           "no daily report is saved"),
     Switch("autoapply.worker", "autoapply", "Send the jobs you pick",
            "Sends what you swipe right on. Always real applications.",
            "Sends the jobs you swipe right on in Swipe mode, or Apply to in a source tab, to Tsenta, one at a time, "

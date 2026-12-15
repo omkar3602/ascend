@@ -523,3 +523,10 @@ a.runs-stat:hover { color: var(--text); border-color: var(--as-accent); }
   .runs-title { font-size: 32px; }
   .runs-stats { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+/* Daily reports (#165) */
+.header-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.reports-intro { margin: 0; color: var(--muted); max-width: 70ch; }
+.reports-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.reports-actions form { margin: 0; }
+.reports-error { color: var(--as-warm, #B4480E); font-weight: 600; }

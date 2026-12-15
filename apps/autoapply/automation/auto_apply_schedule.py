@@ -1,4 +1,4 @@
-"""When the auto-apply pass runs: hourly, 6am-11pm America/New_York, Monday to Friday (#109;
+"""When the auto-apply pass runs: hourly, 6am-9pm America/New_York, Monday to Friday (#109; until 11pm before #165,
 every day from 2026-11-25 to 2026-11-28, and 9am-8pm weekdays before that).
 
 What a pass does lives in automation/auto_apply_run.py; this file is only the clock.
@@ -24,14 +24,14 @@ import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from apps.autoapply.automation import auto_apply_run, schedule_state
+from apps.autoapply.automation import auto_apply_run, daily_report, schedule_state
 from apps.autoapply.db import db
 
 STATE_KEY = "auto_apply_last_fired_slot"
 
 SCHEDULE_TZ = ZoneInfo("America/New_York")
 SCHEDULE_DAYS = (0, 1, 2, 3, 4)                     # Monday=0 ... Friday=4 (#109)
-SCHEDULE_HOURS = tuple(range(6, 24))
+SCHEDULE_HOURS = tuple(range(6, 22))              # 6 AM to 9 PM; the daily report follows at 9:45 (#165)
 POLL_INTERVAL_S = 60
 CHECK_INTERVAL_S = 300
 
@@ -118,6 +118,10 @@ def start_auto_apply_schedule(app):
                     check_tick(app)
                 except Exception as exc:                 # Tsenta unreachable or signed out: the next check tries again
                     app.logger.warning("[auto-apply schedule] couldn't re-read Tsenta: %s", exc)
+                try:
+                    daily_report.report_tick(app)        # saves a finished day's report (#165)
+                except Exception:
+                    app.logger.exception("[daily report] check failed")
                 finally:
                     db.session.remove()                  # never hold rows read in this poll until the next
                 time.sleep(POLL_INTERVAL_S)

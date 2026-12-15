@@ -96,7 +96,7 @@ override for quick tests. The automated tests run against fake servers and never
 
 ### The hourly run
 
-`automation/auto_apply_schedule.py` is the clock (hourly, 6am-11pm New York, Monday to Friday; a run missed while
+`automation/auto_apply_schedule.py` is the clock (hourly, 6am-9pm New York, Monday to Friday; a run missed while
 the Mac slept happens late, never not at all) and `automation/auto_apply_run.py` is one pass: every source's postings newest first (best match breaks ties); the rules in `automation/filters.py`; at most 10
 applications per run and 60 per day; never twice to the same job, and at most one application per company per New York day; none to a company for 14 days after it sends a rejection email (read from Tsenta's inbox each run, skip category `recent-rejection`); one push per run. Two passes can't
 overlap (a lock shared with the manual tool). Every candidate and why it passed or was skipped is kept
@@ -110,6 +110,18 @@ Live or dry run is **Apply for real** in the suite's Settings (`/settings`, kept
 read on every run, so it changes with no restart; Settings and Today show it. While it's off, the hourly pass
 doesn't scrape Simplify and JobRight (#72); the Sync Jobs buttons and a manual pass still do. The hourly run and the
 sending of the jobs you pick each have their own switch there too.
+
+### Daily reports
+
+**Daily reports** (a link on Auto History and Hourly runs, at **/autoapply/history/auto/reports**) are PDFs of one
+New York day of hourly runs (`automation/daily_report.py`): totals, a pie chart of how each job ended (applied, or the
+reason it was skipped), the companies applied to, the companies skipped for a rejection email in the last 14 days
+(with the dates), and every other skipped company grouped by reason. Each job counts once a day: an application wins
+over any skip, otherwise the last reason counts, "too old" only when there was no other.
+The PDF is printed by the Chrome that Playwright drives. Since the run details are kept 14 days, the worker saves
+each day's report at 9:45 PM, after the last run at 9, ready by 10 (`instance/daily_reports/`, a PDF and a summary JSON per day; the
+**Daily report** switch in Settings), and catches up on days missed within those 14 days; today's report so far is
+made on request and not kept.
 
 ## Pushes
 

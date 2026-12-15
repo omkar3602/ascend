@@ -9,7 +9,10 @@
       <p class="runs-eyebrow">AutoApply</p>
       <h1 class="runs-title">Hourly runs</h1>
     </div>
-    <a class="btn btn-secondary" href="{{ url_for('history.auto_history') }}">Auto History</a>
+    <div class="header-links">
+      <a class="btn btn-secondary" href="{{ url_for('history.daily_reports') }}">Daily reports</a>
+      <a class="btn btn-secondary" href="{{ url_for('history.auto_history') }}">Auto History</a>
+    </div>
   </header>
 
   <div class="runs-stats">
@@ -21,7 +24,7 @@
     <div class="runs-stat">
       <span class="runs-stat-label">Next run</span>
       <span class="runs-stat-value">{{ summary.next_run_at | local_dt("%a %-I:%M %p") if summary.next_run_at else "—" }}</span>
-      <span class="runs-stat-detail">Weekdays, hourly, 6 AM to 11 PM</span>
+      <span class="runs-stat-detail">Weekdays, hourly, 6 AM to 9 PM</span>
     </div>
     <a class="runs-stat" href="{{ summary.needs_you_url }}">
       <span class="runs-stat-label">Waiting on you</span>

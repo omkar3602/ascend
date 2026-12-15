@@ -1,6 +1,7 @@
 from collections import Counter
+from datetime import date
 
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, Response, abort, current_app, redirect, render_template, request, send_file, url_for
 
 from apps.autoapply.db import db
 from apps.autoapply.models import DECIDED_STATUSES, AutoApplyDecision, AutoApplyRun, Job
@@ -112,3 +113,59 @@ def auto_run(run_id):
     latest, totals = _since_the_run([run.id])
     return render_template("autoapply/auto_run.html", run=run, decisions=decisions, selected_verdict=verdict,
                            latest=latest, since=totals.get(run.id, {}))
+
+
+# ---------------------------------------------------------------- daily reports (#165)
+
+def _report_day(day):
+    try:
+        return date.fromisoformat(day)
+    except ValueError:
+        abort(404)
+
+
+@history_bp.get("/auto/reports")
+def daily_reports():
+    """The saved daily reports, newest first, and the finished days that don't have one yet."""
+    from apps.autoapply.automation import daily_report
+    from core import settings
+
+    return render_template("autoapply/daily_reports.html", reports=daily_report.saved(),
+                           missing=list(reversed(daily_report.days_without_report())),
+                           today=daily_report.ny_today(), switch_on=settings.get(daily_report.SETTING),
+                           keep_days=daily_report.DECISION_KEEP_DAYS, failed=request.args.get("failed"))
+
+
+@history_bp.get("/auto/reports/<day>.pdf")
+def daily_report_pdf(day):
+    """A saved report; for today, the report so far, made now and not saved."""
+    from apps.autoapply.automation import daily_report
+
+    day = _report_day(day)
+    path = daily_report.saved_pdf(day)
+    if path:
+        return send_file(path, mimetype="application/pdf", download_name=f"autoapply-report-{day}.pdf")
+    if day != daily_report.ny_today():
+        abort(404)
+    try:
+        pdf = daily_report.pdf_for(day)
+    except Exception as exc:                              # Chrome missing or failing
+        return Response(f"Couldn't make the report: {exc}", status=503, mimetype="text/plain")
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="autoapply-report-{day}-so-far.pdf"'})
+
+
+@history_bp.post("/auto/reports/<day>")
+def make_daily_report(day):
+    """Make and keep a finished day's report now, instead of waiting for the worker."""
+    from apps.autoapply.automation import daily_report
+
+    day = _report_day(day)
+    if day not in daily_report.days_without_report():
+        abort(404)
+    try:
+        daily_report.save(day)
+    except Exception:
+        current_app.logger.exception("[daily report] couldn't make the report for %s", day)
+        return redirect(url_for("history.daily_reports", failed=day.isoformat()))
+    return redirect(url_for("history.daily_reports"))

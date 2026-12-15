@@ -10,7 +10,7 @@ from core import settings
 from core.db import db
 from tests.dbutil import fresh_url
 
-KEYS = ["today.summary", "autoapply.schedule", "autoapply.worker", "autoapply.live",
+KEYS = ["today.summary", "autoapply.schedule", "autoapply.daily_report", "autoapply.worker", "autoapply.live",
         "leadpursuit.auto_followup", "leadpursuit.inbox", "dreamlist.nudge", "dreamlist.inbox"]
 
 
