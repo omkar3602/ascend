@@ -4,10 +4,13 @@
 // LinkedIn, and never reads the note you write (no form field is ever read). With Live tracking off
 // in the popup it does nothing at all.
 //
-// LinkedIn changes its pages often: everything that depends on its markup is in LI below.
+// LinkedIn changes its pages often: everything that depends on its markup is in LI below. Its dialogs
+// can sit inside a shadow root (#interop-outlet, #169), so clicks are read from event.composedPath()
+// and dialogs are looked for in those shadow roots too.
 (() => {
   const LI = {
     dialog: '[role="dialog"], [role="alertdialog"], .artdeco-modal',
+    shadowHosts: "#interop-outlet",                       // where LinkedIn puts its dialogs, in a shadow root
     // A card that holds one person: search results, My Network, "People also viewed".
     card: 'li, [data-chameleon-result-urn], [data-view-name*="search-entity"], .entity-result, .discover-entity-type-card, .artdeco-card, section',
     profileLink: 'a[href*="/in/"]',
@@ -22,8 +25,7 @@
     currentCompany: /^current company:\s*(.+?)\.?\s*(click|$)/i, // aria-label on the top card's company button
     notHeadline: /^(•\s*)?(1st|2nd|3rd\+?|connect|message|follow|following|pending|more|view .*profile|.*mutual connection.*|.*followers?|status is .*)$/i,
   };
-  const WAIT_MS = 120000;     // a Connect click and its Send belong together for this long
-  const PENDING_MS = 8000;    // after a Connect with no dialog, how long to look for "Pending"
+  const WAIT_MS = 120000;     // a Connect click and its Send belong together for this long; "Pending" is watched for as long
 
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
   const label = (el) => clean(el.getAttribute("aria-label") || el.innerText || el.textContent);
@@ -93,21 +95,44 @@
     chrome.storage.local.get({ live: false }, (s) => { if (s.live) then(); });
   }
 
-  function dialogOpen() {
-    return [...document.querySelectorAll(LI.dialog)].some((d) => LI.inviteDialogText.test(d.innerText || ""));
+  // The document and every shadow root a dialog may be in: LinkedIn's own, and any a click came from.
+  const seenRoots = new Set();
+  function roots() {
+    const found = [document, ...seenRoots];
+    document.querySelectorAll(LI.shadowHosts).forEach((host) => host.shadowRoot && found.push(host.shadowRoot));
+    return [...new Set(found)];
+  }
+  const queryAll = (selector) => roots().flatMap((root) => [...root.querySelectorAll(selector)]);
+
+  // closest() that also climbs out of a shadow root to its host.
+  function closestDeep(el, selector) {
+    for (let node = el; node; node = node.getRootNode && node.getRootNode().host) {
+      const hit = node.closest(selector);
+      if (hit) return hit;
+    }
+    return null;
   }
 
-  // Some Connect buttons send at once, with no dialog: the button turns to "Pending".
+  function dialogOpen() {
+    return queryAll(LI.dialog).some((d) => LI.inviteDialogText.test(d.innerText || ""));
+  }
+
+  function pendingNames() {
+    return queryAll("[aria-label]").map((el) => (el.getAttribute("aria-label").match(LI.pendingLabel) || [])[1])
+      .filter(Boolean).map((name) => clean(name).toLowerCase());
+  }
+
+  // Some Connect buttons send at once, with no dialog: the button turns to "Pending". It's also the
+  // fallback for a dialog whose Send isn't seen: Pending shows only once a request is really sent, so
+  // it's watched for as long as writing a note may take. A Pending already on the page doesn't count.
   function watchForPending(entry) {
-    const started = Date.now();
+    const before = pendingNames();
     const timer = setInterval(() => {
-      if (entry.sent || waiting !== entry || Date.now() - started > PENDING_MS) { clearInterval(timer); return; }
+      if (entry.sent || waiting !== entry || Date.now() - entry.at > WAIT_MS) { clearInterval(timer); return; }
       if (dialogOpen()) return;                                   // the dialog's Send decides
-      const pending = [...document.querySelectorAll("[aria-label]")].some((el) => {
-        const m = el.getAttribute("aria-label").match(LI.pendingLabel);
-        return m && (!entry.person.name || clean(m[1]).toLowerCase() === entry.person.name.toLowerCase());
-      });
-      if (pending) { entry.sent = true; clearInterval(timer); report(entry.person); }
+      const fresh = pendingNames().filter((name) => !before.includes(name));
+      const want = (entry.person.name || "").toLowerCase();
+      if (want ? fresh.includes(want) : fresh.length) { entry.sent = true; clearInterval(timer); report(entry.person); }
     }, 400);
   }
 
@@ -122,8 +147,11 @@
   }
 
   document.addEventListener("click", (event) => {
-    const control = event.target instanceof Element && event.target.closest("button, a, [role=button]");
+    const origin = event.composedPath()[0];                       // the real target, even inside a shadow root
+    const control = origin instanceof Element && closestDeep(origin, "button, a, [role=button]");
     if (!control) return;
+    const root = control.getRootNode();
+    if (root instanceof ShadowRoot) seenRoots.add(root);
     if (isConnect(control)) {
       live(() => {
         waiting = { person: personFor(control), at: Date.now(), sent: false };
@@ -131,7 +159,7 @@
       });
       return;
     }
-    const dialog = control.closest(LI.dialog);
+    const dialog = closestDeep(control, LI.dialog);
     if (dialog && isSend(control) && LI.inviteDialogText.test(dialog.innerText || "")) {
       live(() => {
         const entry = waiting && Date.now() - waiting.at < WAIT_MS ? waiting : null;

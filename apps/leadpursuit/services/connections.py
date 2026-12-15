@@ -8,9 +8,12 @@ same as logging a message (Contact.log_contact); a later stage is never moved ba
 add_new, someone who isn't a lead becomes one, under Contacted. The note sent with a request
 is never here: the extension doesn't read it.
 
-A person is the /in/<id> part of their profile link, however the link is written. A lead with
-no LinkedIn link on file is never matched by name: one with the same name comes back as
-"possible", for you to check, and nothing is changed or added.
+A person is the /in/<id> part of their profile link, however the link is written. A lead saved
+with a LinkedIn people-search link instead (#169) is matched by name: when exactly one such lead
+has the name and its company doesn't clearly differ, the request is logged on it and its link is
+replaced by the real profile link, so the next match is exact. Two or more, or a different company,
+come back as "possible". A lead with no LinkedIn link on file is never matched by name: one with
+the same name comes back as "possible". A "possible" changes nothing and adds no one.
 """
 from __future__ import annotations
 
@@ -21,6 +24,7 @@ from typing import Optional
 from urllib.parse import unquote, urlsplit
 
 from apps.leadpursuit.models import ACT_OUTREACH, STAGE_LABELS, STAGE_REACH, STAGES, Contact
+from core.companies import normalize_company_name
 from core.db import db
 
 TEXT = "LinkedIn connection request sent"
@@ -73,12 +77,43 @@ def find(pid):
     return rows[0] if rows else None
 
 
+def _name_key(name):
+    return " ".join((name or "").lower().split())
+
+
 def _named_without_link(name):
-    key = " ".join(name.lower().split())
+    key = _name_key(name)
     if not key:
         return None
     return next((c for c in Contact.query.filter(Contact.linkedin_url.is_(None)).all()
-                 if " ".join((c.full_name or "").lower().split()) == key), None)
+                 if _name_key(c.full_name) == key), None)
+
+
+def is_people_search(url):
+    """True for a LinkedIn people-search link (linkedin.com/search/results/people/?keywords=...)."""
+    try:
+        parts = urlsplit(str(url or "").strip())
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return (host == "linkedin.com" or host.endswith(".linkedin.com")) and parts.path.lower().startswith("/search/results/people")
+
+
+def _named_with_search_link(name):
+    """Leads with this name whose LinkedIn link is a people search, most promising first."""
+    key = _name_key(name)
+    if not key:
+        return []
+    rows = [c for c in Contact.query.filter(Contact.linkedin_url.isnot(None)).all()
+            if is_people_search(c.linkedin_url) and _name_key(c.full_name) == key]
+    rows.sort(key=lambda c: (c.stage != STAGE_REACH, -(c.last_contact_at or c.created_at).timestamp()))
+    return rows
+
+
+def _other_company(contact, employer):
+    """True when LinkedIn shows an employer and it clearly isn't the lead's company."""
+    seen, ours = normalize_company_name(employer or ""), normalize_company_name(contact.company.name if contact.company else "")
+    return bool(seen and ours and seen not in ours and ours not in seen)
 
 
 def _already(contact, when):
@@ -117,6 +152,25 @@ def record(profile_link, name="", headline="", company="", add_new=False, when=N
         moved = f", moved to {STAGE_LABELS[contact.stage]}" if contact.stage != before else ""
         return Result("logged", f"Logged for {contact.display_name}{moved}.", contact)
 
+    searched = _named_with_search_link(name)
+    employer = company or company_from_headline(headline)
+    if len(searched) == 1 and not _other_company(searched[0], employer):
+        contact = searched[0]
+        contact.linkedin_url = profile_url(pid)                     # the search link becomes the real profile
+        if _already(contact, when):
+            db.session.commit()
+            return Result("already", f"Already logged for {contact.display_name}; saved their LinkedIn profile.", contact)
+        before = _log(contact, when)
+        db.session.commit()
+        follow_ups.advance_due()
+        moved = f", moved to {STAGE_LABELS[contact.stage]}" if contact.stage != before else ""
+        return Result("logged", f"Logged for {contact.display_name}{moved}; saved their LinkedIn profile.", contact)
+    if searched:
+        twin = searched[0]
+        why = (f"{len(searched)} leads named {twin.display_name} have only a LinkedIn search link" if len(searched) > 1 else
+               f"{twin.display_name} at {twin.company.name} has only a LinkedIn search link, and LinkedIn shows {employer}")
+        return Result("possible", f"Not logged: {why}. Put the profile link on the right lead to log it next time.", twin)
+
     twin = _named_without_link(name)
     if twin is not None:
         return Result("possible", f"Not logged: {twin.display_name} at {twin.company.name} may be this person, with no LinkedIn "
@@ -124,7 +178,7 @@ def record(profile_link, name="", headline="", company="", add_new=False, when=N
     if not add_new:
         return Result("ignored", f"{name or 'This person'} isn't a lead, and Add new leads is off.")
 
-    employer = company or company_from_headline(headline) or UNKNOWN_COMPANY
+    employer = employer or UNKNOWN_COMPANY
     board_company = lead_routes._company_named(employer)
     fields = {"name": name or pid, "title": headline, "email": "", "linkedin_url": profile_url(pid)}
     contact, _ = lead_routes._add_person(board_company, fields, source="manual")

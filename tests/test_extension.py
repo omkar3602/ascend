@@ -79,6 +79,40 @@ SEARCH = """<!doctype html><html><body><main><ul>
   }, 300));
 </script></body></html>"""
 
+SHADOW_PROFILE = """<!doctype html><html><body><main>
+<section class="artdeco-card">
+  <h1>Bam Lee</h1>
+  <div class="text-body-medium">Founder at Mesh</div>
+  <button id="connect" aria-label="Invite Bam Lee to connect">Connect</button>
+</section>
+<aside><ul><li><a href="/in/old-friend/">Old Friend</a>
+  <button aria-label="Pending, click to withdraw invitation sent to Old Friend">Pending</button></li></ul></aside>
+</main><div id="interop-outlet"></div>
+<script>
+  // LinkedIn's invite dialog as it is now (#169): inside a shadow root, so a click on Send reaches the
+  // document as a click on #interop-outlet. ?send= sets its Send button's label.
+  const params = new URLSearchParams(location.search);
+  const sendLabel = params.get("send") || "Send invitation";
+  const shadow = document.getElementById("interop-outlet").attachShadow({ mode: "open" });
+  const connect = document.getElementById("connect");
+  connect.addEventListener("click", () => {
+    const d = document.createElement("div"); d.setAttribute("role", "dialog"); d.id = "dialog";
+    d.innerHTML = '<h2>Add a note to your invitation?</h2><textarea id="note"></textarea>' +
+      '<button id="dismiss" aria-label="Dismiss">x</button><button id="send">Send</button>';
+    d.querySelector("#send").setAttribute("aria-label", sendLabel);
+    d.querySelector("#dismiss").addEventListener("click", () => d.remove());
+    d.querySelector("#send").addEventListener("click", () => setTimeout(() => {
+      d.remove();
+      if (params.get("pending") === "no") return;                    // ?pending=no: only the Send click can tell
+      connect.setAttribute("aria-label", "Pending, click to withdraw invitation sent to Bam Lee"); connect.textContent = "Pending";
+    }, 200));
+    shadow.append(d);
+  });
+</script></body></html>"""
+
+BAM = {"profile_url": "https://www.linkedin.com/in/bam-lee-1", "name": "Bam Lee", "headline": "Founder at Mesh", "company": ""}
+
+
 STUB = """window.__sent = []; window.__live = %s;
 window.chrome = { runtime: { sendMessage: (m) => window.__sent.push(m) },
                   storage: { local: { get: (d, cb) => cb(Object.assign({}, d, { live: window.__live })) } } };"""
@@ -289,4 +323,41 @@ def test_elsewhere_the_popup_opens_on_dreamlist_and_the_tabs_switch(browser):
     page.keyboard.press("ArrowLeft")
     assert page.is_visible("#tab-dreamlist")
     assert page.evaluate("window.__fetches.filter((u) => u.endsWith('/dreamlist/clip/read')).length") == 1   # read once, not on every switch
+    page.close()
+
+
+def test_a_note_sent_from_linkedin_s_shadow_root_dialog_is_reported_once(browser):
+    page = open_page(browser, "https://www.linkedin.com/in/bam-lee-1/?pending=no", SHADOW_PROFILE)
+    page.click("#connect")
+    page.fill("#note", "Hi Bam, loved your talk!")                     # Playwright's CSS reaches into the shadow root
+    page.click("#send")
+    [msg] = wait_sent(page)
+    assert msg["person"] == BAM and "loved your talk" not in json.dumps(msg)
+    page.close()
+    page = open_page(browser, "https://www.linkedin.com/in/bam-lee-1/", SHADOW_PROFILE)   # with Pending after it
+    page.click("#connect")
+    page.click("#send")
+    wait_sent(page)
+    page.wait_for_timeout(1200)                                          # Pending afterwards isn't a second report
+    assert len(sent(page)) == 1
+    page.close()
+
+
+def test_a_send_it_can_t_recognise_is_caught_by_pending_however_long_the_note_takes(browser):
+    page = open_page(browser, "https://www.linkedin.com/in/bam-lee-1/?send=Envoyer", SHADOW_PROFILE)
+    page.click("#connect")
+    page.wait_for_timeout(9000)                                          # longer than the old 8-second watch
+    assert sent(page) == []                                              # the dialog is open: nothing yet
+    page.click("#send")
+    [msg] = wait_sent(page)
+    assert msg["person"] == BAM
+    page.close()
+
+
+def test_a_dismissed_shadow_dialog_and_an_old_pending_report_nothing(browser):
+    page = open_page(browser, "https://www.linkedin.com/in/bam-lee-1/", SHADOW_PROFILE)
+    page.click("#connect")
+    page.click("#dismiss")
+    page.wait_for_timeout(1500)                                          # Old Friend's Pending was there before
+    assert sent(page) == []
     page.close()
