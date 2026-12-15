@@ -211,8 +211,9 @@ def test_0012_keeps_the_todos_in_the_order_they_showed(app):
     with app.app_context():
         flask_migrate.upgrade(revision="0011_seen_openings")
         run = lambda sql: db.session.execute(sa.text(sql))
+        # No explicit ids: on Postgres those don't move the id sequence, so the todo added below would collide.
         for i, text in ((1, "first"), (2, "second"), (3, "third")):
-            run(f"INSERT INTO today_todos (id, text, created_at) VALUES ({i}, '{text}', '2026-12-07 1{i}:00:00')")
+            run(f"INSERT INTO today_todos (text, created_at) VALUES ('{text}', '2026-12-07 1{i}:00:00')")
         db.session.commit()
         flask_migrate.upgrade()
         assert run("SELECT id, position FROM today_todos ORDER BY id").fetchall() == [(1, 1), (2, 2), (3, 3)]

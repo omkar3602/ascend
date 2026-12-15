@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LinkedIn connections</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><span class="eyebrow">LeadPursuit</span></header>
+<main>
+  <h1>LinkedIn connections</h1>
+  <label class="switch"><input type="checkbox" id="live"><span><b>Live tracking</b><br>
+    <span class="small">Logs each connection request you send. A lead under To reach out moves to Contacted. Never the note.</span></span></label>
+  <label class="switch"><input type="checkbox" id="add-new"><span><b>Add new leads</b><br>
+    <span class="small">Someone who isn't a lead yet is added under Contacted. Works while Live tracking is on.</span></span></label>
+  <p id="status" class="small" aria-live="polite"></p>
+  <ul id="log"></ul>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>
