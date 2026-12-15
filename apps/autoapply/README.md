@@ -96,7 +96,7 @@ override for quick tests. The automated tests run against fake servers and never
 
 ### The hourly run
 
-`automation/auto_apply_schedule.py` is the clock (hourly, 6am-11pm New York, Monday to Friday; a run missed while
+`automation/auto_apply_schedule.py` is the clock (hourly, 6am-9pm New York, Monday to Friday; a run missed while
 the Mac slept happens late, never not at all) and `automation/auto_apply_run.py` is one pass: every source's postings newest first (best match breaks ties); the rules in `automation/filters.py`; at most 10
 applications per run and 60 per day; never twice to the same job, and at most one application per company per New York day; none to a company for 14 days after it sends a rejection email (read from Tsenta's inbox each run, skip category `recent-rejection`); one push per run. Two passes can't
 overlap (a lock shared with the manual tool). Every candidate and why it passed or was skipped is kept
@@ -119,7 +119,7 @@ reason it was skipped), the companies applied to, the companies skipped for a re
 (with the dates), and every other skipped company grouped by reason. Each job counts once a day: an application wins
 over any skip, otherwise the last reason counts, "too old" only when there was no other.
 The PDF is printed by the Chrome that Playwright drives. Since the run details are kept 14 days, the worker saves
-each day's report at 9:45 PM, ready by 10, covering the runs up to then (the 10 and 11 PM runs are only in Hourly runs) (`instance/daily_reports/`, a PDF and a summary JSON per day; the
+each day's report at 9:45 PM, after the last run at 9, ready by 10 (`instance/daily_reports/`, a PDF and a summary JSON per day; the
 **Daily report** switch in Settings), and catches up on days missed within those 14 days; today's report so far is
 made on request and not kept.
 

@@ -8,8 +8,8 @@ outcome: an application (or an attempt) wins over any skip, otherwise the day's 
 "too old" only when there was no other (a job skipped at 9 AM for a rejection is "too old" by noon). A company counts as skipped when none of its jobs was applied to that day.
 
 The decisions are kept 14 days (auto_apply_run.DECISION_KEEP_DAYS), so the worker saves each day's
-report at 9:45 PM New York time (report_tick), ready by 10 PM, and the saved PDFs are the history. It
-covers the runs up to then: the 10 PM and 11 PM runs are in Hourly runs, not in a report. The PDF is printed
+report at 9:45 PM New York time (report_tick), after the day's last run at 9 PM, ready by 10 PM, and the
+saved PDFs are the history. The PDF is printed
 by the Chrome that Playwright already drives, so there is no new dependency.
 """
 
@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 REPORT_DIR = os.path.join(cfg.INSTANCE_DIR, "daily_reports")
 SETTING = "autoapply.daily_report"
 CHECK_INTERVAL_S = 600
-REPORT_AT = dtime(21, 45)               # New York time: saved by the next check, ready by 10 PM. The 10 and 11 PM runs come after it.
+REPORT_AT = dtime(21, 45)               # New York time, after the last run at 9 PM: saved by the next check, ready by 10 PM
 LIST_ALL_UP_TO = 80                     # a reason with more companies than this lists the top LIST_TOP
 LIST_TOP = 50
 

@@ -24,7 +24,7 @@
     <div class="runs-stat">
       <span class="runs-stat-label">Next run</span>
       <span class="runs-stat-value">{{ summary.next_run_at | local_dt("%a %-I:%M %p") if summary.next_run_at else "—" }}</span>
-      <span class="runs-stat-detail">Weekdays, hourly, 6 AM to 11 PM</span>
+      <span class="runs-stat-detail">Weekdays, hourly, 6 AM to 9 PM</span>
     </div>
     <a class="runs-stat" href="{{ summary.needs_you_url }}">
       <span class="runs-stat-label">Waiting on you</span>

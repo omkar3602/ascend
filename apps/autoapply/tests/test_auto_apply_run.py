@@ -791,12 +791,14 @@ def clock(monkeypatch, tmp_path):
     return saved
 
 
-def test_runs_on_weekdays_from_6am_to_11pm(clock):
+def test_runs_on_weekdays_from_6am_to_9pm(clock):
     assert sched._due_slot(datetime(2026, 11, 25, 6, 0, tzinfo=NY)) is not None
-    assert sched._due_slot(datetime(2026, 11, 25, 23, 59, tzinfo=NY)) is not None
+    assert sched._due_slot(datetime(2026, 11, 25, 21, 59, tzinfo=NY)) is not None   # the last run, before the 9:45 report (#165)
+    assert sched._due_slot(datetime(2026, 11, 25, 22, 0, tzinfo=NY)) is None
+    assert sched._due_slot(datetime(2026, 11, 25, 23, 0, tzinfo=NY)) is None
     assert sched._due_slot(datetime(2026, 11, 25, 5, 59, tzinfo=NY)) is None
     assert sched._due_slot(datetime(2026, 11, 25, 0, 30, tzinfo=NY)) is None
-    assert sched._due_slot(datetime(2026, 11, 27, 23, 59, tzinfo=NY)) is not None  # Friday night
+    assert sched._due_slot(datetime(2026, 11, 27, 21, 0, tzinfo=NY)) is not None   # Friday night
     for hour in (0, 6, 12, 23):                                                    # #109: not at the weekend
         assert sched._due_slot(datetime(2026, 11, 28, hour, 0, tzinfo=NY)) is None
         assert sched._due_slot(datetime(2026, 11, 29, hour, 0, tzinfo=NY)) is None
