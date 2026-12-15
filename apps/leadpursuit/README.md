@@ -101,11 +101,15 @@ Its LinkedIn tab has two switches, both off at first:
 - **Add new leads** (only with Live tracking on): someone who isn't a lead yet is added under Contacted, with name,
   headline, company (the page's, else the one the headline names) and profile link.
 
-A person is matched by the `/in/<id>` part of their profile link, however it's written. A lead with no LinkedIn link
-and the same name isn't guessed at: the popup says to check it, and nothing changes. The same request reported twice
-in a week is logged once. The note you write with a request is never read. While Ascend isn't running, requests wait
-in the extension (its icon shows how many) and go once it answers. It only watches your own clicks: it clicks
-nothing and sends nothing to LinkedIn. LinkedIn's page details it relies on are in one place (`LI` in `content.js`).
+A person is matched by the `/in/<id>` part of their profile link, however it's written. A lead saved with a LinkedIn
+people-search link instead (#169) is matched by name: if it's the only one with that name and LinkedIn doesn't show a
+different company, the request is logged on it and the search link is replaced by the profile link. Otherwise, and for
+a lead with no LinkedIn link and the same name, nothing is guessed: the popup says to check it, and nothing changes or
+is added. The same request reported twice in a week is logged once. The note you write with a request is never read.
+A request counts when you click Send in LinkedIn's invite dialog (it sits in a shadow root; the script looks there), or
+when the Connect button turns to Pending within two minutes. While Ascend isn't running, requests wait in the extension
+(its icon shows how many) and go once it answers. It only watches your own clicks: it clicks nothing and sends nothing
+to LinkedIn. LinkedIn's page details it relies on are in one place (`LI` in `content.js`).
 
 ### Company page
 

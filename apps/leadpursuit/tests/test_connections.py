@@ -155,3 +155,54 @@ def test_odd_bodies_and_the_ping(app, client):
     assert post(client, {"profile_url": ["x"], "name": {}, "add_new": "yes"}).get_json()["status"] == "invalid"
     assert client.post("/leadpursuit/clip/ping", json={}, headers=EXT).get_json() == {"ok": True}
     assert client.get("/leadpursuit/clip/ping", headers=EXT).status_code == 405
+
+
+SEARCH = "https://www.linkedin.com/search/results/people/?keywords=Jane%20Doe%20Stripe"
+
+
+@pytest.mark.parametrize("url, search", [
+    (SEARCH, True),
+    ("https://linkedin.com/search/results/people?keywords=x", True),
+    ("https://www.linkedin.com/search/results/all/?keywords=x", False),
+    ("https://www.linkedin.com/in/jane-doe", False),
+    ("https://evil.example/search/results/people/?keywords=x", False),
+    (None, False),
+])
+def test_a_people_search_link(url, search):
+    assert connections.is_people_search(url) is search
+
+
+def test_a_lead_with_a_search_link_is_logged_and_gets_the_profile_link(app, client):
+    jane = lead(linkedin=SEARCH)
+    reply = post(client, {"profile_url": "https://www.linkedin.com/in/Jane-Doe-42/", "name": "Jane  Doe",
+                          "headline": "Recruiter at Stripe", "company": "Stripe, Inc.", "add_new": True}).get_json()
+    assert reply["status"] == "logged" and reply["lead"]["id"] == jane.id and reply["lead"]["stage"] == "Contacted"
+    assert "saved their LinkedIn profile" in reply["message"]
+    db.session.refresh(jane)
+    assert jane.linkedin_url == "https://www.linkedin.com/in/jane-doe-42" and jane.stage == STAGE_CONTACTED
+    assert [a.text for a in jane.activities if a.kind == ACT_OUTREACH] == ["LinkedIn connection request sent"]
+    assert Contact.query.count() == 1                                                  # no duplicate, even with Add new leads on
+    assert post(client, {"profile_url": "https://www.linkedin.com/in/jane-doe-42"}).get_json()["status"] == "already"   # now matched by profile
+
+
+def test_a_search_linked_lead_matches_with_no_company_shown(app, client):
+    jane = lead(linkedin=SEARCH)
+    assert post(client, {"profile_url": "https://www.linkedin.com/in/jane-doe-42", "name": "Jane Doe"}).get_json()["status"] == "logged"
+    db.session.refresh(jane)
+    assert jane.linkedin_url == "https://www.linkedin.com/in/jane-doe-42"
+
+
+@pytest.mark.parametrize("second, body", [
+    ({"company": "Acme"}, {"name": "Jane Doe"}),                                        # two leads with the name
+    (None, {"name": "Jane Doe", "headline": "Engineer at Globex"}),                     # one, at another company
+])
+def test_a_search_linked_lead_it_can_t_be_sure_of_is_flagged_and_left_alone(app, client, second, body):
+    jane = lead(linkedin=SEARCH)
+    if second:
+        lead(linkedin=SEARCH, **second)
+    for add_new in (False, True):
+        reply = post(client, {"profile_url": "https://www.linkedin.com/in/jane-doe-42", **body, "add_new": add_new}).get_json()
+        assert reply["status"] == "possible" and "search link" in reply["message"]
+    db.session.refresh(jane)
+    assert jane.linkedin_url == SEARCH and jane.stage == STAGE_REACH and not jane.activities
+    assert Contact.query.count() == (2 if second else 1)
