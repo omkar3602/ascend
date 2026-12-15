@@ -1,7 +1,8 @@
-// Ascend's Chrome extension (build plan Red 1c, #39). On a click it collects the
+// The popup's DreamList tab (build plan Red 1c, #39). When the tab opens it collects the
 // page you're on and sends it to Ascend on this Mac, which reads it
 // (apps/dreamlist/page_reader.py) and fills in the form; Save sends the form
 // (clip.py). Only unsaved edits are kept here, until you save them.
+(() => {
 const ASCEND = "http://127.0.0.1:8000";
 const view = document.getElementById("view");
 
@@ -152,4 +153,5 @@ async function start() {
   } catch (err) { failed(err); }
 }
 
-start();
+window.dreamlist = { start };
+})();

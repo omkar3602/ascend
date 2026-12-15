@@ -1,4 +1,5 @@
-// The popup (#167): the two switches, how many were logged today, what's waiting, and the last few.
+// The popup's LinkedIn tab (#167): the two switches, how many were logged today, what's waiting, and the last few.
+(() => {
 const ASCEND = "http://127.0.0.1:8000";
 const $ = (id) => document.getElementById(id);
 const get = (defaults) => new Promise((resolve) => chrome.storage.local.get(defaults, resolve));
@@ -34,5 +35,7 @@ async function draw() {
 
 $("live").addEventListener("change", async (e) => { await set({ live: e.target.checked }); draw(); });
 $("add-new").addEventListener("change", async (e) => { await set({ addNew: e.target.checked }); draw(); });
-chrome.storage.onChanged.addListener(draw);
-draw();
+chrome.storage.onChanged.addListener(() => { if (!$("tab-linkedin").hidden) draw(); });
+
+window.linkedin = { draw };
+})();

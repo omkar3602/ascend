@@ -1,4 +1,4 @@
-"""The LeadPursuit extension (#167): what it asks for, and what its content script reports.
+"""The Ascend extension's LinkedIn side (#167): what it asks for, what its content script reports, and the popup's tabs.
 
 The content script runs in real Chrome (Playwright) on small stand-ins for LinkedIn's pages, with
 the extension's `chrome` API stubbed; skipped where there's no Chrome (CI).
@@ -9,21 +9,22 @@ import pathlib
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-EXT = ROOT / "extensions/leadpursuit"
+EXT = ROOT / "extensions/ascend"
 CONTENT = (EXT / "content.js").read_text()
 
 
-def test_it_asks_for_no_more_than_it_needs():
+def test_one_extension_with_both_sides():
+    assert [p.name for p in (ROOT / "extensions").iterdir() if p.is_dir()] == ["ascend"]
     manifest = json.loads((EXT / "manifest.json").read_text())
-    assert manifest["manifest_version"] == 3
-    assert manifest["permissions"] == ["storage", "alarms"] and manifest["host_permissions"] == ["http://127.0.0.1/*"]
+    assert manifest["manifest_version"] == 3 and manifest["name"] == "Ascend" and manifest["background"] == {"service_worker": "background.js"}
+    assert set(manifest["permissions"]) == {"activeTab", "scripting", "storage", "alarms"} and manifest["host_permissions"] == ["http://127.0.0.1/*"]
     assert manifest["content_scripts"] == [{"matches": ["https://www.linkedin.com/*"], "js": ["content.js"], "run_at": "document_idle"}]
     for icon in manifest["icons"].values():
         assert (EXT / icon).exists()
 
 
 def test_it_never_reads_the_note_or_writes_markup():
-    for name in ("content.js", "background.js", "popup.js"):
+    for name in ("content.js", "background.js", "linkedin.js", "popup.js"):
         code = (EXT / name).read_text()
         assert "innerHTML" not in code and "outerHTML" not in code, name
     assert "textarea" not in CONTENT and ".value" not in CONTENT and "input" not in CONTENT.replace("inviteDialogText", "")
@@ -31,9 +32,9 @@ def test_it_never_reads_the_note_or_writes_markup():
     assert "if (!live) return;" in background and '"/leadpursuit/clip/connection"' in background
 
 
-def test_the_dreamlist_extension_still_reads_nothing_on_linkedin():
-    manifest = json.loads((ROOT / "extensions/dreamlist/manifest.json").read_text())
-    assert "content_scripts" not in manifest
+def test_the_dreamlist_tab_still_reads_nothing_on_linkedin():
+    dreamlist = (EXT / "dreamlist.js").read_text()
+    assert dreamlist.index("linkedin") < dreamlist.index("executeScript({") and "/leadpursuit/" not in dreamlist
 
 
 PROFILE = """<!doctype html><html><body><main>
@@ -235,19 +236,33 @@ def test_the_background_keeps_requests_until_ascend_answers(tmp_path):
 POPUP_STUB = """window.__store = {live: false, addNew: false, queue: [{}], counts: {}, log: [
   {status: "added", name: "John Roe", message: "Added John Roe (Acme) under Contacted.", lead: {name: "John Roe", url: "/leadpursuit/7"}},
   {status: "possible", name: "Jane Doe", message: "Not logged: check.", lead: null}]};
+window.__fetches = [];
 window.chrome = { storage: { local: { get: (d, cb) => cb(Object.assign({}, d, window.__store)), set: (v, cb) => { Object.assign(window.__store, v); cb && cb(); } },
-                             onChanged: { addListener: () => {} } }, tabs: { create: () => {} } };
-window.fetch = async () => ({ ok: true });"""
+                             onChanged: { addListener: () => {} } },
+                  tabs: { create: () => {}, query: (q, cb) => { const tabs = [{ id: 1, url: %s }]; return cb ? cb(tabs) : Promise.resolve(tabs); } },
+                  scripting: { executeScript: async () => [{ result: { url: %s } }] } };
+window.fetch = async (url) => { window.__fetches.push(url); if (url.endsWith("/ping")) return { ok: true }; throw new TypeError("Failed to fetch"); };"""
 
 
-def test_the_popup_s_two_switches(browser):
+def open_popup(browser, tab_url):
     page = browser.new_page()
-    html = (EXT / "popup.html").read_text().replace('<link rel="stylesheet" href="popup.css">', "").replace('<script src="popup.js"></script>', "")
+    html = (EXT / "popup.html").read_text().replace('<link rel="stylesheet" href="popup.css">', "")
+    for name in ("dreamlist.js", "linkedin.js", "popup.js"):
+        html = html.replace(f'<script src="{name}"></script>', "")
     page.route("https://ext.test/**", lambda route: route.fulfill(status=200, content_type="text/html", body=html))
-    page.add_init_script(POPUP_STUB)
+    page.add_init_script(POPUP_STUB % (json.dumps(tab_url), json.dumps(tab_url)))
     page.goto("https://ext.test/popup.html")
-    page.add_script_tag(content=(EXT / "popup.js").read_text())
+    for name in ("dreamlist.js", "linkedin.js", "popup.js"):
+        page.add_script_tag(content=(EXT / name).read_text())
+    return page
+
+
+def test_on_linkedin_the_popup_opens_on_the_linkedin_tab_with_its_two_switches(browser):
+    page = open_popup(browser, "https://www.linkedin.com/in/jane-doe/")
     page.wait_for_function("document.getElementById('status').textContent.length > 0")
+    assert page.is_visible("#tab-linkedin") and page.is_hidden("#tab-dreamlist")
+    assert page.get_attribute("#tab-btn-linkedin", "aria-selected") == "true"
+    assert not [u for u in page.evaluate("window.__fetches") if "/dreamlist/" in u]          # DreamList hasn't read anything
     assert page.is_disabled("#add-new") and not page.is_checked("#live")
     assert "Off: nothing is tracked." in page.text_content("#status") and "1 waiting for Ascend" in page.text_content("#status")
     page.check("#live")
@@ -257,4 +272,21 @@ def test_the_popup_s_two_switches(browser):
     page.wait_for_function("document.getElementById('status').textContent.includes('logged today')")
     log = page.text_content("#log")
     assert "Added: John Roe" in log and "Check: Jane Doe" in log
+    page.click("#tab-btn-dreamlist")                                                         # the other tab, on demand
+    page.wait_for_function("window.__fetches.some((u) => u.endsWith('/dreamlist/clip/read'))")
+    assert page.is_visible("#tab-dreamlist") and page.is_hidden("#tab-linkedin")
+    page.close()
+
+
+def test_elsewhere_the_popup_opens_on_dreamlist_and_the_tabs_switch(browser):
+    page = open_popup(browser, "https://jobs.example/role/1")
+    page.wait_for_function("document.getElementById('view').textContent.includes(\"Couldn't read this page\")")
+    assert page.is_visible("#tab-dreamlist") and page.is_hidden("#tab-linkedin")
+    assert page.evaluate("window.__fetches") == ["http://127.0.0.1:8000/dreamlist/clip/read"]
+    page.focus("#tab-btn-dreamlist")
+    page.keyboard.press("ArrowRight")                                                        # arrow keys move between tabs
+    assert page.is_visible("#tab-linkedin") and page.evaluate("document.activeElement.id") == "tab-btn-linkedin"
+    page.keyboard.press("ArrowLeft")
+    assert page.is_visible("#tab-dreamlist")
+    assert page.evaluate("window.__fetches.filter((u) => u.endsWith('/dreamlist/clip/read')).length") == 1   # read once, not on every switch
     page.close()

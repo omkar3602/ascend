@@ -85,14 +85,16 @@ opens the panel.
 
 The board's **Add a lead** adds one person by hand, straight to the board.
 
-### LinkedIn connections (a Chrome extension)
+### LinkedIn connections (the Ascend Chrome extension)
 
-`extensions/leadpursuit/` logs the connection requests you send on LinkedIn (#167). To install it: in Chrome open
-`chrome://extensions`, turn on Developer mode, **Load unpacked**, and pick that folder. It talks only to Ascend on this
+The suite's one Chrome extension, `extensions/ascend/`, has two tabs: **DreamList** saves the posting you're on
+(DreamList's side), and **LinkedIn** logs the connection requests you send (#167). The popup opens on the LinkedIn
+tab on linkedin.com and on DreamList's elsewhere. To install it: in Chrome open `chrome://extensions`, turn on
+Developer mode, **Load unpacked**, and pick that folder (it replaces the DreamList-only one from `extensions/dreamlist`). It talks only to Ascend on this
 Mac (`127.0.0.1:8000`), through `/leadpursuit/clip` (`routes/clip.py`, `services/connections.py`), which answers only
 an extension.
 
-Its popup has two switches, both off at first:
+Its LinkedIn tab has two switches, both off at first:
 - **Live tracking:** each request you send (a profile's Connect, or one on a search result or My Network card) puts a
   "LinkedIn connection request sent" line in the lead's history. A lead under To reach out (or Follow up) moves to
   Contacted, with its follow-up date; a lead further along isn't moved back. Off: it does nothing at all.

@@ -27,3 +27,21 @@ textarea { min-height: 120px; resize: vertical; }
 main { padding-bottom: 16px; }
 /* Save stays in view while a long posting scrolls. */
 .actions { position: sticky; bottom: 0; margin: 0 -16px -16px; padding: 1px 16px 14px; background: var(--page); }
+
+/* Tabs (#167): DreamList and LinkedIn in one popup. */
+header { margin: 0 -16px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.tabs { display: flex; gap: 4px; }
+.tabs [role="tab"] { min-height: 40px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: none; color: var(--body); font: 700 13.5px "Space Grotesk", Inter, system-ui, sans-serif; }
+.tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); color: var(--ink); }
+.tabs [role="tab"]:hover { color: var(--ink); }
+[role="tabpanel"] { padding-top: 4px; }
+#tab-linkedin { padding-bottom: 16px; }
+/* The LinkedIn tab's switches and log. */
+.switch { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--body); cursor: pointer; }
+.switch b { color: var(--ink); }
+.switch input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.switch input:disabled + span { opacity: .55; }
+#log { margin: 6px 0 0; padding: 0; list-style: none; }
+#log li { padding: 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+a { color: var(--accent-text); }
