@@ -7,8 +7,9 @@ Every hourly run looks at the same open jobs again, so a job counts once a day, 
 outcome: an application (or an attempt) wins over any skip, otherwise the day's last reason counts,
 "too old" only when there was no other (a job skipped at 9 AM for a rejection is "too old" by noon). A company counts as skipped when none of its jobs was applied to that day.
 
-The decisions are kept 14 days (auto_apply_run.DECISION_KEEP_DAYS), so a day's report is saved once
-the day is over (report_tick, in the worker) and the saved PDFs are the history. The PDF is printed
+The decisions are kept 14 days (auto_apply_run.DECISION_KEEP_DAYS), so the worker saves each day's
+report at 9:45 PM New York time (report_tick), ready by 10 PM, and the saved PDFs are the history. It
+covers the runs up to then: the 10 PM and 11 PM runs are in Hourly runs, not in a report. The PDF is printed
 by the Chrome that Playwright already drives, so there is no new dependency.
 """
 
@@ -21,7 +22,7 @@ import os
 import re
 import time
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 
 from flask import current_app, render_template
 
@@ -35,7 +36,7 @@ log = logging.getLogger(__name__)
 REPORT_DIR = os.path.join(cfg.INSTANCE_DIR, "daily_reports")
 SETTING = "autoapply.daily_report"
 CHECK_INTERVAL_S = 600
-SETTLE = timedelta(minutes=30)          # a day's report waits this long after midnight, for an 11 PM run to finish
+REPORT_AT = dtime(21, 45)               # New York time: saved by the next check, ready by 10 PM. The 10 and 11 PM runs come after it.
 LIST_ALL_UP_TO = 80                     # a reason with more companies than this lists the top LIST_TOP
 LIST_TOP = 50
 
@@ -288,17 +289,22 @@ def saved():
     return sorted(rows, key=lambda row: row["date"], reverse=True)
 
 
+def due_at(day):
+    """When a day's report is made: REPORT_AT that evening, New York time, as naive UTC."""
+    return datetime.combine(day, REPORT_AT, tzinfo=DAY_TZ).astimezone(timezone.utc).replace(tzinfo=None)
+
+
 def days_without_report(now_utc=None):
-    """Finished days (oldest first) that had runs, whose decisions are all still kept, with no saved report."""
+    """Days (oldest first) past their REPORT_AT that had runs, whose decisions are all still kept, with no saved report."""
     now_utc = now_utc or datetime.utcnow()
     today = ny_today(now_utc)
     oldest = today - timedelta(days=DECISION_KEEP_DAYS - 1)
     start, _ = day_bounds(oldest)
-    _, end = day_bounds(today - timedelta(days=1))
+    _, end = day_bounds(today)
     started = [row[0] for row in AutoApplyRun.query.with_entities(AutoApplyRun.started_at)
                .filter(AutoApplyRun.started_at >= start, AutoApplyRun.started_at < end)]
     days = sorted({ny_today(at) for at in started})
-    return [d for d in days if not saved_pdf(d) and now_utc >= day_bounds(d)[1] + SETTLE]
+    return [d for d in days if not saved_pdf(d) and now_utc >= due_at(d)]
 
 
 _last_check = None

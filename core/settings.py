@@ -47,8 +47,8 @@ SWITCHES = [
            "Turned back on within the hour, that hour still runs.",
            "no hourly runs"),
     Switch("autoapply.daily_report", "autoapply", "Daily report",
-           "Saves a PDF of each day's runs, shortly after midnight.",
-           "Shortly after midnight, AutoApply saves a PDF of the day's hourly runs: the companies applied to, the ones "
+           "Saves a PDF of each day's runs at 9:45 PM, ready by 10.",
+           "At 9:45 PM, AutoApply saves a PDF of the day's hourly runs so far (the 10 and 11 PM runs come after it): the companies applied to, the ones "
            "skipped and why, with a pie chart, and the companies skipped for a rejection email in the last 14 days. "
            "Each job counts once a day. The reports are under Auto History, Daily reports, where today's so far can be "
            "opened at any time. Off: no report is saved; a finished day can still be made there by hand while its runs' "

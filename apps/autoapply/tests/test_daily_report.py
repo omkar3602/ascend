@@ -192,17 +192,23 @@ def test_saving_keeps_the_pdf_and_its_summary_and_lists_them_newest_first(app):
     assert rep.saved()[0]["day"] == "2026-12-14"
 
 
-def test_which_days_still_need_a_report(app):
-    now = utc(0, 10, day=DAY + timedelta(days=1))                                 # 12:10 AM, Dec 15
-    for day in (DAY, DAY - timedelta(days=1), DAY - timedelta(days=12), DAY - timedelta(days=13)):
+def test_a_day_is_due_at_945_pm_new_york_time(app):
+    """Ready by 10 PM (#165): the 9:45 report covers the runs up to then."""
+    assert rep.due_at(DAY) == datetime(2026, 12, 15, 2, 45)                         # 9:45 PM EST is 02:45 UTC
+    assert rep.due_at(date(2026, 7, 1)) == datetime(2026, 7, 2, 1, 45)              # and 01:45 UTC in summer (EDT)
+    for day in (DAY, DAY - timedelta(days=1), DAY - timedelta(days=13), DAY - timedelta(days=14)):
         run_at(utc(9, day=day))
-    run_at(utc(0, 5, day=DAY + timedelta(days=1)))                                  # today: not finished
     db.session.commit()
-    assert DAY not in rep.days_without_report(now)                                  # Dec 14 ended only 10 minutes ago
-    later = utc(1, day=DAY + timedelta(days=1))
-    assert rep.days_without_report(later) == [DAY - timedelta(days=12), DAY - timedelta(days=1), DAY]   # Dec 1 is past the 14 days kept
+    before = utc(21, 44)
+    assert rep.days_without_report(before) == [DAY - timedelta(days=13), DAY - timedelta(days=1)]   # Dec 14 isn't due yet
+    at = utc(21, 45)
+    assert rep.days_without_report(at) == [DAY - timedelta(days=13), DAY - timedelta(days=1), DAY]  # Nov 30 is past the 14 days kept
     rep.save(DAY - timedelta(days=1))
-    assert rep.days_without_report(later) == [DAY - timedelta(days=12), DAY]
+    rep.save(DAY)
+    assert rep.days_without_report(at) == [DAY - timedelta(days=13)]
+    run_at(utc(22))                                                                  # the 10 PM run comes after it
+    db.session.commit()
+    assert rep.days_without_report(utc(23, 30)) == [DAY - timedelta(days=13)]       # and doesn't make it due again
 
 
 def test_the_worker_saves_missing_days_when_the_switch_is_on(app, monkeypatch):

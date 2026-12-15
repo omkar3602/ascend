@@ -119,7 +119,7 @@ reason it was skipped), the companies applied to, the companies skipped for a re
 (with the dates), and every other skipped company grouped by reason. Each job counts once a day: an application wins
 over any skip, otherwise the last reason counts, "too old" only when there was no other.
 The PDF is printed by the Chrome that Playwright drives. Since the run details are kept 14 days, the worker saves
-each finished day's report shortly after midnight (`instance/daily_reports/`, a PDF and a summary JSON per day; the
+each day's report at 9:45 PM, ready by 10, covering the runs up to then (the 10 and 11 PM runs are only in Hourly runs) (`instance/daily_reports/`, a PDF and a summary JSON per day; the
 **Daily report** switch in Settings), and catches up on days missed within those 14 days; today's report so far is
 made on request and not kept.
 
