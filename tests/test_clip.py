@@ -266,8 +266,8 @@ def test_nothing_is_read_on_linkedin(client):
     reply = read(client, page("https://www.linkedin.com/jobs/view/4479031834"))
     assert "LinkedIn" in reply["why"][0]
     assert reply["opening"]["title"] == reply["opening"]["company"] == reply["opening"]["description"] == ""
-    popup = (ROOT / "extensions/dreamlist/popup.js").read_text()
-    assert popup.index("linkedin") < popup.index("executeScript({")        # the extension doesn't look either
+    popup = (ROOT / "extensions/ascend/dreamlist.js").read_text()
+    assert popup.index("linkedin") < popup.index("executeScript({")        # the extension's DreamList tab doesn't look either
 
 
 def test_a_form_needs_a_company_and_a_role(client):
@@ -363,12 +363,13 @@ def test_links_that_are_the_same_posting(a, b, same):
 
 
 def test_the_extension_asks_for_no_more_than_it_needs():
-    manifest = json.loads((ROOT / "extensions/dreamlist/manifest.json").read_text())
-    assert manifest["permissions"] == ["activeTab", "scripting"] and manifest["host_permissions"] == ["http://127.0.0.1/*"]
-    assert "content_scripts" not in manifest and "background" not in manifest
+    # One Ascend extension since #167: DreamList's tab plus LinkedIn tracking (tests/test_leadpursuit_extension.py).
+    manifest = json.loads((ROOT / "extensions/ascend/manifest.json").read_text())
+    assert manifest["permissions"] == ["activeTab", "scripting", "storage", "alarms"] and manifest["host_permissions"] == ["http://127.0.0.1/*"]
+    assert [s["matches"] for s in manifest["content_scripts"]] == [["https://www.linkedin.com/*"]]   # only LinkedIn's tracking reads a page by itself
     for icon in manifest["icons"].values():
-        assert (ROOT / "extensions/dreamlist" / icon).exists()
-    popup = (ROOT / "extensions/dreamlist/popup.js").read_text()
+        assert (ROOT / "extensions/ascend" / icon).exists()
+    popup = (ROOT / "extensions/ascend/dreamlist.js").read_text()
     assert "innerHTML" not in popup and "input, textarea, select" in popup      # page text is never markup; form fields never leave the page
 
 

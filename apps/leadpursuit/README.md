@@ -85,6 +85,28 @@ opens the panel.
 
 The board's **Add a lead** adds one person by hand, straight to the board.
 
+### LinkedIn connections (the Ascend Chrome extension)
+
+The suite's one Chrome extension, `extensions/ascend/`, has two tabs: **DreamList** saves the posting you're on
+(DreamList's side), and **LinkedIn** logs the connection requests you send (#167). The popup opens on the LinkedIn
+tab on linkedin.com and on DreamList's elsewhere. To install it: in Chrome open `chrome://extensions`, turn on
+Developer mode, **Load unpacked**, and pick that folder (it replaces the DreamList-only one from `extensions/dreamlist`). It talks only to Ascend on this
+Mac (`127.0.0.1:8000`), through `/leadpursuit/clip` (`routes/clip.py`, `services/connections.py`), which answers only
+an extension.
+
+Its LinkedIn tab has two switches, both off at first:
+- **Live tracking:** each request you send (a profile's Connect, or one on a search result or My Network card) puts a
+  "LinkedIn connection request sent" line in the lead's history. A lead under To reach out (or Follow up) moves to
+  Contacted, with its follow-up date; a lead further along isn't moved back. Off: it does nothing at all.
+- **Add new leads** (only with Live tracking on): someone who isn't a lead yet is added under Contacted, with name,
+  headline, company (the page's, else the one the headline names) and profile link.
+
+A person is matched by the `/in/<id>` part of their profile link, however it's written. A lead with no LinkedIn link
+and the same name isn't guessed at: the popup says to check it, and nothing changes. The same request reported twice
+in a week is logged once. The note you write with a request is never read. While Ascend isn't running, requests wait
+in the extension (its icon shows how many) and go once it answers. It only watches your own clicks: it clicks
+nothing and sends nothing to LinkedIn. LinkedIn's page details it relies on are in one place (`LI` in `content.js`).
+
 ### Company page
 
 Reached from any company name. The people there by stage (live, like the

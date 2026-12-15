@@ -90,7 +90,7 @@ On a posting's page in Chrome on the Mac, click Ascend's toolbar button, check o
 
 **What posting pages give us.** Checked Nov 28 by opening one posting each at 13 places. Seven carry the standard JobPosting data (Meta, Microsoft, NVIDIA's Workday, Adobe, Capital One, Snowflake, Ashby); six don't (Amazon, Databricks, Google, Apple, Airbnb, Greenhouse). Every one has the role in `og:title`, some with the company added on the end. The page heading alone isn't safe: Google's says "Job Details" and Microsoft's "Single Position". JobPosting's company isn't always safe either: NVIDIA's says "DE01 NVIDIA Germany". Not checked: Stripe and Uber (the listing didn't load), Netflix (no posting page opened), and the targets not named here.
 
-**The extension** (`extensions/dreamlist/`, Manifest V3, no build step, loaded unpacked):
+**The extension** (`extensions/dreamlist/`, Manifest V3, no build step, loaded unpacked; since #167 the DreamList tab of the one Ascend extension, `extensions/ascend/`):
 
 - Permissions: `activeTab` and `scripting` (it can read a page only when you click, only that tab) and `http://127.0.0.1:8000/*`. It runs on the Mac only.
 - On a click it collects the link, the page title, `og:title`, the site's name, headings, JobPosting data, any text you selected, and the page's text and HTML without its scripts and form fields, and sends them to Ascend, which keeps only the opening. It decides nothing itself: Ascend reads the page, so a fix for a site is Python with a test, and needs no extension reload.
@@ -113,7 +113,7 @@ On a posting's page in Chrome on the Mac, click Ascend's toolbar button, check o
 
 **Out of scope:** filling in application forms, the phone, marking a card Applied, the Chrome Web Store, descriptions for the cards already on the board (opening it on their postings and saving fills them in), and postings inside another site's frame that have no feed.
 
-**Order:** #107; this entry; then `page_reader.py` with saved pages from the sites above as fixtures; then the endpoint and link matching; then the extension, tried in Chrome against `tools/preview.py`. On the Mac after merging: `git pull`, `./ascend restart`, then once in `chrome://extensions`: Developer mode, Load unpacked, `extensions/dreamlist`.
+**Order:** #107; this entry; then `page_reader.py` with saved pages from the sites above as fixtures; then the endpoint and link matching; then the extension, tried in Chrome against `tools/preview.py`. On the Mac after merging: `git pull`, `./ascend restart`, then once in `chrome://extensions`: Developer mode, Load unpacked, `extensions/dreamlist` (`extensions/ascend` since #167).
 
 **Done when:** on a posting page the extension shows its role, company, link and description (when the page or its feed has one) to check and edit, nothing is saved until Save puts it on the DreamList board, and a second Save, or Duet listing the same link, adds nothing.
 

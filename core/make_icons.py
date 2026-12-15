@@ -23,7 +23,7 @@ BARS = [
     ((33, 21, 11, 37), "#F08A4B"),
     ((47, 8, 11, 50), "#A78BFA"),
 ]
-EXTENSION_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "extensions", "dreamlist")
+EXTENSION_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "extensions", "ascend")          # the one Ascend extension (#167)
 EXTENSION_SIZES = (16, 32, 48, 128)      # the Chrome extension's (#39)
 SIZES = {"icon-192.png": 192, "icon-512.png": 512, "apple-touch-icon.png": 180}
 

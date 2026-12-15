@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ascend</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <div class="tabs" role="tablist" aria-label="Ascend">
+    <button type="button" role="tab" id="tab-btn-dreamlist" aria-controls="tab-dreamlist" aria-selected="true">DreamList</button>
+    <button type="button" role="tab" id="tab-btn-linkedin" aria-controls="tab-linkedin" aria-selected="false" tabindex="-1">LinkedIn</button>
+  </div>
+</header>
+<section id="tab-dreamlist" role="tabpanel" aria-labelledby="tab-btn-dreamlist">
+  <main id="view" aria-live="polite"></main>
+</section>
+<section id="tab-linkedin" role="tabpanel" aria-labelledby="tab-btn-linkedin" hidden>
+  <h1>LinkedIn connections</h1>
+  <label class="switch"><input type="checkbox" id="live"><span><b>Live tracking</b><br>
+    <span class="small">Logs each connection request you send in LeadPursuit. A lead under To reach out moves to Contacted. Never the note.</span></span></label>
+  <label class="switch"><input type="checkbox" id="add-new"><span><b>Add new leads</b><br>
+    <span class="small">Someone who isn't a lead yet is added under Contacted. Works while Live tracking is on.</span></span></label>
+  <p id="status" class="small" aria-live="polite"></p>
+  <ul id="log"></ul>
+</section>
+<script src="dreamlist.js"></script>
+<script src="linkedin.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
