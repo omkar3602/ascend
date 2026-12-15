@@ -24,7 +24,7 @@ import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
-from apps.autoapply.automation import auto_apply_run, schedule_state
+from apps.autoapply.automation import auto_apply_run, daily_report, schedule_state
 from apps.autoapply.db import db
 
 STATE_KEY = "auto_apply_last_fired_slot"
@@ -118,6 +118,10 @@ def start_auto_apply_schedule(app):
                     check_tick(app)
                 except Exception as exc:                 # Tsenta unreachable or signed out: the next check tries again
                     app.logger.warning("[auto-apply schedule] couldn't re-read Tsenta: %s", exc)
+                try:
+                    daily_report.report_tick(app)        # saves a finished day's report (#165)
+                except Exception:
+                    app.logger.exception("[daily report] check failed")
                 finally:
                     db.session.remove()                  # never hold rows read in this poll until the next
                 time.sleep(POLL_INTERVAL_S)

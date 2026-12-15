@@ -46,6 +46,14 @@ SWITCHES = [
            "switch below; while that's off, it doesn't scrape Simplify and JobRight. Each run is listed in Auto History, with a push. Off: no runs and no run pushes. "
            "Turned back on within the hour, that hour still runs.",
            "no hourly runs"),
+    Switch("autoapply.daily_report", "autoapply", "Daily report",
+           "Saves a PDF of each day's runs, shortly after midnight.",
+           "Shortly after midnight, AutoApply saves a PDF of the day's hourly runs: the companies applied to, the ones "
+           "skipped and why, with a pie chart, and the companies skipped for a rejection email in the last 14 days. "
+           "Each job counts once a day. The reports are under Auto History, Daily reports, where today's so far can be "
+           "opened at any time. Off: no report is saved; a finished day can still be made there by hand while its runs' "
+           "details are kept (14 days).",
+           "no daily report is saved"),
     Switch("autoapply.worker", "autoapply", "Send the jobs you pick",
            "Sends what you swipe right on. Always real applications.",
            "Sends the jobs you swipe right on in Swipe mode, or Apply to in a source tab, to Tsenta, one at a time, "

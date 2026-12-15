@@ -1,0 +1,75 @@
+{% extends "autoapply/base.html" %}
+{% block title %}Daily reports · AutoApply{% endblock %}
+{#- #165: one PDF per day of hourly runs. Reached from Auto History and Hourly runs, not a tab of its own. -#}
+{% block content %}
+<div class="runs-page">
+  <header class="runs-head">
+    <div>
+      <p class="runs-eyebrow">AutoApply</p>
+      <h1 class="runs-title">Daily reports</h1>
+    </div>
+    <div class="header-links">
+      <a class="btn btn-secondary" href="{{ url_for('history.auto_history') }}">Auto History</a>
+      <a class="btn btn-secondary" href="{{ url_for('history.auto_runs') }}">Hourly runs</a>
+    </div>
+  </header>
+
+  <p class="reports-intro">
+    Each report is a PDF of one New York day: the companies applied to, the ones skipped and why (with a pie chart),
+    and the companies skipped for a rejection email in the last 14 days.
+    {% if switch_on %}A day's report is saved shortly after midnight.{% else %}Saving them each night is off in Settings; make one below.{% endif %}
+    The runs' details are kept {{ keep_days }} days, so a day without a report can be made only within that time.
+  </p>
+
+  <div class="reports-actions">
+    <a class="btn" href="{{ url_for('history.daily_report_pdf', day=today.isoformat()) }}" target="_blank" rel="noopener">Today so far (PDF)</a>
+    {% if failed %}<span class="reports-error" role="alert">Couldn't make the report for {{ failed }}; the worker log says why.</span>{% endif %}
+  </div>
+
+  {% if missing %}
+  <section class="runs-section">
+    <h2>Not made yet</h2>
+    <div class="table-scroll">
+    <table class="history-table">
+      <tbody>
+        {% for day in missing %}
+        <tr>
+          <td>{{ day.strftime("%a, %b") }} {{ day.day }}, {{ day.year }}</td>
+          <td><form method="post" action="{{ url_for('history.make_daily_report', day=day.isoformat()) }}">
+            <button class="btn btn-secondary" type="submit">Make it now</button>
+          </form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="runs-section">
+    <h2>Saved reports</h2>
+    <div class="table-scroll">
+    <table class="history-table">
+      <thead>
+        <tr><th>Day</th><th>Jobs looked at</th><th>Companies</th><th>Applied</th><th>Companies skipped</th><th>Recent rejection</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for rep in reports %}
+        <tr>
+          <td>{{ rep.date.strftime("%a, %b") }} {{ rep.date.day }}, {{ rep.date.year }}{% if rep.dry_run %} · dry run{% endif %}</td>
+          <td>{{ rep.jobs if rep.jobs is defined else "—" }}</td>
+          <td>{{ rep.companies if rep.companies is defined else "—" }}</td>
+          <td>{% if rep.applied_jobs is defined %}{{ rep.applied_jobs }} ({{ rep.applied_companies }} compan{{ "y" if rep.applied_companies == 1 else "ies" }}){% else %}—{% endif %}</td>
+          <td>{{ rep.skipped_companies if rep.skipped_companies is defined else "—" }}</td>
+          <td>{{ rep.rejected_companies if rep.rejected_companies is defined else "—" }}</td>
+          <td><a href="{{ url_for('history.daily_report_pdf', day=rep.day) }}" target="_blank" rel="noopener">Open PDF</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="empty-state">No reports yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

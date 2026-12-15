@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+{#- The daily report (#165), printed to PDF by automation/daily_report.py. Standalone: no shell, no web fonts
+    (Chrome prints it offline), colours from docs/design/tokens.md. -#}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AutoApply daily report · {{ r.day }}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #4A5568; }
+  h1, h2, h3 { color: #14213D; margin: 0; font-weight: 700; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 14px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #E3E0D8; }
+  h3 { font-size: 11px; margin: 12px 0 3px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 9px; font-weight: 700; color: #14213D; }
+  .sub { margin-top: 2px; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; background: #FCEFE2; color: #B4480E; font-weight: 700; }
+  .stats { display: flex; gap: 8px; margin-top: 14px; }
+  .stat { flex: 1; border: 1px solid #E3E0D8; border-radius: 10px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 18px; color: #14213D; }
+  .chart { display: flex; gap: 18px; align-items: center; page-break-inside: avoid; }
+  .chart svg { flex: none; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #718096; border-bottom: 1px solid #E3E0D8; padding: 3px 4px; }
+  td { padding: 3px 4px; border-bottom: 1px solid #F1EFE9; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  .num { text-align: right; white-space: nowrap; }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .legend td { border: 0; padding: 2px 4px; }
+  .companies { margin: 0; }
+  .muted { color: #718096; }
+  a { color: #2F6FED; text-decoration: none; }
+  .reason { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+  <div class="eyebrow">AutoApply · Daily report</div>
+  <h1>{{ r.day_text }}</h1>
+  <div class="sub">
+    {{ r.runs }} hourly run{{ "" if r.runs == 1 else "s" }}. Each job is counted once for the day, by how it ended.
+    {% if r.dry_run %}<span class="badge">Dry run: nothing was applied</span>{% endif %}
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b>{{ r.jobs }}</b>jobs looked at</div>
+    <div class="stat"><b>{{ r.companies }}</b>companies</div>
+    <div class="stat"><b>{{ r.applied_jobs }}</b>{{ "would apply" if r.dry_run else "applied" }} ({{ r.applied_companies }} compan{{ "y" if r.applied_companies == 1 else "ies" }})</div>
+    <div class="stat"><b>{{ r.skipped_companies }}</b>companies skipped</div>
+    <div class="stat"><b>{{ r.rejected_companies }}</b>companies skipped for a recent rejection</div>
+  </div>
+
+  <h2>Outcomes</h2>
+  {% if r.jobs %}
+  <div class="chart">
+    <svg width="220" height="220" viewBox="0 0 220 220" role="img" aria-label="Outcomes pie chart">
+      {% for colour, d in pie %}<path d="{{ d }}" fill="{{ colour }}" stroke="#FFFFFF" stroke-width="1"/>{% endfor %}
+    </svg>
+    <table class="legend">
+      <tr><th>Outcome</th><th class="num">Jobs</th><th class="num">Share</th><th class="num">Companies</th></tr>
+      {% for s in r.slices %}
+      <tr>
+        <td><span class="swatch" style="background: {{ s.colour }}"></span>{{ s.label }}</td>
+        <td class="num">{{ s.jobs }}</td>
+        <td class="num">{{ "<0.1" if s.share < 0.001 else "%.1f"|format(s.share * 100) }}%</td>
+        <td class="num">{{ s.companies }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No jobs were looked at this day.</p>
+  {% endif %}
+
+  <h2>{{ "Would apply" if r.dry_run else "Applied" }} ({{ r.applied_jobs }})</h2>
+  {% if r.applied %}
+  <table>
+    <tr><th>Company</th><th>Role</th><th>Source</th><th>Status</th><th class="num">Time</th></tr>
+    {% for a in r.applied %}
+    <tr>
+      <td>{{ a.company }}</td>
+      <td>{% if a.url %}<a href="{{ a.url }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</td>
+      <td>{{ a.source }}</td>
+      <td>{{ a.status }}</td>
+      <td class="num">{{ a.at | local_dt("%-I:%M %p") if a.at else "" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">None.</p>
+  {% endif %}
+
+  <h2>Skipped because of a rejection in the last 14 days ({{ r.rejections | length }} job{{ "" if r.rejections | length == 1 else "s" }}, {{ r.rejected_companies }} compan{{ "y" if r.rejected_companies == 1 else "ies" }})</h2>
+  {% if r.rejections %}
+  <p class="muted">These jobs passed every other rule; only the rejection email kept them out.</p>
+  <table>
+    <tr><th>Company</th><th>Role</th><th>Source</th><th>Rejected on</th><th>Skipped until</th></tr>
+    {% for x in r.rejections %}
+    <tr>
+      <td>{{ x.company }}</td>
+      <td>{% if x.url %}<a href="{{ x.url }}">{{ x.title }}</a>{% else %}{{ x.title }}{% endif %}</td>
+      <td>{{ x.source }}</td>
+      <td>{{ x.rejected_on or "—" }}</td>
+      <td>{{ x.until or "—" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">None.</p>
+  {% endif %}
+
+  <h2>Companies not applied to, by reason</h2>
+  {% for s in r.slices if s.key not in ("applied", "would_apply") %}
+  <div class="reason">
+    <h3><span class="swatch" style="background: {{ s.colour }}"></span>{{ s.label }}: {{ s.jobs }} job{{ "" if s.jobs == 1 else "s" }} at {{ s.companies }} compan{{ "y" if s.companies == 1 else "ies" }}</h3>
+    <p class="companies">
+      {%- for name, n in s.listed %}{{ name }}{% if n > 1 %} ({{ n }}){% endif %}{{ ", " if not loop.last }}{% endfor %}
+      {%- if s.more %}, <span class="muted">and {{ s.more }} more (the {{ s.listed | length }} with the most jobs are listed)</span>{% endif %}
+    </p>
+  </div>
+  {% else %}
+  <p class="muted">None.</p>
+  {% endfor %}
+
+  <p class="muted" style="margin-top: 18px">Made {{ r.generated_at | local_dt("%b %-d, %Y at %-I:%M %p") }} (New York time).</p>
+</body>
+</html>

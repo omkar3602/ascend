@@ -111,6 +111,18 @@ read on every run, so it changes with no restart; Settings and Today show it. Wh
 doesn't scrape Simplify and JobRight (#72); the Sync Jobs buttons and a manual pass still do. The hourly run and the
 sending of the jobs you pick each have their own switch there too.
 
+### Daily reports
+
+**Daily reports** (a link on Auto History and Hourly runs, at **/autoapply/history/auto/reports**) are PDFs of one
+New York day of hourly runs (`automation/daily_report.py`): totals, a pie chart of how each job ended (applied, or the
+reason it was skipped), the companies applied to, the companies skipped for a rejection email in the last 14 days
+(with the dates), and every other skipped company grouped by reason. Each job counts once a day: an application wins
+over any skip, otherwise the last reason counts, "too old" only when there was no other.
+The PDF is printed by the Chrome that Playwright drives. Since the run details are kept 14 days, the worker saves
+each finished day's report shortly after midnight (`instance/daily_reports/`, a PDF and a summary JSON per day; the
+**Daily report** switch in Settings), and catches up on days missed within those 14 days; today's report so far is
+made on request and not kept.
+
 ## Pushes
 
 AutoApply pushes after each hourly run, and once when the daily cap is reached.

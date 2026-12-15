@@ -9,7 +9,10 @@
       <p class="runs-eyebrow">AutoApply</p>
       <h1 class="runs-title">Hourly runs</h1>
     </div>
-    <a class="btn btn-secondary" href="{{ url_for('history.auto_history') }}">Auto History</a>
+    <div class="header-links">
+      <a class="btn btn-secondary" href="{{ url_for('history.daily_reports') }}">Daily reports</a>
+      <a class="btn btn-secondary" href="{{ url_for('history.auto_history') }}">Auto History</a>
+    </div>
   </header>
 
   <div class="runs-stats">
