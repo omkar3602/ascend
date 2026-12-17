@@ -4,6 +4,7 @@ you. Here GitHub is a fake: the worker's daily check lists leads/, imports
 each new file into Discover (never onto the board), and records it so nothing
 imports twice."""
 import json
+import os
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -235,3 +236,33 @@ def test_the_rows_shape_with_short_keys(app, client, github, pushes):
     c = Candidate.query.one()
     assert (c.company, c.opening_title, c.name, c.person_title, c.email, c.linkedin_url) == (
         "Versana", "DevOps Engineer", "David Kamp", "CTO", "dkamp@versana.io", "https://www.linkedin.com/in/davidkamp")
+
+
+def test_two_checks_at_once_import_the_file_once_and_neither_fails(app, github, pushes, monkeypatch):
+    """#171: the 9:55 job and the 10 AM summary fire together after the Mac sleeps."""
+    import threading
+    import time
+    github.put("2026-11-27.json", DAY_ROWS)
+    slow_get = github.get
+
+    def get(url, headers=None, timeout=None):
+        time.sleep(0.2)   # holds the first check open while the second starts
+        return slow_get(url, headers=headers, timeout=timeout)
+    monkeypatch.setattr(github_inbox.requests, "get", get)
+    results, errors = [], []
+
+    def run():
+        with app.app_context():
+            try:
+                results.append(len(inbox.check()))
+            except Exception as exc:   # pragma: no cover - the bug this guards against
+                errors.append(exc)
+    threads = [threading.Thread(target=run) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert errors == [] and sorted(results) == [0, 1]
+    assert len(downloads(github)) == 1 and Candidate.query.count() == 2 and InboxFile.query.count() == 1
+    assert inbox.status()["ok"] and inbox.status()["message"] == "2 new rows from 1 file(s)"   # the second didn't overwrite it
+    assert not [n for n in os.listdir(config.INSTANCE_DIR) if n.endswith(".tmp")]

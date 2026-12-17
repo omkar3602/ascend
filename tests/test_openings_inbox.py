@@ -148,3 +148,62 @@ def test_openings_with_sheet_style_headers_read_too(app, repo, pushes):
                                            "Link": "https://www.metacareers.com/profile/job_details/9/", "Date posted": "2026-11-29"}]}, sha="c1")
     inbox.check()
     assert saved() == [("Meta", "Data Engineer")]
+
+
+def test_two_checks_at_once_import_the_file_once_and_neither_fails(app, repo, pushes, monkeypatch):
+    """#171: on Dec 16 a second check inserted the same openings, failed, said "The check failed"
+    and saved a stale state without the file it had just read."""
+    import threading
+    import time
+    repo.put("2026-11-28.json", DAY, sha="a1")
+    fast = repo.download
+
+    def download(sha):
+        time.sleep(0.3)   # holds the first check open while the second starts
+        return fast(sha)
+    monkeypatch.setattr(github_inbox, "download", download)
+    results, errors = [], []
+
+    def run():
+        with app.app_context():
+            try:
+                results.append(len(inbox.check()))
+            except Exception as exc:   # pragma: no cover - the bug this guards against
+                errors.append(exc)
+            finally:
+                db.session.remove()
+    threads = [threading.Thread(target=run) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert errors == [] and sorted(results) == [0, 1]
+    assert len(saved()) == 2
+    assert inbox.status()["ok"] and inbox.status()["message"] == "2 new openings from 1 file(s)"
+    state = json.loads((pathlib.Path(app.instance_path) / "openings_inbox.json").read_text())
+    assert state["files"]["openings/2026-11-28.json"]["sha"] == "a1"   # the file is listed as read
+    assert inbox.check() == []                                           # so the next check skips it
+    assert not list(pathlib.Path(app.instance_path).glob("*.tmp"))
+
+
+def test_each_save_keeps_what_another_writer_saved(app, repo, pushes):
+    """#171: the state is read afresh before each save, so a file recorded meanwhile stays."""
+    repo.put("2026-11-28.json", DAY, sha="a1")
+    original = inbox._load
+    calls = []
+
+    def load():
+        state = original()
+        if not calls:   # the check's first read; then another writer records a file
+            pathlib.Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+            (pathlib.Path(app.instance_path) / "openings_inbox.json").write_text(
+                json.dumps({"files": {"openings/other.json": {"sha": "z9"}}}))
+        calls.append(1)
+        return state
+    inbox._load = load
+    try:
+        inbox.check()
+    finally:
+        inbox._load = original
+    files = json.loads((pathlib.Path(app.instance_path) / "openings_inbox.json").read_text())["files"]
+    assert set(files) == {"openings/other.json", "openings/2026-11-28.json"}

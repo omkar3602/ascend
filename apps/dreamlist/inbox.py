@@ -24,7 +24,7 @@ from datetime import datetime
 
 from flask import current_app
 
-from core import github_inbox
+from core import github_inbox, locks
 from core.db import db
 
 from apps.dreamlist import discover, imports
@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 FOLDER = "openings"
 STATE_FILE = "openings_inbox.json"
+LOCK_FILE = "openings_inbox.lock"
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 COLUMNS = ("company", "role", "location", "link", "date_posted")
 
@@ -49,12 +50,12 @@ def _load():
         return {}
 
 
-def _save(state):
-    os.makedirs(os.path.dirname(_state_path()), exist_ok=True)
-    tmp = _state_path() + ".tmp"
-    with open(tmp, "w") as fh:
-        json.dump(state, fh, indent=1)
-    os.replace(tmp, _state_path())
+def _update(change):
+    """Read the state file afresh, change it, save it (#171): never write back a stale copy."""
+    state = _load()
+    change(state)
+    locks.write_json(_state_path(), state, indent=1)
+    return state
 
 
 def status():
@@ -90,8 +91,17 @@ def check(notify=True):
     from core import settings
     if not github_inbox.configured() or not settings.get("dreamlist.inbox"):   # off in Settings (#52)
         return []
-    state = _load()
-    files = state.setdefault("files", {})
+    # One check at a time (#171): the 9:55 job and the 10 AM summary can fire together after
+    # the Mac sleeps. The second waits for the first, then has nothing left to do.
+    with locks.first_or_wait(os.path.join(current_app.instance_path, LOCK_FILE)) as first:
+        if not first:
+            log.info("[openings inbox] another check just ran; nothing to do")
+            return []
+        return _check(notify)
+
+
+def _check(notify):
+    files = _load().get("files", {})
     done = []
     try:
         listing = sorted(github_inbox.list_files(FOLDER), key=lambda e: e["name"])
@@ -110,18 +120,18 @@ def check(notify=True):
                 db.session.rollback()
                 error = record["error"] = str(exc)
             files[entry["path"]] = record
-            _save(state)
+            _record_file(entry["path"], record)
             done.append((entry["path"], report, error))
             log.info("[openings inbox] %s: %s", entry["path"], error or
                      f"{len(report.added)} new, {len(report.already)} already there, {len(report.skipped)} skipped")
     except github_inbox.InboxError as exc:
         db.session.rollback()
         log.warning("[openings inbox] %s", exc)
-        _finish(state, ok=False, message=str(exc))
+        _finish(ok=False, message=str(exc))
         return done
     except Exception:
         db.session.rollback()
-        _finish(state, ok=False, message="The check failed; see the worker log")
+        _finish(ok=False, message="The check failed; see the worker log")
         raise
     added = sum(len(r.added) for _, r, _e in done if r)
     broken_now = [p for p, _r, e in done if e]
@@ -130,16 +140,23 @@ def check(notify=True):
     message = f"{added} new {'opening' if added == 1 else 'openings'} from {len(done)} file(s)" if done else "No new files"
     if still_broken:
         message += f"; couldn't read {', '.join(still_broken)}"
-    _finish(state, ok=not still_broken, message=message)
+    _finish(ok=not still_broken, message=message)
     if notify and broken_now:   # new openings are in the 10 AM summary (#79); a file it can't read still pushes
         from core import push
         push.send_to_all("DreamList", f"Couldn't read {', '.join(os.path.basename(p) for p in broken_now)}.", "/dreamlist/discover")
     return done
 
 
-def _finish(state, **last):
-    state["last_check"] = {**last, "checked_at": datetime.utcnow().isoformat(timespec="seconds")}
+def _record_file(path, record):
+    def change(state):
+        state.setdefault("files", {})[path] = record
+    _update(change)
+
+
+def _finish(**last):
+    def change(state):
+        state["last_check"] = {**last, "checked_at": datetime.utcnow().isoformat(timespec="seconds")}
     try:
-        _save(state)
+        _update(change)
     except OSError:
         log.exception("[openings inbox] couldn't save its status")
