@@ -233,7 +233,8 @@ def test_the_nightly_cleanup_runs_in_the_worker(app, monkeypatch, tmp_path):
     monkeypatch.delenv("LEADS_INBOX_TOKEN", raising=False)
     from app import create_app
     from tests.dbutil import fresh_url
-    create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=True)
+    # Only this app: the others' real workers would start, never stop, and lock the next tests' tables (#175).
+    create_app({"SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)}, background=True, apps=["leadpursuit"])
     assert ("dismissed cleanup", 0, 0) in started
 
 
