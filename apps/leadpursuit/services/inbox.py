@@ -35,13 +35,14 @@ from apps.leadpursuit import config
 from apps.leadpursuit.db import db
 from apps.leadpursuit.models import InboxFile
 from apps.leadpursuit.services import discover, import_sheet
-from core import github_inbox
+from core import github_inbox, locks
 
 log = logging.getLogger(__name__)
 
 DAY_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
 SUFFIXES = (".json", ".xlsx", ".csv")
 STATUS_FILE = "inbox_status.json"
+LOCK_FILE = "leads_inbox.lock"
 
 # Reading GitHub is core's (core/github_inbox.py), shared with DreamList's openings (#81).
 InboxError = github_inbox.InboxError
@@ -99,11 +100,9 @@ def import_file(entry):
 
 
 def _save_status(**status):
-    path = os.path.join(config.INSTANCE_DIR, STATUS_FILE)
-    try:
-        with open(path + ".tmp", "w") as fh:
-            json.dump({**status, "checked_at": datetime.utcnow().isoformat(timespec="seconds")}, fh)
-        os.replace(path + ".tmp", path)
+    try:   # a temp file of its own (#171): two writers once removed each other's
+        locks.write_json(os.path.join(config.INSTANCE_DIR, STATUS_FILE),
+                         {**status, "checked_at": datetime.utcnow().isoformat(timespec="seconds")})
     except OSError:
         log.exception("[leads inbox] couldn't save its status")
 
@@ -124,6 +123,16 @@ def check(notify=True):
     from core import settings
     if not configured() or not settings.get("leadpursuit.inbox"):   # off in Settings (#52)
         return []
+    # One check at a time (#171): the 9:55 job and the 10 AM summary can fire together after
+    # the Mac sleeps. The second waits for the first, then has nothing left to do.
+    with locks.first_or_wait(os.path.join(config.INSTANCE_DIR, LOCK_FILE)) as first:
+        if not first:
+            log.info("[leads inbox] another check just ran; nothing to do")
+            return []
+        return _check(notify)
+
+
+def _check(notify):
     done = []
     try:
         seen = {(os.path.basename(p), s) for p, s in db.session.query(InboxFile.path, InboxFile.sha)}
