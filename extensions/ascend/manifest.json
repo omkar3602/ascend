@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ascend",
-  "version": "2.0",
+  "version": "2.1",
   "description": "DreamList: check and save the job posting you're looking at. LinkedIn: log the connection requests you send in LeadPursuit, never the note.",
   "permissions": ["activeTab", "scripting", "storage", "alarms"],
   "host_permissions": ["http://127.0.0.1/*"],

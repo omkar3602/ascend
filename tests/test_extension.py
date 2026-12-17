@@ -113,6 +113,37 @@ SHADOW_PROFILE = """<!doctype html><html><body><main>
 BAM = {"profile_url": "https://www.linkedin.com/in/bam-lee-1", "name": "Bam Lee", "headline": "Founder at Mesh", "company": ""}
 
 
+MENU_PROFILE = """<!doctype html><html><body><main>
+<section class="artdeco-card">
+  <h1>Pat Kim</h1>
+  <div class="text-body-medium">Founder at Parallel</div>
+  <button aria-label="Current company: Parallel. Click to skip to experience card">Parallel</button>
+  <a href="/messaging/compose/">Message</a>
+  <button id="more" aria-label="More">More</button>
+  <span id="state"></span>
+  <div role="menu" id="menu" hidden>
+    <div role="menuitem" id="menu-pdf">Save to PDF</div>
+    <div role="menuitem" id="menu-connect" aria-label="Invite Pat Kim to connect"><span>Connect</span></div>
+  </div>
+</section>
+</main>
+<script>
+  // A creator profile (#172): no Connect button, Connect is a menu item under More, and it sends at once.
+  // ?pending=already: the request was sent before the page opened.
+  const pending = () => { const b = document.createElement("button");
+    b.setAttribute("aria-label", "Pending, click to withdraw invitation sent to Pat Kim"); b.textContent = "Pending";
+    document.getElementById("state").append(b); };
+  if (new URLSearchParams(location.search).get("pending") === "already") pending();
+  document.getElementById("more").addEventListener("click", () => { document.getElementById("menu").hidden = false; });
+  document.getElementById("menu-connect").addEventListener("click", () => {
+    document.getElementById("menu").hidden = true; setTimeout(pending, 300);
+  });
+  window.sendSomehow = () => setTimeout(pending, 100);      // a request sent in a way the script can't see
+</script></body></html>"""
+
+PAT = {"profile_url": "https://www.linkedin.com/in/pat-kim", "name": "Pat Kim", "headline": "Founder at Parallel", "company": "Parallel"}
+
+
 STUB = """window.__sent = []; window.__live = %s;
 window.chrome = { runtime: { sendMessage: (m) => window.__sent.push(m) },
                   storage: { local: { get: (d, cb) => cb(Object.assign({}, d, { live: window.__live })) } } };"""
@@ -359,5 +390,40 @@ def test_a_dismissed_shadow_dialog_and_an_old_pending_report_nothing(browser):
     page.click("#connect")
     page.click("#dismiss")
     page.wait_for_timeout(1500)                                          # Old Friend's Pending was there before
+    assert sent(page) == []
+    page.close()
+
+
+def test_connect_from_the_more_menu_is_reported(browser):
+    page = open_page(browser, "https://www.linkedin.com/in/pat-kim/", MENU_PROFILE)
+    page.wait_for_timeout(1200)                                          # the page as it opened: no Pending
+    page.click("#more")
+    page.click("#menu-connect span")                                     # the text inside the menu item
+    [msg] = wait_sent(page)
+    assert msg["person"] == PAT
+    page.wait_for_timeout(1500)
+    assert len(sent(page)) == 1                                          # the profile watch doesn't report it again
+    page.close()
+
+
+def test_a_pending_that_appears_on_a_profile_is_reported_even_unseen(browser):
+    page = open_page(browser, "https://www.linkedin.com/in/pat-kim/", MENU_PROFILE)
+    page.wait_for_timeout(1200)
+    page.evaluate("sendSomehow()")
+    [msg] = wait_sent(page)
+    assert msg["person"] == PAT
+    page.close()
+
+
+def test_a_pending_already_there_or_with_live_off_reports_nothing(browser):
+    page = open_page(browser, "https://www.linkedin.com/in/pat-kim/?pending=already", MENU_PROFILE)
+    page.wait_for_timeout(2500)
+    assert sent(page) == []
+    page.close()
+    page = open_page(browser, "https://www.linkedin.com/in/pat-kim/", MENU_PROFILE, live=False)
+    page.wait_for_timeout(1200)
+    page.click("#more")
+    page.click("#menu-connect")
+    page.wait_for_timeout(2500)
     assert sent(page) == []
     page.close()

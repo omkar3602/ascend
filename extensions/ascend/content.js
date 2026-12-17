@@ -10,6 +10,7 @@
 (() => {
   const LI = {
     dialog: '[role="dialog"], [role="alertdialog"], .artdeco-modal',
+    clickable: "button, a, [role=button], [role=menuitem]",
     shadowHosts: "#interop-outlet",                       // where LinkedIn puts its dialogs, in a shadow root
     // A card that holds one person: search results, My Network, "People also viewed".
     card: 'li, [data-chameleon-result-urn], [data-view-name*="search-entity"], .entity-result, .discover-entity-type-card, .artdeco-card, section',
@@ -148,7 +149,8 @@
 
   document.addEventListener("click", (event) => {
     const origin = event.composedPath()[0];                       // the real target, even inside a shadow root
-    const control = origin instanceof Element && closestDeep(origin, "button, a, [role=button]");
+    // Menu items count too: on some profiles Connect is in the More menu, as a div with role=menuitem (#172).
+    const control = origin instanceof Element && closestDeep(origin, LI.clickable);
     if (!control) return;
     const root = control.getRootNode();
     if (root instanceof ShadowRoot) seenRoots.add(root);
@@ -171,7 +173,24 @@
     }
   }, true);
 
+  // On a profile, the profile's own button turning to Pending means a request just went to that person, however
+  // it was sent (a Connect click it didn't see, a menu, a new LinkedIn flow; #172). A Pending already there when
+  // the page opened doesn't count. report() keeps it to once per person per page.
+  let profilePending = null;                 // null: not looked yet on this page
+  function checkProfilePending() {
+    if (!onProfilePage()) return;
+    const name = clean((document.querySelector(LI.profileName) || {}).innerText).toLowerCase();
+    if (!name) return;                       // the page hasn't drawn its name yet
+    const now = pendingNames().includes(name);
+    if (profilePending === null) { profilePending = now; return; }
+    if (now && !profilePending) live(() => report(personFromPage()));
+    profilePending = now;
+  }
+
   // Another page in LinkedIn's single-page app: a fresh start.
   let path = location.pathname;
-  setInterval(() => { if (location.pathname !== path) { path = location.pathname; reported.clear(); waiting = null; } }, 1000);
+  setInterval(() => {
+    if (location.pathname !== path) { path = location.pathname; reported.clear(); waiting = null; profilePending = null; }
+    checkProfilePending();
+  }, 1000);
 })();

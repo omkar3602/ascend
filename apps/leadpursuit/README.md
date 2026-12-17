@@ -107,7 +107,9 @@ different company, the request is logged on it and the search link is replaced b
 a lead with no LinkedIn link and the same name, nothing is guessed: the popup says to check it, and nothing changes or
 is added. The same request reported twice in a week is logged once. The note you write with a request is never read.
 A request counts when you click Send in LinkedIn's invite dialog (it sits in a shadow root; the script looks there), or
-when the Connect button turns to Pending within two minutes. While Ascend isn't running, requests wait in the extension
+when the Connect button turns to Pending within two minutes. Connect in a profile's More menu (creator profiles)
+counts too, and on a profile page the profile's own button turning to Pending is reported even when the click wasn't
+seen (#172); a Pending already there when the page opened isn't. While Ascend isn't running, requests wait in the extension
 (its icon shows how many) and go once it answers. It only watches your own clicks: it clicks nothing and sends nothing
 to LinkedIn. LinkedIn's page details it relies on are in one place (`LI` in `content.js`).
 
