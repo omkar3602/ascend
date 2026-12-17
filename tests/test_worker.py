@@ -122,7 +122,11 @@ def test_a_run_carries_on_while_the_website_restarts(app, url, monkeypatch):
     with app.app_context():
         run_id = jobs.create("A job description " * 10, "")
     done = []
-    runner = threading.Thread(target=lambda: app.app_context().push() or done.append(jobs.run_next()))
+
+    def run():
+        with app.app_context():   # closes its database session at the end
+            done.append(jobs.run_next())
+    runner = threading.Thread(target=run)
     runner.start()
     assert halfway.wait(10)
     create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": url})   # the website restarts mid-run
