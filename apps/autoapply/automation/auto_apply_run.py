@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 
 from apps.autoapply import config as cfg
 from apps.autoapply.automation import candidates as cand_mod
-from apps.autoapply.automation import filters, rejections, schedule_state, seen, tsenta_mcp
+from apps.autoapply.automation import filters, rejections, resume_profiles, schedule_state, seen, tsenta_mcp
 from apps.autoapply.automation.tsenta_oauth import NeedsLogin, find_needs_login
 from core import push
 from apps.autoapply.db import db
@@ -183,7 +183,7 @@ def _record(run, cand, verdict, action="none", message=None, job_id=None, now=No
         location="; ".join(cand.locations or [])[:255], url=cand.url, match_score=cand.match_score, job_id=job_id,
         tsenta_job_id=cand.ref if cand.source == "tsenta" else None,
         verdict="pass" if verdict.passed else "skip", category=verdict.category, reason=verdict.reason,
-        action=action, message=message,
+        action=action, message=message, resume_variant=resume_profiles.variant(cand.title, cand.role_family),
     )
     db.session.add(row)
     return row
@@ -260,7 +260,7 @@ def _scraper_apply(client, cand):
         status, description = "failed", None
     if status == "expired":
         return tsenta_mcp.ApplyResult(cand.url, False, "closed", "Tsenta says this posting is closed")
-    return client.apply_url(cand.url, description)
+    return client.apply_url(cand.url, description, resume_profiles.profile_id(resume_profiles.variant(cand.title, cand.role_family)))
 
 
 def _apply_live(run, client, chosen, now):
@@ -270,9 +270,18 @@ def _apply_live(run, client, chosen, now):
     other = [(c, d) for c, d in chosen if c.source != "tsenta"]
     submitted = []                                       # [(job, decision)]
 
-    if feed:
-        jobs = {str(c.ref): (c, d) for c, d in feed}
-        for result in client.apply_jobs([c.ref for c, _ in feed]):
+    # A Tsenta batch takes one resume profile (#177): one batch per profile, the default's included.
+    by_profile = {}
+    for cand, decision in feed:
+        by_profile.setdefault(resume_profiles.profile_id(decision.resume_variant), []).append((cand, decision))
+    for profile, group in by_profile.items():
+        if stop:
+            for cand, decision in group:
+                decision.action = "capped"
+                decision.message = f"not attempted: {stop.message}"
+            continue
+        jobs = {str(c.ref): (c, d) for c, d in group}
+        for result in client.apply_jobs([c.ref for c, _ in group], profile):
             cand, decision = jobs[str(result.ref)]
             if result.stop_run:
                 stop = stop or result

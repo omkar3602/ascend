@@ -610,24 +610,30 @@ class TsentaClient:
         if not self.allow_apply:
             raise ApplyBlocked("applying is switched off (Apply for real is off in Settings) - nothing was sent to Tsenta")
 
-    def apply_jobs(self, job_ids):
-        """Apply to Tsenta feed jobs by id, in chunks of APPLY_CHUNK. Stops early when a chunk
-        reports no credits left or an incomplete profile, and says so on the rest."""
+    def apply_jobs(self, job_ids, profile_id=None):
+        """Apply to Tsenta feed jobs by id, in chunks of APPLY_CHUNK, with one resume profile
+        (None: the default). Stops early when a chunk reports no credits left or an incomplete
+        profile, and says so on the rest."""
         self._require_apply()
         ids = [j for j in dict.fromkeys(job_ids) if j]
         results = []
         for start in range(0, len(ids), APPLY_CHUNK):
             chunk = ids[start:start + APPLY_CHUNK]
-            results += self._apply_call({"jobIds": chunk} if len(chunk) > 1 else {"jobId": chunk[0]}, chunk)
+            args = {"jobIds": chunk} if len(chunk) > 1 else {"jobId": chunk[0]}
+            if profile_id:
+                args["resumeProfileId"] = profile_id
+            results += self._apply_call(args, chunk)
             if any(r.stop_run for r in results):
                 reason = next(r for r in results if r.stop_run)
                 results += [ApplyResult(j, False, reason.category, f"not attempted: {reason.message}") for j in ids[start + APPLY_CHUNK:]]
                 break
         return results
 
-    def apply_url(self, url, description=None):
+    def apply_url(self, url, description=None, profile_id=None):
         self._require_apply()
         args = {"url": url}
+        if profile_id:
+            args["resumeProfileId"] = profile_id
         if description:
             args["jobDescription"] = description[:10_000]
         return self._apply_call(args, [url])[0]
