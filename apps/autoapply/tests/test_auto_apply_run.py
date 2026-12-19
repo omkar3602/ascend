@@ -75,15 +75,17 @@ class FakeClient:
         self.credits -= 1
         return tm.ApplyResult(ref, True, "applied", application_id=f"app-{n}")
 
-    def apply_jobs(self, ids):
+    def apply_jobs(self, ids, profile_id=None):
         if not self.allow_apply:
             raise tm.ApplyBlocked("dry run")
+        self.profile_calls = getattr(self, "profile_calls", []) + [(profile_id, list(ids))]
         self.applied_ids += list(ids)
         return [self._result(i, len(self.applied_ids) + k) for k, i in enumerate(ids)]
 
-    def apply_url(self, url, description=None):
+    def apply_url(self, url, description=None, profile_id=None):
         if not self.allow_apply:
             raise tm.ApplyBlocked("dry run")
+        self.url_profiles = getattr(self, "url_profiles", []) + [(url, profile_id)]
         self.applied_urls.append(url)
         return self._result(url, 100 + len(self.applied_urls))
 
@@ -874,3 +876,40 @@ def test_apply_for_real_is_off_until_it_is_turned_on(monkeypatch, tmp_path):
     settings.set("autoapply.live", False)
     assert cfg.dry_run() is True
 
+
+
+# ------------------------------------------------------------------ resume profiles (#177)
+
+def test_each_feed_job_goes_with_its_variants_resume(app, monkeypatch):
+    from core import settings
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
+    settings.set_text("autoapply.profile_data", "prof-data")
+    settings.set_text("autoapply.profile_ml", "prof-ml")       # Backend left empty: the default resume
+    try:
+        client = FakeClient(True, rows=[feed_row(1, 90, title="Data Engineer"), feed_row(2, 85, title="Machine Learning Engineer"),
+                                        feed_row(3, 80, title="Backend Engineer"), feed_row(4, 75, title="Analytics Engineer")])
+        sj = scraper_job(1, title="Senior Data Platform Engineer")
+        go(app, client)
+    finally:
+        for key in ("autoapply.profile_data", "autoapply.profile_ml"):
+            settings.set_text(key, "")
+    assert {p: sorted(ids) for p, ids in client.profile_calls} == {None: ["t3"], "prof-data": ["t1", "t4"], "prof-ml": ["t2"]}
+    assert client.url_profiles == [(sj.job_url, "prof-data")]
+    variants = {d.tsenta_job_id or d.source: d.resume_variant for d in AutoApplyDecision.query}
+    assert variants == {"t1": "data", "t2": "ml", "t3": "backend", "t4": "data", "simplify": "data"}
+
+
+def test_with_no_profile_ids_everything_goes_with_the_default_as_before(app, monkeypatch):
+    monkeypatch.setattr(cfg, "dry_run", lambda: False)
+    client = FakeClient(True, rows=[feed_row(1, title="Data Engineer"), feed_row(2, title="Backend Engineer")])
+    go(app, client)
+    assert client.profile_calls == [(None, ["t1", "t2"])]
+
+
+def test_a_dry_run_records_the_variant_it_would_use(app, client_page=None):
+    go(app, FakeClient(False, rows=[feed_row(1, title="AI Engineer"), feed_row(2, title="Recruiter")]))
+    rows = {d.tsenta_job_id: d for d in AutoApplyDecision.query}
+    assert rows["t1"].resume_variant == "ml" and rows["t1"].action == "would_apply"
+    run_id = rows["t1"].run_id
+    page = app.test_client().get(f"/autoapply/history/auto/runs/{run_id}").get_data(as_text=True)
+    assert "<th>Resume</th>" in page and ">ML/AI<" in page

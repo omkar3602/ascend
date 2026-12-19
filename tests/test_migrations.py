@@ -77,7 +77,7 @@ def test_downgrade_to_nothing_and_back(app, url):
 def test_status_says_when_the_database_is_behind(app, caplog):
     caplog.set_level(logging.WARNING)
     current, head = migrations.status(app)
-    assert current is None and head == "0012_todo_position"
+    assert current is None and head == "0013_decision_resume_variant"
     assert migrations.warn_if_behind(app) is True
     assert "run ./ascend migrate" in caplog.text
     caplog.clear()

@@ -26,7 +26,7 @@
 <div class="table-scroll">
 <table class="history-table">
   <thead>
-    <tr><th>Verdict</th><th>Source</th><th>Score</th><th>Age</th><th>Title</th><th>Company</th><th>Location</th><th>Rule</th><th>Reason</th><th>Action</th></tr>
+    <tr><th>Verdict</th><th>Source</th><th>Score</th><th>Age</th><th>Title</th><th>Company</th><th>Location</th><th>Rule</th><th>Reason</th><th>Resume</th><th>Action</th></tr>
   </thead>
   <tbody>
     {% for d in decisions %}
@@ -40,11 +40,12 @@
       <td>{{ d.location or "—" }}</td>
       <td>{{ d.category or "—" }}</td>
       <td class="history-detail">{{ d.reason or "—" }}</td>
+      <td>{{ resume_label(d.resume_variant) if d.verdict == "pass" else "—" }}</td>
       {% set action, message = latest.get(d.id, (d.action, d.message)) %}
       <td>{{ action.replace("_", " ") }}{% if message %}<br><small>{{ message }}</small>{% endif %}</td>
     </tr>
     {% else %}
-    <tr><td colspan="10" class="empty-state">No candidates recorded.</td></tr>
+    <tr><td colspan="11" class="empty-state">No candidates recorded.</td></tr>
     {% endfor %}
   </tbody>
 </table>
