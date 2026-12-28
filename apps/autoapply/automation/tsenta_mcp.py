@@ -50,7 +50,7 @@ from apps.autoapply.automation.filters import EXCLUDE_QUERY, SEARCH_QUERIES
 log = logging.getLogger(__name__)
 
 NeedsLogin = oauth.NeedsLogin
-DEFAULT_LOCATION_SETS = (["country:US"], ["state:NY"])
+DEFAULT_LOCATION_SETS = (["country:US"], ["state:NY"], ["country:CA"])     # CA is Canada; California is state:CA
 # Ask Tsenta for the last 24h (the scheduler's own limit, filters.MAX_AGE, is narrower). A 7-day window also
 # made the New York search fail with TEMPORARILY_UNAVAILABLE on 2026-11-25, and its 400-result page limit
 # was being spent on postings the age rule then threw away.

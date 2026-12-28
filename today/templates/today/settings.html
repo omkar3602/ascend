@@ -73,7 +73,7 @@
     box.addEventListener("change", function () {
       var on = box.checked, note = document.getElementById("settings-note");
       if (on && box.hasAttribute("data-danger") &&
-          !window.confirm("From the next hourly run, AutoApply will submit real applications through Tsenta to the jobs that pass its rules, up to 60 a day. Turn this on?")) {
+          !window.confirm("From the next hourly run, AutoApply will submit real applications through Tsenta to the jobs that pass its rules, up to 75 a day. Turn this on?")) {
         box.checked = false;
         return;
       }

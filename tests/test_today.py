@@ -106,7 +106,7 @@ def test_cards_show_each_apps_numbers(client, monkeypatch):
     assert "2 new leads to review" in html and "2 waiting in Discover" in html  # the kept one isn't counted
     assert "2 follow-ups due today" in html  # Dee (date passed) and Fay; not Nat
     assert "1 reply in the last 7 days" in html
-    assert f"1 of {60} applied today" in html
+    assert "1 of 75 applied today" in html
     assert "Last tailored: Globex, today" in html  # the latest finished run, not the failed one
     assert "Answer Tsenta&#39;s questions" in html and "1 application waiting on you" in html
     assert "Dee Due, Globex" in html and "Fay Follow, Acme" in html and "Nat NotYet" not in html

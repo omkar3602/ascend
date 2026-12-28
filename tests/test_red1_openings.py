@@ -101,7 +101,7 @@ def test_a_days_file_waits_in_discover_and_keep_puts_it_under_to_apply(client):
     upload(client, "/dreamlist/targets", TARGETS)
     page = upload(client, IMPORT, OPENINGS, extra_sheet=[["company", "role"], ["Google", "Old role"]]).get_data(as_text=True)
     assert "2 new openings for Fri, Nov 27 from file.xlsx" in page and "Skipped 3 rows" in page
-    assert "not on your target list" in page and "Staff" in page and "non-US location" in page
+    assert "not on your target list" in page and "Staff" in page and "location outside the US and Canada" in page
     assert "Fri, Nov 27 · 2 openings" in page and "2 to review" in page and "Old role" not in page   # only the first sheet is read
     assert Application.query.count() == 0 and JobPosting.query.count() == 0                # nothing until Keep
     page = upload(client, IMPORT, OPENINGS).get_data(as_text=True)                          # the same file again
