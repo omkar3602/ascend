@@ -34,7 +34,7 @@ from apps.autoapply.db import db
 from apps.autoapply.models import AutoApplyDecision, AutoApplyRun, Job
 
 RUN_CAP = 10                      # applications per run (was 40; lowered 2026-11-25 so one run can't spend the day's budget)
-DAILY_CAP = 60                    # applications per New York day
+DAILY_CAP = 75                    # applications per New York day
 SCRAPER_SOURCES = ("simplify", "jobright")
 LOCK_FILE = os.path.join(cfg.INSTANCE_DIR, "auto_apply.lock")
 DAY_TZ = ZoneInfo("America/New_York")

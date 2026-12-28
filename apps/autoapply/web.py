@@ -71,7 +71,7 @@ def init_app(app, background):
 
 
 def role_skip_reason(title, location="", description=None):
-    """Why AutoApply's title, US-location and experience rules would pass on a
+    """Why AutoApply's title, location (US or Canada) and experience rules would pass on a
     role, or None if it fits. For other apps; nothing here applies anywhere."""
     from apps.autoapply.automation import filters
 

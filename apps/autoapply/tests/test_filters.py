@@ -80,17 +80,25 @@ LOCATION_PASS = [
     # found in real data: state names and towns that contain a foreign name, and Simplify's "SF"
     ["New Mexico"], ["Albuquerque, NM"], ["Panama City, FL"], ["Mexico, MO"], ["SF"], ["Seattle, WA, SF, Austin, TX, San Jose, CA"],
     ["New Mexico, Washington, Kansas, Georgia, Washington, DC, NYC"],
+    # Canada
+    ["Toronto, ON"], ["Toronto, ON, Canada"], ["Remote in Canada"], ["Remote - Canada"], ["US or Canada"], ["Seattle, WA", "Vancouver, BC"],
+    ["Montréal, QC"], ["Québec, Canada"], ["London, ON"], ["London, Ontario, Canada"], ["St. John's, NL, Canada"], ["CA-ON-Toronto"],
+    # as Tsenta writes them
+    ["Mississauga"], ["CAN - Montreal"], ["Edmonton", "Saskatoon", "Calgary", "Surrey"], ["Viewfield, SK, Canada"], ["Toronto, Ontario"],
 ]
 LOCATION_SKIP = [
     ([], "no location"), ([""], "no location"), (None, "no location"),
-    (["Remote"], "remote without"), (["Remote - Worldwide"], "non-US"), (["Anywhere"], "non-US"),
-    (["Toronto, ON"], "non-US"), (["Toronto, ON, Canada"], "non-US"), (["Remote in Canada"], "non-US"), (["Knutsford, UK"], "non-US"),
-    (["London, UK, NYC"], "non-US"), (["London"], "non-US"), (["Remote, India"], "non-US"), (["Bengaluru, Karnataka, India"], "non-US"),
-    (["Berlin, Germany"], "non-US"), (["São Paulo, Brazil"], "non-US"), (["Mexico City"], "non-US"), (["North America"], "non-US"),
-    (["EMEA"], "non-US"), (["US or Canada"], "non-US"), (["Seattle, WA", "Vancouver, BC"], "non-US"),
+    (["Remote"], "remote without"), (["Remote - Worldwide"], "outside the US and Canada"), (["Anywhere"], "outside the US and Canada"),
+    (["Knutsford, UK"], "outside the US and Canada"),
+    (["London, UK, NYC"], "outside the US and Canada"), (["London"], "outside the US and Canada"), (["Remote, India"], "outside the US and Canada"), (["Bengaluru, Karnataka, India"], "outside the US and Canada"),
+    (["Berlin, Germany"], "outside the US and Canada"), (["São Paulo, Brazil"], "outside the US and Canada"), (["Mexico City"], "outside the US and Canada"), (["North America"], "outside the US and Canada"),
+    (["EMEA"], "outside the US and Canada"),
     (["San Francisco, CA", "Remote"], "remote without"),
     (["Springfield"], "can't confirm"),
-    (["Remote in Mexico"], "non-US"), (["Mexico City, Mexico"], "non-US"), (["Panama City, Panama"], "non-US"),
+    (["Remote in Mexico"], "outside the US and Canada"), (["Mexico City, Mexico"], "outside the US and Canada"), (["Panama City, Panama"], "outside the US and Canada"),
+    # codes shared with Canadian provinces, and Canada next to somewhere else
+    (["Utrecht, NL"], "outside the US and Canada"), (["Bratislava, SK"], "outside the US and Canada"), (["Darwin, NT"], "outside the US and Canada"),
+    (["Toronto, ON", "London, UK"], "outside the US and Canada"), (["Canada or UK"], "outside the US and Canada"), (["Toronto, ON", "Remote"], "remote without"),
 ]
 
 

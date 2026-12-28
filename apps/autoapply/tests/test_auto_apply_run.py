@@ -269,20 +269,20 @@ def test_a_run_that_fits_under_the_cap_reports_nothing_left_out(app, monkeypatch
     assert run.capped == 0 and "not applied" not in app.pushes[-1][1]
 
 
-def test_the_daily_cap_of_60_holds_across_runs(app, monkeypatch):
+def test_the_daily_cap_of_75_holds_across_runs(app, monkeypatch):
     monkeypatch.setattr(cfg, "dry_run", lambda: False)
-    clients = fill_runs(app, 6)
-    assert [len(c.applied_ids) for c in clients] == [10] * 6
-    assert run_mod.applications_today() == 60
-    seventh = FakeClient(True, rows=[feed_row(i) for i in range(701, 710)])
-    run7 = go(app, seventh)
-    assert seventh.applied_ids == [] and "daily cap" in run7.message
+    clients = fill_runs(app, 8)
+    assert [len(c.applied_ids) for c in clients] == [10] * 7 + [5]
+    assert run_mod.applications_today() == 75
+    ninth = FakeClient(True, rows=[feed_row(i) for i in range(1701, 1710)])
+    run9 = go(app, ninth)
+    assert ninth.applied_ids == [] and "daily cap" in run9.message
 
 
 def test_resetting_the_cap_for_today_lets_runs_apply_again_and_expires_with_the_day(app, monkeypatch):
     monkeypatch.setattr(cfg, "dry_run", lambda: False)
-    fill_runs(app, 6)
-    assert run_mod.applications_today() == 60
+    fill_runs(app, 8)
+    assert run_mod.applications_today() == 75
     blocked = FakeClient(True, rows=[feed_row(i) for i in range(2001, 2005)])
     go(app, blocked)
     assert blocked.applied_ids == []
@@ -294,26 +294,26 @@ def test_resetting_the_cap_for_today_lets_runs_apply_again_and_expires_with_the_
     assert len(again.applied_ids) == 10 and run_mod.applications_today() == 10
     # a reset left over from yesterday changes nothing
     app.state[run_mod.CAP_RESET_KEY] = (datetime.utcnow() - timedelta(days=1)).isoformat()
-    assert run_mod.applications_today() == 70
+    assert run_mod.applications_today() == 85
     # the company limit is separate: a company applied to earlier today is still off limits
     assert "company-limit" in json.dumps(json.loads(go(app, FakeClient(True, rows=[feed_row(2999, companyName="Acme2101", title="Backend Engineer")])).skipped_json))
 
 
 def test_the_last_run_before_the_cap_only_gets_what_is_left(app, monkeypatch):
     monkeypatch.setattr(cfg, "dry_run", lambda: False)
-    fill_runs(app, 5)
+    fill_runs(app, 7)
     app.pushes.clear()
     last = FakeClient(True, rows=[feed_row(i) for i in range(801, 820)])
     go(app, last)
-    assert len(last.applied_ids) == 10 and run_mod.applications_today() == 60
+    assert len(last.applied_ids) == 5 and run_mod.applications_today() == 75
 
 
 def test_one_notification_the_day_the_cap_is_hit(app, monkeypatch):
     monkeypatch.setattr(cfg, "dry_run", lambda: False)
-    fill_runs(app, 5)
-    assert not any("Daily cap" in p[0] for p in app.pushes)                         # 50 of 60: only run summaries
-    fill_runs(app, 1, start=900)                                                    # reaches 60
-    assert sum("Daily cap reached: 60/60" in p[0] for p in app.pushes) == 1
+    fill_runs(app, 7)
+    assert not any("Daily cap" in p[0] for p in app.pushes)                         # 70 of 75: only run summaries
+    fill_runs(app, 1, start=900)                                                    # reaches 75
+    assert sum("Daily cap reached: 75/75" in p[0] for p in app.pushes) == 1
     go(app, FakeClient(True, rows=[feed_row(i) for i in range(1001, 1010)]))        # a later run the same day
     assert sum("Daily cap reached" in p[0] for p in app.pushes) == 1
 
@@ -321,7 +321,7 @@ def test_one_notification_the_day_the_cap_is_hit(app, monkeypatch):
 def test_the_cap_notification_comes_again_the_next_day(app, monkeypatch):
     monkeypatch.setattr(cfg, "dry_run", lambda: False)
     app.state[run_mod.CAP_STATE_KEY] = "2000-01-01"
-    fill_runs(app, 6)
+    fill_runs(app, 8)
     assert sum("Daily cap reached" in p[0] for p in app.pushes) == 1
 
 
@@ -404,7 +404,7 @@ def test_jobs_with_no_known_age_go_last(app):
 # ------------------------------------------------------------------ rules and duplicates
 
 def test_each_skip_is_recorded_under_its_rule(app):
-    rows = [feed_row(1), feed_row(2, title="Staff Engineer"), feed_row(3, locations=["Toronto, Canada"]), feed_row(4, yearsOfExperienceMin=8),
+    rows = [feed_row(1), feed_row(2, title="Staff Engineer"), feed_row(3, locations=["London, UK"]), feed_row(4, yearsOfExperienceMin=8),
             feed_row(5, url="https://www.linkedin.com/jobs/5"), feed_row(6, companyName="Amazon", companyWebsite="amazon.com"),
             feed_row(7, isSupportedAts=False), feed_row(8, sponsorship="NO_SPONSORSHIP")]
     run = go(app, FakeClient(True, rows=rows))

@@ -37,7 +37,8 @@ def build_app(state):
                         needsSponsorship: bool | None = None, excludeSearch: str | None = None) -> str:
         state["feed_calls"].append({"search": search, "page": page, "locations": locations, "datePosted": datePosted,
                                     "needsSponsorship": needsSponsorship, "excludeSearch": excludeSearch})
-        pages = {"country:US": {1: ([job("a"), job("b")], True), 2: ([job("c")], False)}, "state:NY": {1: ([job("c"), job("d")], False)}}
+        pages = {"country:US": {1: ([job("a"), job("b")], True), 2: ([job("c")], False)}, "state:NY": {1: ([job("c"), job("d")], False)},
+                 "country:CA": {1: ([job("d"), job("e")], False)}}
         jobs, more = pages[locations[0]].get(page, ([], False))
         return env("get-job-recommendations", {"jobs": jobs, "pagination": {"page": page, "limit": limit}, "hasMore": more})
 
@@ -112,12 +113,12 @@ def test_balance_and_feed_over_the_real_transport(fake_tsenta):
         balance = tsenta.balance()
         assert balance.total == 5 and balance.monthly_remaining == 5 and balance.cycle_end == "2026-12-18T00:00:00Z" and balance.has_room
         jobs = tsenta.feed()
-    assert [j["id"] for j in jobs] == ["a", "b", "c", "d"]                          # both pages, both location sets, "c" once
+    assert [j["id"] for j in jobs] == ["a", "b", "c", "d", "e"]                     # both pages, every location set, "c" and "d" once
     calls = fake_tsenta["feed_calls"]
-    one_search = [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1)]
+    one_search = [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1), (["country:CA"], 1)]
     assert [(c["locations"], c["page"]) for c in calls] == one_search * 2                # the titles go out as two searches (#148)
     assert all(c["needsSponsorship"] is True and c["datePosted"] == "24h" and c["excludeSearch"].startswith("Staff|") for c in calls)
-    assert "Software Engineer" in calls[0]["search"] and "Forward Deployed Engineer" in calls[3]["search"]
+    assert "Software Engineer" in calls[0]["search"] and "Forward Deployed Engineer" in calls[4]["search"]
     assert all(len(c["search"].split("|")) <= 20 for c in calls)
 
 

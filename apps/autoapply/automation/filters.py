@@ -219,11 +219,24 @@ _US_STATE_AFTER_CASED = re.compile(rf"^\s*,\s*(?:{_STATE_CODE_ALT})(?![A-Za-z])"
 _US_MARKER = re.compile(r"(?<![A-Za-z])(?:USA|U\.S\.A\.?|U\.S\.|US|United States(?: of America)?)(?![A-Za-z])")
 _US_STATE_CODE_WORD = re.compile(rf"(?<![A-Za-z])(?:{_STATE_CODE_ALT})(?![A-Za-z])")
 _US_STATE_NAME_WORD = re.compile(rf"(?<![a-z])(?:{_STATE_NAME_ALT})(?![a-z])", re.I)
-_CANADIAN_PROVINCE_CODE = re.compile(r"(?<![A-Za-z])(?:ON|BC|QC|AB|NS|NB|MB|SK|NL|PE|YT|NT|NU)(?![A-Za-z])")
 
-_NON_US_PLACES = (
+# Canada counts too. A province code must stand alone between separators ("Toronto, ON", "CA-ON-Toronto").
+# NL, SK, PE and NT are also the Netherlands, Slovakia, Peru and Australia's Northern Territory, so those
+# four count only when something else in the text says Canada.
+_PROVINCE_NAME_ALT = ("ontario|quebec|british columbia|alberta|manitoba|saskatchewan|nova scotia|new brunswick|"
+                      "newfoundland(?: and labrador)?|prince edward island|yukon|nunavut|northwest territories")
+_PROVINCE_CODE_ALT = "ON|BC|QC|AB|NS|NB|MB|YT|NU"
+_AMBIGUOUS_PROVINCE_CODE = re.compile(r"(?<![A-Za-z])(?:NL|SK|PE|NT)(?![A-Za-z])")
+_CANADA_CODE = re.compile(rf"(?:^|[,;|(/-])\s*(?:{_PROVINCE_CODE_ALT}|CAN)(?=\s*(?:$|[,;|)/-]))")
+_CANADA_NAME = re.compile(
+    rf"(?<![A-Za-z])(?:canada|{_PROVINCE_NAME_ALT}|toronto|vancouver|montreal|ottawa|calgary|edmonton|winnipeg|mississauga|"
+    r"brampton|markham|waterloo|kitchener|burnaby|saskatoon|halifax|gatineau|laval)(?![A-Za-z])", re.I)
+# "London, ON", "Paris, Ontario" and "London, Canada" are in Canada, not England or France.
+_CANADA_AFTER = re.compile(rf"(?:(?-i:{_PROVINCE_CODE_ALT}|NL|SK|PE|NT)|{_PROVINCE_NAME_ALT}|canada)", re.I)
+
+_NON_US_PLACES = (        # nor in Canada
     # countries and regions
-    "canada", "united kingdom", "uk", "england", "scotland", "wales", "northern ireland", "ireland", "india", "germany", "france",
+    "united kingdom", "uk", "england", "scotland", "wales", "northern ireland", "ireland", "india", "germany", "france",
     "spain", "italy", "netherlands", "holland", "belgium", "luxembourg", "switzerland", "austria", "poland", "czechia",
     "czech republic", "slovakia", "slovenia", "croatia", "serbia", "hungary", "romania", "bulgaria", "greece", "portugal", "sweden",
     "norway", "denmark", "finland", "iceland", "estonia", "latvia", "lithuania", "ukraine", "russia", "turkey", "turkiye",
@@ -234,7 +247,7 @@ _NON_US_PLACES = (
     "bangladesh", "sri lanka", "nepal", "australia", "new zealand", "emea", "apac", "latam", "eu", "europe", "asia", "africa",
     "middle east", "north america", "americas", "worldwide", "global", "anywhere", "international",
     # big non-US cities
-    "london", "manchester", "edinburgh", "dublin", "toronto", "vancouver", "montreal", "ottawa", "calgary", "waterloo",
+    "london", "manchester", "edinburgh", "dublin",
     "berlin", "munich", "hamburg", "frankfurt", "paris", "lyon", "amsterdam", "rotterdam", "brussels", "zurich", "geneva",
     "vienna", "prague", "warsaw", "krakow", "wroclaw", "budapest", "bucharest", "sofia", "athens", "lisbon", "porto", "madrid",
     "barcelona", "milan", "rome", "stockholm", "gothenburg", "oslo", "copenhagen", "helsinki", "tallinn", "riga", "vilnius",
@@ -265,22 +278,27 @@ _STATE_NAME_ONLY = re.compile(rf"(?:{_STATE_NAME_ALT})", re.I)
 
 
 def _non_us_hit(text):
-    """First non-US country/city named in `text`, or None.
+    """First country/city outside the US and Canada named in `text`, or None.
 
     A name that is really a US place doesn't count: US state names are removed
     first ("New Mexico" isn't Mexico), and a place followed by a US state in the
-    next comma-segment is a US town ("Paris, TX", "Panama City, FL")."""
+    next comma-segment is a US town ("Paris, TX", "Panama City, FL"). The same
+    goes for a Canadian province or "Canada" ("London, ON")."""
     original = re.split(r"[,;|]", text)
     scanned = [_US_STATE_NAME_WORD.sub(" ", seg) for seg in original]
     for i, seg in enumerate(scanned):
         following = original[i + 1].strip() if i + 1 < len(original) else ""
-        if _STATE_CODE_ONLY.fullmatch(following) or _STATE_NAME_ONLY.fullmatch(following):
+        if _STATE_CODE_ONLY.fullmatch(following) or _STATE_NAME_ONLY.fullmatch(following) or _CANADA_AFTER.fullmatch(following):
             continue
         m = _NON_US_RE.search(seg)
         if m:
             return m.group(1)
-    match = _CANADIAN_PROVINCE_CODE.search(text)
-    return match.group(0) if match else None
+    match = _AMBIGUOUS_PROVINCE_CODE.search(text)
+    return match.group(0) if match and not _canada_evidence(text) else None
+
+
+def _canada_evidence(text):
+    return bool(_CANADA_NAME.search(text) or _CANADA_CODE.search(text))
 
 
 def _us_evidence(text):
@@ -290,26 +308,26 @@ def _us_evidence(text):
 
 
 def rule_location(c, now=None):
-    """US only, strictly: a clear US place is required, anything naming a
-    non-US country/city is out, and a bare "Remote" doesn't count as US."""
+    """US or Canada, strictly: a clear place in either is required, anything naming
+    another country/city is out, and a bare "Remote" doesn't count."""
     places = [p for p in (c.locations or []) if p and p.strip()]
     if not places:
-        return "no location listed (US-only rule needs one)"
+        return "no location listed (it must be in the US or Canada)"
     texts = [_strip_accents(p) for p in places]
     for text in texts:
         hit = _non_us_hit(text)
         if hit:
-            return f"non-US location ('{hit}' in '{text.strip()}')"
+            return f"location outside the US and Canada ('{hit}' in '{text.strip()}')"
     confirmed, unknown = False, []
     for text in texts:
-        if _us_evidence(text):
+        if _us_evidence(text) or _canada_evidence(text):
             confirmed = True
         elif _REMOTE.search(text):
-            return f"remote without an explicit US location ('{text.strip()}')"
+            return f"remote without an explicit US or Canada location ('{text.strip()}')"
         else:
             unknown.append(text.strip())
     if not confirmed:
-        return f"can't confirm a US location ('{unknown[0]}')"
+        return f"can't confirm a US or Canada location ('{unknown[0]}')"
     return None
 
 
