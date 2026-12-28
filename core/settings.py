@@ -64,7 +64,7 @@ SWITCHES = [
            "On: the hourly run submits. Swipe mode is sent either way.",
            "Off (dry run): the hourly run only reports what it would apply to; nothing is submitted, and Simplify and "
            "JobRight aren't scraped, so Swipe mode gets their new jobs only when you tap Sync Jobs. On: it "
-           "submits real applications through Tsenta to the jobs that pass its rules, up to 60 a day. This switch "
+           "submits real applications through Tsenta to the jobs that pass its rules, up to 75 a day. This switch "
            "doesn't cover the jobs you pick in Swipe mode: those are always sent (see the switch above).",
            "the hourly run doesn't apply", default=False, danger=True),
     Switch("leadpursuit.auto_followup", "leadpursuit", "Move due leads to Follow up",

@@ -140,11 +140,12 @@ def client(replies, *, allow_apply=True):
 
 def test_feed_pages_each_location_set_and_dedupes():
     pages = {("country:US", 1): {"jobs": [{"id": "a"}, {"id": "b"}], "hasMore": True}, ("country:US", 2): {"jobs": [{"id": "c"}], "hasMore": False},
-             ("state:NY", 1): {"jobs": [{"id": "b"}, {"id": "d"}], "hasMore": False}}
+             ("state:NY", 1): {"jobs": [{"id": "b"}, {"id": "d"}], "hasMore": False},
+             ("country:CA", 1): {"jobs": [{"id": "d"}, {"id": "e"}], "hasMore": False}}
     c = client({"get-job-recommendations": lambda args: pages[(args["locations"][0], args["page"])]})
-    assert [j["id"] for j in c.feed(searches=("Software Engineer",))] == ["a", "b", "c", "d"]
+    assert [j["id"] for j in c.feed(searches=("Software Engineer",))] == ["a", "b", "c", "d", "e"]
     sent = [a for _, a, _ in c._call.calls]
-    assert [(a["locations"], a["page"]) for a in sent] == [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1)]
+    assert [(a["locations"], a["page"]) for a in sent] == [(["country:US"], 1), (["country:US"], 2), (["state:NY"], 1), (["country:CA"], 1)]
     assert all(a["limit"] == 50 and a["datePosted"] == "24h" and a["needsSponsorship"] is True and a["excludeSearch"].startswith("Staff|") for a in sent)
     assert "jobTypes" not in sent[0]                                        # no ENTRY_LEVEL restriction
 
@@ -164,9 +165,9 @@ def test_feed_runs_every_search_for_every_location_set_and_merges():
         return {"jobs": [{"id": f"{args['search']}-{args['locations'][0]}"}, {"id": "shared"}], "hasMore": False}
     c = client({"get-job-recommendations": reply})
     ids = [j["id"] for j in c.feed(searches=("s1", "s2"))]
-    assert ids == ["s1-country:US", "shared", "s1-state:NY", "s2-country:US", "s2-state:NY"]     # "shared" once
+    assert ids == ["s1-country:US", "shared", "s1-state:NY", "s1-country:CA", "s2-country:US", "s2-state:NY", "s2-country:CA"]     # "shared" once
     assert [(a["search"], a["locations"]) for _, a, _ in c._call.calls] == [
-        ("s1", ["country:US"]), ("s1", ["state:NY"]), ("s2", ["country:US"]), ("s2", ["state:NY"])]
+        ("s1", ["country:US"]), ("s1", ["state:NY"]), ("s1", ["country:CA"]), ("s2", ["country:US"]), ("s2", ["state:NY"]), ("s2", ["country:CA"])]
 
 
 def test_a_failing_search_keeps_what_the_other_search_fetched():
