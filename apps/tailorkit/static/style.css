@@ -52,6 +52,7 @@
 
 /* The project picker on the tailor form. */
 .projects { border: 0; padding: 0; margin: 0; min-width: 0; }
+.projects[hidden] { display: none; }   /* .field sets display, which would beat hidden */
 .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; color: var(--as-ink); cursor: pointer; }
 .check input { margin-top: 2px; flex: none; }
 .sortable { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

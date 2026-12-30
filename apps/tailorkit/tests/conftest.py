@@ -55,3 +55,15 @@ def library_pdf():
     yield os.path.join(folder, "Jane_Doe.pdf")
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(folder, exist_ok=True)
+
+
+@pytest.fixture
+def variant_pdfs(library_pdf):
+    """The base resume, plus Data Engineer and ML/AI variants (no Backend one)."""
+    folder = config.VARIANTS_DIR
+    os.makedirs(folder, exist_ok=True)
+    for name in ("Jane_Doe_Data_Engineer.pdf", "Jane_Doe_ML_AI_Engineer.pdf", "Jane_Doe.pdf"):
+        shutil.copy(library_pdf, os.path.join(folder, name))
+    yield folder
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder, exist_ok=True)

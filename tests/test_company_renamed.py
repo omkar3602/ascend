@@ -1,6 +1,5 @@
 """A company renamed in LeadPursuit (#139): DreamList and TailorKit show its current name, not the copy saved with the card."""
 from datetime import date
-from types import SimpleNamespace
 
 import pytest
 
@@ -17,7 +16,7 @@ from tests.dbutil import fresh_url
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setattr(library, "current", lambda: SimpleNamespace(label="Software Engineer"))   # a base resume
+    monkeypatch.setattr(library, "current", lambda: library.Entry("base.pdf"))   # a base resume
     monkeypatch.setattr(library, "project_names", lambda base: None)
     app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": fresh_url(tmp_path)})
     with app.app_context():

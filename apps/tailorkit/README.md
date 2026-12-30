@@ -91,8 +91,15 @@ the app drops it automatically.
 ## Base resume
 
 There is one base resume: the Software Engineer resume, at
-`instance/base_resume/<file>.pdf`. Every tailored resume starts from it.
-The Resume tab names it under "Tailor a resume"; **Manage** there opens
+`instance/base_resume/<file>.pdf`. A tailored resume starts from it unless you pick another.
+
+Resumes for one kind of job can sit beside it, in `instance/variants/`, named by how the
+file ends: `..._Data_Engineer.pdf`, `..._Backend_Engineer.pdf`, `..._ML_AI_Engineer.pdf`.
+Each one found is offered in the form's **Start from** dropdown, with its own projects to tick.
+The first run that uses one reads it with the model, like the base resume. A revision stays
+on the resume its first version started from. Reachout without a tailoring run uses the base resume.
+
+With no variants, the Resume tab names the base resume under "Tailor a resume"; **Manage** there opens
 its page, which shows it and lets you replace the PDF. It's the suite's only copy.
 
 ## Tests
