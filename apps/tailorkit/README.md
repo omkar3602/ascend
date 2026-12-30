@@ -5,7 +5,7 @@ Part of [Ascend](../../README.md): its pages are under `/tailorkit`, with two ta
 the repo root.
 
 The Resume tab takes your
-base resume (the Software Engineer one), a job description and your own instructions, and turns
+base resume (shown as Default), a job description and your own instructions, and turns
 them into a **one-page PDF** tailored to that job. Use the PDF to apply by
 hand. The Reachout tab drafts a LinkedIn note or email to one person about one role, using only facts
 from the base resume; you send it yourself.
@@ -90,11 +90,12 @@ the app drops it automatically.
 
 ## Base resume
 
-There is one base resume: the Software Engineer resume, at
+There is one base resume, shown as **Default**, at
 `instance/base_resume/<file>.pdf`. A tailored resume starts from it unless you pick another.
 
 Resumes for one kind of job can sit beside it, in `instance/variants/`, named by how the
-file ends: `..._Data_Engineer.pdf`, `..._Backend_Engineer.pdf`, `..._ML_AI_Engineer.pdf`.
+file ends: `..._Software_Engineer.pdf` (or `..._Backend_Engineer.pdf`), `..._Data_Engineer.pdf`,
+`..._ML_AI_Engineer.pdf`.
 Each one found is offered in the form's **Start from** dropdown, with its own projects to tick.
 The first run that uses one reads it with the model, like the base resume. A revision stays
 on the resume its first version started from. Reachout without a tailoring run uses the base resume.

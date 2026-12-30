@@ -45,4 +45,4 @@ def test_a_variant_uses_its_profile_id_and_an_empty_one_means_the_default():
 def test_the_profile_ids_are_on_the_settings_page(client=None):
     from app import create_app
     page = create_app({"TESTING": True}, background=False).test_client().get("/settings").get_data(as_text=True)
-    assert "Data Engineer resume" in page and "Backend resume" in page and "ML/AI resume" in page
+    assert "Data Engineer resume" in page and "Software Engineer resume" in page and "ML/AI resume" in page

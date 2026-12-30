@@ -10,7 +10,7 @@ load_dotenv(os.path.join(BASE_DIR, "..", "..", ".env"))
 
 # TAILORKIT_INSTANCE_DIR is for tests (the root conftest.py points it at a temp folder).
 INSTANCE_DIR = os.environ.get("TAILORKIT_INSTANCE_DIR") or os.path.join(BASE_DIR, "instance")
-# Your one base resume (the Software Engineer one): base_resume/<file>.pdf.
+# Your one base resume (shown as Default): base_resume/<file>.pdf.
 # base.json beside the PDF is what the model reads.
 BASE_RESUME_DIR = os.path.join(INSTANCE_DIR, "base_resume")
 # Resumes for one kind of job (#177), picked on the tailor form: see library.VARIANTS.

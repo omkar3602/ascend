@@ -50,9 +50,11 @@ def path(job_id, name):
 def load(job_id):
     try:
         with open(path(job_id, "job.json")) as fh:
-            return json.load(fh)
+            job = json.load(fh)
     except (OSError, ValueError, KeyError):
         return None
+    job["base_label"] = library.label(job.get("base"), job.get("base_label"))
+    return job
 
 
 def _read_json(job_id, name):
@@ -154,7 +156,7 @@ def create(job_description, instructions, parent_id=None, email="", projects=Non
         "status": QUEUED,
         "step": "Waiting to start",
         "base": base or "",
-        "base_label": next((label for key, label, _ in library.VARIANTS if key == base), library.LABEL),
+        "base_label": library.label(base),
         "job_description": job_description,
         "instructions": instructions,
         "parent_id": parent_id,
@@ -215,10 +217,25 @@ def run_next():
     return job_id
 
 
+def _rename_labels():
+    """Rows keep a copy of the resume's name; job.json says which resume it was.
+    Never stops the worker from starting: the old name is only a label."""
+    try:
+        for job in all_jobs():
+            ResumeVersion.query.filter(ResumeVersion.run_id == job["id"], ResumeVersion.base_label != job["base_label"]).update(
+                {"base_label": job["base_label"]}, synchronize_session=False)
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - logged; the worker carries on
+        db.session.rollback()
+        log.exception("couldn't update the resume names")
+
+
 def requeue_interrupted():
     """At worker start: a run left running by a worker restart goes back in
     the queue and starts over (a run is safe to repeat: nothing was sent
-    anywhere). Runs whose row is missing get one."""
+    anywhere). Runs whose row is missing get one, and a row with a resume's
+    old name gets its new one (#181)."""
+    _rename_labels()
     for job in all_jobs():
         if job["status"] == RUNNING:
             _update(job, status=QUEUED, step="Waiting to start again (the worker restarted)")
