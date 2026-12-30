@@ -39,7 +39,7 @@ def test_pages_render(client, library_pdf):
         resp = client.get(url)
         assert resp.status_code == 200, url
     page = client.get("/tailorkit/resume/").get_data(as_text=True)
-    assert "Software Engineer" in page and 'name="base"' not in page
+    assert "Default" in page and 'name="base"' not in page
 
 
 def test_create_job_validates_inputs(client, library_pdf):
@@ -310,7 +310,7 @@ def test_base_resume_is_on_the_resume_page_not_the_navbar(client, library_pdf):
     tabs = html[html.index('class="tabs"'):html.index("</nav>", html.index('class="tabs"'))]
     assert "Base resume" not in tabs and "/tailorkit/resume/library" not in tabs
     line = html[html.index('id="base-resume-line"'):html.index("</p>", html.index('id="base-resume-line"'))]
-    assert "Software Engineer" in line and 'href="/tailorkit/resume/library"' in line
+    assert "Default" in line and 'href="/tailorkit/resume/library"' in line
     page = client.get("/tailorkit/resume/library").get_data(as_text=True)
     assert 'href="/tailorkit/resume/">← Resume' in page
     assert re.search(r'class="tab-link active"[^>]*>Resume<', page)

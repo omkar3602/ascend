@@ -131,7 +131,7 @@ def seed_tailorkit():
         job_id = f"2026-sample-{n}"
         os.makedirs(os.path.join(config.OUTPUTS_DIR, job_id), exist_ok=True)
         with open(jobs.path(job_id, "job.json"), "w") as fh:
-            json.dump({"id": job_id, "status": "done", "company": company, "role": role, "base_label": "Software Engineer", "job_description": ABOUT,
+            json.dump({"id": job_id, "status": "done", "company": company, "role": role, "base_label": "Default", "job_description": ABOUT,
                        "created_at": (datetime.now() - timedelta(days=n, hours=1)).isoformat(timespec="seconds"), "changes": [], "notes": []}, fh)
     body = ("Hi Priya, I'm interested in the Backend Engineer opening at Harborline. It calls for Python services at scale, and I built "
             "a Python transit delay predictor serving 2,000 riders a day. Would you be open to a quick chat about the role? Thanks, Jane")

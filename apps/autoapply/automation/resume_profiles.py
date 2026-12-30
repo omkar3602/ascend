@@ -1,7 +1,7 @@
 """Which resume each application goes out with (#177).
 
 Tsenta keeps several resume profiles; apply-to-job takes a `resumeProfileId`. Three variants are
-routed here: Data Engineer, Backend and ML/AI. The job's title decides first, then Tsenta's
+routed here: Data Engineer, Software Engineer and ML/AI. The job's title decides first, then Tsenta's
 `roleFamily`; a job neither settles goes with the default profile.
 
 Each variant's Tsenta profile id is a line in Settings. Empty means that variant uses the
@@ -14,7 +14,7 @@ import re
 from core import settings
 
 DATA, BACKEND, ML = "data", "backend", "ml"
-LABELS = {DATA: "Data Engineer", BACKEND: "Backend", ML: "ML/AI"}
+LABELS = {DATA: "Data Engineer", BACKEND: "Software Engineer", ML: "ML/AI"}
 SETTING = {DATA: "autoapply.profile_data", BACKEND: "autoapply.profile_backend", ML: "autoapply.profile_ml"}
 
 

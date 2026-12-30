@@ -1,5 +1,5 @@
-"""Your one base resume: instance/base_resume/<file>.pdf (the Software
-Engineer resume). A tailored resume starts from it, or from one of the
+"""Your one base resume: instance/base_resume/<file>.pdf (shown as
+Default; it has every project). A tailored resume starts from it, or from one of the
 variants in instance/variants/ (#177) when the form's dropdown says so.
 
 The model never sees the PDF itself. The first time it's used, its text
@@ -15,9 +15,11 @@ from dataclasses import dataclass
 from apps.tailorkit import config
 
 CACHE_NAME = "base.json"
-LABEL = "Software Engineer"
+LABEL = "Default"
+OLD_LABEL = "Software Engineer"   # what LABEL was before #181; runs made then carry it
 # key, label, and how the PDF's name ends: variants/<anything>_Data_Engineer.pdf.
-VARIANTS = (("data", "Data Engineer", "data_engineer"), ("backend", "Backend", "backend_engineer"), ("ml", "ML/AI", "ml_ai_engineer"))
+VARIANTS = (("backend", "Software Engineer", ("software_engineer", "backend_engineer")),
+            ("data", "Data Engineer", "data_engineer"), ("ml", "ML/AI", "ml_ai_engineer"))
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,14 @@ def choices():
         if path:
             found.append(Entry(path, label, key))
     return found
+
+
+def label(key, saved=None):
+    """What a run that started from `key` shows. saved: the label it was made with,
+    kept when it names a resume from before the variants."""
+    if key:
+        return next((name for k, name, _ in VARIANTS if k == key), saved or LABEL)
+    return LABEL if saved in (None, OLD_LABEL) else saved
 
 
 def get(key):

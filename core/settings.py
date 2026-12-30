@@ -106,7 +106,7 @@ class Text:
 TEXTS = [
     Text("autoapply.profile_data", "autoapply", "Data Engineer resume",
          "Tsenta resume profile id for data jobs (#177). Empty: they go with your default resume.", "Tsenta profile id"),
-    Text("autoapply.profile_backend", "autoapply", "Backend resume",
+    Text("autoapply.profile_backend", "autoapply", "Software Engineer resume",
          "Tsenta resume profile id for software and backend jobs. Empty: the default resume.", "Tsenta profile id"),
     Text("autoapply.profile_ml", "autoapply", "ML/AI resume",
          "Tsenta resume profile id for ML and AI jobs. Empty: the default resume.", "Tsenta profile id"),

@@ -32,9 +32,9 @@ def _fieldsets(html):
 
 
 def test_the_dropdown_lists_the_variants_that_have_a_pdf(client, variant_pdfs):  # noqa: F811
-    assert [(e.key, e.label) for e in library.choices()] == [("", "Software Engineer"), ("data", "Data Engineer"), ("ml", "ML/AI")]
+    assert [(e.key, e.label) for e in library.choices()] == [("", "Default"), ("data", "Data Engineer"), ("ml", "ML/AI")]
     html = client.get("/tailorkit/resume/").get_data(as_text=True)
-    assert '<option value="" selected>Software Engineer (base resume)</option>' in html
+    assert '<option value="" selected>Default (base resume)</option>' in html
     assert '<option value="data" >Data Engineer</option>' in html and '<option value="ml" >ML/AI</option>' in html
     assert 'value="backend"' not in html
     assert _fieldsets(html) == {"": "", "data": " hidden disabled", "ml": " hidden disabled"}
@@ -89,3 +89,36 @@ def test_manage_lists_every_resume_and_opens_each_pdf(client, variant_pdfs):  # 
     assert client.get("/tailorkit/resume/library/original.pdf?resume=data").status_code == 200
     assert client.get("/tailorkit/resume/library/original.pdf").status_code == 200
     assert client.get("/tailorkit/resume/library/original.pdf?resume=backend").status_code == 404
+
+
+def test_the_backend_pdf_is_the_software_engineer_resume(variant_pdfs):
+    for name in ("Jane_Doe_Backend_Engineer.pdf", "Jane_Doe_Software_Engineer.pdf"):
+        path = os.path.join(variant_pdfs, name)
+        os.rename(os.path.join(variant_pdfs, "Jane_Doe_ML_AI_Engineer.pdf"), path)
+        assert [(e.key, e.label) for e in library.choices()] == [("", "Default"), ("backend", "Software Engineer"), ("data", "Data Engineer")]
+        os.rename(path, os.path.join(variant_pdfs, "Jane_Doe_ML_AI_Engineer.pdf"))
+
+
+@pytest.mark.parametrize("base, saved, shown", [
+    (None, "Software Engineer", "Default"), ("", "Software Engineer", "Default"),   # the base resume, under its old name
+    ("backend", "Backend", "Software Engineer"), ("backend", "Software Engineer", "Software Engineer"),
+    (None, "Data Analyst", "Data Analyst"),   # a resume from before the variants keeps its name
+])
+def test_runs_made_before_the_rename_show_the_new_names(tailorkit_app, base, saved, shown):  # noqa: F811
+    from core.db import db
+    from core.models import ResumeVersion
+
+    run_id = "20261201-090000-aaaa"
+    os.makedirs(os.path.dirname(jobs.path(run_id, "job.json")))
+    job = {"id": run_id, "created_at": "2026-12-01T09:00:00", "status": jobs.DONE, "base": base, "base_label": saved}
+    with tailorkit_app.app_context():
+        try:
+            jobs._save(job)
+            jobs.record(job)
+            assert ResumeVersion.query.filter_by(run_id=run_id).one().base_label == saved
+            assert jobs.load(run_id)["base_label"] == shown
+            jobs.requeue_interrupted()   # the worker's start puts the company page's copy right
+            db.session.expire_all()
+            assert ResumeVersion.query.filter_by(run_id=run_id).one().base_label == shown
+        finally:
+            jobs.delete(run_id)
