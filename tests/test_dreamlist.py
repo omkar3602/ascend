@@ -76,10 +76,9 @@ def test_an_opening_needs_a_company_a_role_and_a_real_link(client):
 
 def test_saved_to_applied_with_the_tailored_resume_and_the_companys_contacts(client, app, monkeypatch):
     """The done-when, end to end."""
-    from types import SimpleNamespace
 
     from apps.tailorkit.services import library
-    monkeypatch.setattr(library, "current", lambda: SimpleNamespace(label="Software Engineer"))   # a base resume
+    monkeypatch.setattr(library, "current", lambda: library.Entry("base.pdf"))   # a base resume
     monkeypatch.setattr(library, "project_names", lambda base: None)
     contact = _lead_at("Hugging Face")
     _add(client)
@@ -125,7 +124,7 @@ def test_tailorkit_ties_the_run_to_the_posting(client, app, monkeypatch):
     _add(client)
     card = _card()
     monkeypatch.setattr(llm, "is_configured", lambda: True)
-    monkeypatch.setattr(library, "current", lambda: object())
+    monkeypatch.setattr(library, "current", lambda: library.Entry("base.pdf"))
     monkeypatch.setattr(library, "project_names", lambda base: None)
     made = []
     monkeypatch.setattr(jobs, "create", lambda *a, **kw: made.append(kw) or "20261127-100000-beef")

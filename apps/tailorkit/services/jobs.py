@@ -141,8 +141,9 @@ def download_name(job):
     return f"{who}_{where}.pdf" if where else f"{who}.pdf"
 
 
-def create(job_description, instructions, parent_id=None, email="", projects=None, posting_id=None):
-    """projects: names of the base resume's projects to include; None = the
+def create(job_description, instructions, parent_id=None, email="", projects=None, posting_id=None, base=""):
+    """base: which resume it starts from (library.get; revisions pass the
+    parent's). projects: names of that resume's projects to include; None = the
     defaults (revisions inherit the parent's). posting_id: the suite's job
     posting it's for, when the job came from another app."""
     job_id = datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
@@ -152,7 +153,8 @@ def create(job_description, instructions, parent_id=None, email="", projects=Non
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "status": QUEUED,
         "step": "Waiting to start",
-        "base_label": library.LABEL,
+        "base": base or "",
+        "base_label": next((label for key, label, _ in library.VARIANTS if key == base), library.LABEL),
         "job_description": job_description,
         "instructions": instructions,
         "parent_id": parent_id,
@@ -253,10 +255,12 @@ def _work(job):
         base = _read_json(parent, "base.json")
         current = _read_json(parent, "resume.json")
     else:
-        entry = library.current()
+        entry = library.get(job.get("base"))
+        if entry is None and job.get("base"):
+            raise RuntimeError(f"The {job['base_label']} resume isn't in instance/variants/ any more - pick another one.")
         if entry is None:
             raise RuntimeError("There's no base resume - add it from the Resume tab (Base resume: Add it).")
-        _update(job, step="Reading your base resume" if not entry.is_read else "Loading your base resume")
+        _update(job, step=f"{'Loading' if entry.is_read else 'Reading'} your {entry.label} resume")
         base, current = tailor.with_projects(library.structured(entry), job.get("projects")), None
     # The chosen email goes into this run's copy of the base, so every
     # fact-restore (and any revision, which reads this base.json) keeps it.

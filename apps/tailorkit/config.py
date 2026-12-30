@@ -13,13 +13,15 @@ INSTANCE_DIR = os.environ.get("TAILORKIT_INSTANCE_DIR") or os.path.join(BASE_DIR
 # Your one base resume (the Software Engineer one): base_resume/<file>.pdf.
 # base.json beside the PDF is what the model reads.
 BASE_RESUME_DIR = os.path.join(INSTANCE_DIR, "base_resume")
+# Resumes for one kind of job (#177), picked on the tailor form: see library.VARIANTS.
+VARIANTS_DIR = os.path.join(INSTANCE_DIR, "variants")
 # One folder per generated resume: job.json, resume.json, resume.docx, resume.pdf.
 OUTPUTS_DIR = os.path.join(INSTANCE_DIR, "outputs")
 # The system prompts, kept as plain files so they can be read and edited
 # without touching code. Re-read on every call - no restart needed.
 PROMPTS_DIR = os.path.join(BASE_DIR, "prompts")
 
-for path in (INSTANCE_DIR, BASE_RESUME_DIR, OUTPUTS_DIR):
+for path in (INSTANCE_DIR, BASE_RESUME_DIR, VARIANTS_DIR, OUTPUTS_DIR):
     os.makedirs(path, exist_ok=True)
 
 # Every model call goes to one Azure OpenAI deployment, billed to your Azure

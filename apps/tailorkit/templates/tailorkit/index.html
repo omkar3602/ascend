@@ -3,8 +3,9 @@
 <div class="layout">
   <section class="card">
     <h1>Tailor a resume</h1>
-    <p class="base-line small" id="base-resume-line">Base resume:
-      {% if base %}<a href="{{ url_for('tailorkit.library_pdf') }}" target="_blank" rel="noopener">{{ base.label }}</a> · <a href="{{ url_for('tailorkit.library_page') }}">Manage</a>
+    <p class="base-line small" id="base-resume-line">{% if resumes|length > 1 %}Resumes:{% else %}Base resume:{% endif %}
+      {% if resumes|length > 1 %}{{ resumes|length }} · <a href="{{ url_for('tailorkit.library_page') }}">Manage</a>
+      {% elif base %}<a href="{{ url_for('tailorkit.library_pdf') }}" target="_blank" rel="noopener">{{ base.label }}</a> · <a href="{{ url_for('tailorkit.library_page') }}">Manage</a>
       {% else %}<span class="muted">none yet</span> · <a href="{{ url_for('tailorkit.library_page') }}">Add it</a>{% endif %}
     </p>
     {% if not base %}
@@ -13,6 +14,14 @@
     <form method="post" action="{{ url_for('tailorkit.create_job') }}" class="stack" id="tailor-form">
       {% if prefill.posting_id %}<input type="hidden" name="posting_id" value="{{ prefill.posting_id }}">
       {% if prefill.posting_label %}<p class="muted small">For {{ prefill.posting_label }}, from DreamList.</p>{% endif %}{% endif %}
+      {% if resumes|length > 1 %}
+      <label class="field">
+        <span>Start from</span>
+        <select name="base" id="resume-pick">
+          {% for r in resumes %}<option value="{{ r.entry.key }}" {% if r.entry.key == base.key %}selected{% endif %}>{{ r.entry.label }}{% if not r.entry.key %} (base resume){% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
       {% if emails %}
       {% set chosen = prefill.email if prefill.email is defined and prefill.email is not none else emails[0] %}
       <label class="field">
@@ -27,19 +36,20 @@
         <span>Job description</span>
         <textarea name="job_description" rows="14" required placeholder="Paste the full posting - responsibilities, requirements, nice-to-haves.">{{ prefill.job_description or '' }}</textarea>
       </label>
-      <fieldset class="field projects">
+      {% for r in resumes %}
+      <fieldset class="field projects" data-resume="{{ r.entry.key }}"{% if r.entry.key != base.key %} hidden disabled{% endif %}>
         <span>Projects to include</span>
-        {% if project_names is none %}
-        <p class="muted small">Your projects show up here once your resume has been read (on the first tailor run, or "Check how it's read" under <a href="{{ url_for('tailorkit.library_page') }}">Base resume: Manage</a>). Until then, the default ones are used.</p>
-        {% elif not project_names %}
-        <p class="muted small">Your base resume has no projects.</p>
+        {% if r.projects is none %}
+        <p class="muted small">Your projects show up here once this resume has been read (on the first tailor run, or "Check how it's read" under <a href="{{ url_for('tailorkit.library_page') }}">Base resume: Manage</a>). Until then, the default ones are used.</p>
+        {% elif not r.projects %}
+        <p class="muted small">This resume has no projects.</p>
         {% else %}
         <input type="hidden" name="projects_shown" value="1">
-        <ol class="sortable" id="project-list">
-          {% for name in project_names %}
+        <ol class="sortable">
+          {% for name in r.projects %}
           <li class="sort-item">
             <span class="handle" aria-hidden="true" title="Drag to reorder">⠿</span>
-            <label class="check"><input type="checkbox" name="projects" value="{{ name }}" {% if name in chosen_projects %}checked{% endif %}> {{ name }}</label>
+            <label class="check"><input type="checkbox" name="projects" value="{{ name }}" {% if name in r.chosen %}checked{% endif %}> {{ name }}</label>
             <span class="move">
               <button type="button" class="move-btn" data-dir="-1" aria-label="Move {{ name }} up">↑</button>
               <button type="button" class="move-btn" data-dir="1" aria-label="Move {{ name }} down">↓</button>
@@ -50,12 +60,13 @@
         <p class="muted small">Ticked projects appear on the resume in this order. Drag ⠿ to reorder.</p>
         {% endif %}
       </fieldset>
+      {% endfor %}
       <label class="field">
         <span>Your instructions <span class="muted">(optional)</span></span>
         <textarea name="instructions" rows="4" placeholder="e.g. Lead with backend work. Drop the BERT internship. Mention I'm open to relocating to Austin.">{{ prefill.instructions or '' }}</textarea>
       </label>
       <button class="btn btn-primary" type="submit" {% if not llm_ready %}disabled{% endif %}>Tailor resume</button>
-      <p class="muted small">Takes about a minute, using {{ model }}. Starts from your {{ base.label }} resume; facts, numbers, titles and dates always come from it.</p>
+      <p class="muted small">Takes about a minute, using {{ model }}. Starts from {% if resumes|length > 1 %}the resume you pick{% else %}your {{ base.label }} resume{% endif %}; facts, numbers, titles and dates always come from it.</p>
     </form>
     {% endif %}
   </section>
@@ -66,9 +77,7 @@
 <script>
   // Drag-to-reorder the projects (pointer events, so touch works too).
   // The form posts the checkboxes in list order, which is the resume order.
-  (function () {
-    var list = document.getElementById("project-list");
-    if (!list) return;
+  document.querySelectorAll(".sortable").forEach(function (list) {
     var dragging = null;
     list.addEventListener("pointerdown", function (e) {
       var handle = e.target.closest(".handle");
@@ -98,6 +107,19 @@
       if (btn.dataset.dir === "1" && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
       btn.focus();
     });
+  });
+
+  // Each resume has its own projects: show the picked one's (a disabled fieldset isn't sent).
+  (function () {
+    var pick = document.getElementById("resume-pick");
+    if (!pick) return;
+    function show() {
+      document.querySelectorAll("fieldset[data-resume]").forEach(function (f) {
+        f.hidden = f.disabled = f.dataset.resume !== pick.value;
+      });
+    }
+    pick.addEventListener("change", show);
+    window.addEventListener("pageshow", show);   // Back can restore the pick without a change event
   })();
 
   // One click: the button stays disabled while the request goes out.

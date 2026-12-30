@@ -4,6 +4,7 @@ from datetime import date
 from flask import Blueprint, Response, abort, current_app, redirect, render_template, request, send_file, url_for
 
 from apps.autoapply.db import db
+from apps.autoapply.automation import resume_profiles
 from apps.autoapply.models import DECIDED_STATUSES, AutoApplyDecision, AutoApplyRun, Job
 from apps.autoapply.scrapers import SOURCES
 
@@ -112,7 +113,7 @@ def auto_run(run_id):
     decisions = query.order_by(AutoApplyDecision.verdict.desc(), AutoApplyDecision.match_score.desc(), AutoApplyDecision.id).all()
     latest, totals = _since_the_run([run.id])
     return render_template("autoapply/auto_run.html", run=run, decisions=decisions, selected_verdict=verdict,
-                           latest=latest, since=totals.get(run.id, {}))
+                           latest=latest, since=totals.get(run.id, {}), resume_label=resume_profiles.label)
 
 
 # ---------------------------------------------------------------- daily reports (#165)

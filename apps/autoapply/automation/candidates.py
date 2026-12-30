@@ -67,6 +67,7 @@ def from_tsenta(row, description=None):
         supported_ats=row.get("isSupportedAts"),
         description=description or row.get("description"),
         match_score=row.get("matchScore"),
+        role_family=row.get("roleFamily"),
         ref=row.get("id"),
     )
 

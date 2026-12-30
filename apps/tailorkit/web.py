@@ -152,14 +152,17 @@ def _job_or_404(job_id):
 
 
 def _index_page(prefill, status=200):
-    base = library.current()
-    names = library.project_names(base)
-    chosen = prefill.get("projects")
-    if names is not None and chosen is None:
-        chosen = library.default_projects(library.structured(base))
-    return render_template("tailorkit/index.html", base=base, history=jobs.all_jobs()[:30], prefill=prefill,
-                           project_names=library.ordered_projects(names, chosen or []) if names is not None else None,
-                           chosen_projects=chosen or []), status
+    base = library.get(prefill.get("base")) or library.current()
+    resumes = []   # each resume has its own projects; the page shows the picked one's
+    for entry in library.choices():
+        names = library.project_names(entry)
+        chosen = prefill.get("projects") if entry == base else None
+        if names is not None and chosen is None:
+            chosen = library.default_projects(library.structured(entry))
+        resumes.append({"entry": entry, "chosen": chosen or [],
+                        "projects": library.ordered_projects(names, chosen or []) if names is not None else None})
+    return render_template("tailorkit/index.html", base=base, resumes=resumes, history=jobs.all_jobs()[:30],
+                           prefill=prefill), status
 
 
 @bp.route("/")
@@ -193,12 +196,17 @@ def create_job():
     # The checkboxes are only on the form once the base resume has been
     # read; without them (None) the run uses the default projects.
     projects = request.form.getlist("projects") if request.form.get("projects_shown") else None
-    known = library.project_names(library.current())
+    base = (request.form.get("base") or "").strip()
+    entry = library.get(base)
+    known = library.project_names(entry)
     problem = None
     if not llm.is_configured():
         problem = "Add your Azure endpoint and key to the .env file first."
     elif library.current() is None:
         problem = "Add your base resume first."
+    elif entry is None:
+        problem = "That resume isn't there any more - pick another one."
+        base, projects = "", None
     elif len(jd) < 50:
         problem = "Paste the job description (it looks empty)."
     elif len(jd) > MAX_JD_CHARS or len(instructions) > MAX_INSTRUCTION_CHARS:
@@ -206,7 +214,7 @@ def create_job():
     elif email and email not in config.RESUME_EMAILS:
         problem = "Pick one of your emails (RESUME_EMAILS in .env)."
     elif projects and known is not None and not set(projects) <= set(known):
-        problem = "Your base resume changed - pick the projects again."
+        problem = f"Those projects aren't on your {entry.label} resume - pick the projects again."
         projects = None
     posting_id = request.form.get("posting_id", type=int)
     if posting_id and db.session.get(JobPosting, posting_id) is None:
@@ -214,9 +222,9 @@ def create_job():
     if problem:
         flash(problem, "error")
         return _index_page({"job_description": jd, "instructions": instructions, "email": email,
-                            "projects": projects, "posting_id": posting_id}, 400)
+                            "projects": projects, "posting_id": posting_id, "base": base}, 400)
     return redirect(url_for("tailorkit.show_job", job_id=jobs.create(jd, instructions, email=email, projects=projects,
-                                                                     posting_id=posting_id)))
+                                                                     posting_id=posting_id, base=base)))
 
 
 @bp.route("/resume/jobs/<job_id>")
@@ -290,7 +298,8 @@ def revise_job(job_id):
         flash("Those instructions are too long.", "error")
     else:
         return redirect(url_for("tailorkit.show_job", job_id=jobs.create(job["job_description"], instructions, parent_id=job_id,
-                                                              email=job.get("email", ""), projects=job.get("projects"))))
+                                                              email=job.get("email", ""), projects=job.get("projects"),
+                                                              base=job.get("base", ""))))
     return redirect(url_for("tailorkit.show_job", job_id=job_id))
 
 
@@ -307,7 +316,7 @@ def delete_job(job_id):
 
 @bp.route("/resume/library")
 def library_page():
-    return render_template("tailorkit/library.html", base=library.current())
+    return render_template("tailorkit/library.html", base=library.current(), resumes=library.choices())
 
 
 @bp.route("/resume/library", methods=["POST"])
@@ -322,7 +331,8 @@ def library_upload():
 
 
 def _base_or_404():
-    return library.current() or abort(404)
+    """?resume=<key> is a variant; without it, the base resume."""
+    return library.get(request.args.get("resume")) or abort(404)
 
 
 @bp.route("/resume/library/original.pdf")
@@ -332,14 +342,13 @@ def library_pdf():
 
 @bp.route("/resume/library/check.pdf")
 def library_check():
-    """The base resume as this app reads it, typeset with no tailoring -
+    """A base resume (or variant) as this app reads it, typeset with no tailoring -
     compare it with the original to catch anything misread."""
     entry = _base_or_404()
     if not llm.is_configured() and not entry.is_read:
         abort(400)
-    out_dir = os.path.join(entry.folder, ".check")
     try:
-        pdf = document.build(library.structured(entry, refresh=bool(request.args.get("refresh"))), out_dir)
+        pdf = document.build(library.structured(entry, refresh=bool(request.args.get("refresh"))), entry.check_dir)
     except Exception as exc:  # noqa: BLE001
         return f"Couldn't read this resume: {exc}", 502
     return send_file(pdf, mimetype="application/pdf", max_age=0)

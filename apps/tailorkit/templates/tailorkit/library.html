@@ -5,20 +5,23 @@
   <p class="back-line small"><a href="{{ url_for('tailorkit.index') }}">← Resume</a></p>
   <section class="card">
     <h1>Base resume</h1>
-    <p class="muted">Every tailored resume starts from this one. A bullet or metric that isn't in it is listed on the resume's page as "Added, not in your base".</p>
+    <p class="muted">A tailored resume starts from {% if resumes|length > 1 %}the one you pick on the Resume tab{% else %}this one{% endif %}. A bullet or metric that isn't in it is listed on the resume's page as "Added, not in your base".</p>
     {% if base %}
     <div class="table-scroll">
     <table class="table">
       <thead><tr><th>Name</th><th>Read</th><th></th></tr></thead>
       <tbody>
+      {% for r in resumes %}
+      {% set key = r.key or none %}
       <tr>
-        <td><a href="{{ url_for('tailorkit.library_pdf') }}" target="_blank" rel="noopener">{{ base.label }}</a></td>
-        <td>{% if base.is_read %}<span class="tag tag-good">yes</span>{% else %}<span class="tag">on first use</span>{% endif %}</td>
+        <td><a href="{{ url_for('tailorkit.library_pdf', resume=key) }}" target="_blank" rel="noopener">{{ r.label }}</a></td>
+        <td>{% if r.is_read %}<span class="tag tag-good">yes</span>{% else %}<span class="tag">on first use</span>{% endif %}</td>
         <td><div class="row-actions">
-          {% if llm_ready or base.is_read %}<a class="small" href="{{ url_for('tailorkit.library_check') }}" target="_blank" rel="noopener" title="Typeset as this app reads it, with no tailoring - compare with the original">Check how it's read</a>{% endif %}
-          {% if base.is_read %}<a class="small" href="{{ url_for('tailorkit.library_check', refresh=1) }}" target="_blank" rel="noopener">Re-read</a>{% endif %}
+          {% if llm_ready or r.is_read %}<a class="small" href="{{ url_for('tailorkit.library_check', resume=key) }}" target="_blank" rel="noopener" title="Typeset as this app reads it, with no tailoring - compare with the original">Check how it's read</a>{% endif %}
+          {% if r.is_read %}<a class="small" href="{{ url_for('tailorkit.library_check', resume=key, refresh=1) }}" target="_blank" rel="noopener">Re-read</a>{% endif %}
         </div></td>
       </tr>
+      {% endfor %}
       </tbody>
     </table>
     </div>
@@ -28,11 +31,11 @@
   </section>
 
   <section class="card">
-    <h2>{% if base %}Replace{% else %}Add{% endif %}</h2>
+    <h2>{% if base %}Replace the base resume{% else %}Add{% endif %}</h2>
     <form method="post" action="{{ url_for('tailorkit.library_upload') }}" enctype="multipart/form-data" class="stack">
       <label class="field"><span>PDF</span><input type="file" name="file" accept="application/pdf" required></label>
       <button class="btn btn-primary" type="submit">Save</button>
-      <p class="muted small">The file lives in <code>apps/tailorkit/instance/base_resume/</code>.</p>
+      <p class="muted small">The file lives in <code>apps/tailorkit/instance/base_resume/</code>.{% if resumes|length > 1 %} The others live in <code>apps/tailorkit/instance/variants/</code>; replace one there and it's read again on its next run.{% endif %}</p>
     </form>
   </section>
 </div>

@@ -61,6 +61,7 @@ class Candidate:
     supported_ats: Optional[bool] = None       # None = unknown (only Tsenta's feed says)
     description: Optional[str] = None
     match_score: Optional[int] = None
+    role_family: Optional[str] = None          # Tsenta's job function (SOFTWARE_ENGINEERING, DATA_SCIENCE...), feed only
     ref: Any = None                            # the source's own handle (Tsenta job id, Job row id)
     first_seen_at: Optional[datetime] = None   # when a run first saw it (naive UTC), set by automation/seen.py (#154)
     first_seen_fresh: bool = False             # that first sighting came right after the previous run of its source

@@ -1,9 +1,10 @@
 """Your one base resume: instance/base_resume/<file>.pdf (the Software
-Engineer resume). Every tailored resume starts from it.
+Engineer resume). A tailored resume starts from it, or from one of the
+variants in instance/variants/ (#177) when the form's dropdown says so.
 
 The model never sees the PDF itself. The first time it's used, its text
 (with bold kept) is read into the structured shape and cached as base.json
-beside the PDF; replacing the PDF invalidates the cache.
+beside the PDF (<key>.json for a variant); replacing the PDF invalidates the cache.
 """
 import hashlib
 import json
@@ -15,12 +16,15 @@ from apps.tailorkit import config
 
 CACHE_NAME = "base.json"
 LABEL = "Software Engineer"
+# key, label, and how the PDF's name ends: variants/<anything>_Data_Engineer.pdf.
+VARIANTS = (("data", "Data Engineer", "data_engineer"), ("backend", "Backend", "backend_engineer"), ("ml", "ML/AI", "ml_ai_engineer"))
 
 
 @dataclass(frozen=True)
 class Entry:
     path: str
     label: str = LABEL
+    key: str = ""        # "" is the base resume
 
     @property
     def folder(self):
@@ -28,7 +32,11 @@ class Entry:
 
     @property
     def cache_path(self):
-        return os.path.join(self.folder, CACHE_NAME)
+        return os.path.join(self.folder, f"{self.key}.json" if self.key else CACHE_NAME)
+
+    @property
+    def check_dir(self):
+        return os.path.join(self.folder, ".check", self.key) if self.key else os.path.join(self.folder, ".check")
 
     @property
     def is_read(self):
@@ -37,9 +45,33 @@ class Entry:
 
 def current():
     """The base resume, or None if there's no PDF yet."""
-    folder = config.BASE_RESUME_DIR
-    pdfs = sorted(f for f in os.listdir(folder) if f.lower().endswith(".pdf") and not f.startswith(".")) if os.path.isdir(folder) else []
-    return Entry(os.path.join(folder, pdfs[0])) if pdfs else None
+    pdfs = _pdfs(config.BASE_RESUME_DIR)
+    return Entry(pdfs[0]) if pdfs else None
+
+
+def _pdfs(folder):
+    return [os.path.join(folder, f) for f in sorted(os.listdir(folder))
+            if f.lower().endswith(".pdf") and not f.startswith(".")] if os.path.isdir(folder) else []
+
+
+def choices():
+    """What a tailored resume can start from: the base resume, then the variants
+    that have a PDF. Empty without a base resume."""
+    base = current()
+    if base is None:
+        return []
+    pdfs = _pdfs(config.VARIANTS_DIR)
+    found = [base]
+    for key, label, ending in VARIANTS:
+        path = next((p for p in pdfs if os.path.splitext(p)[0].lower().endswith(ending)), None)
+        if path:
+            found.append(Entry(path, label, key))
+    return found
+
+
+def get(key):
+    """The resume with this key ("" or None = the base resume), or None."""
+    return next((e for e in choices() if e.key == (key or "")), None)
 
 
 def save_upload(upload):

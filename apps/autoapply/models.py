@@ -171,6 +171,7 @@ class AutoApplyDecision(db.Model):
     # would_apply | capped | applied | pending | needs_you | failed | rejected | already_applied | none
     action = db.Column(db.String(20), default="none", nullable=False)
     message = db.Column(db.Text)
+    resume_variant = db.Column(db.String(10))        # data | backend | ml; None = the default resume (#177)
 
 
 class SeenOpening(db.Model):
