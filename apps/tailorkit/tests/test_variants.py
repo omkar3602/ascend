@@ -91,12 +91,13 @@ def test_manage_lists_every_resume_and_opens_each_pdf(client, variant_pdfs):  # 
     assert client.get("/tailorkit/resume/library/original.pdf?resume=backend").status_code == 404
 
 
-def test_the_backend_pdf_is_the_software_engineer_resume(variant_pdfs):
-    for name in ("Jane_Doe_Backend_Engineer.pdf", "Jane_Doe_Software_Engineer.pdf"):
-        path = os.path.join(variant_pdfs, name)
-        os.rename(os.path.join(variant_pdfs, "Jane_Doe_ML_AI_Engineer.pdf"), path)
-        assert [(e.key, e.label) for e in library.choices()] == [("", "Default"), ("backend", "Software Engineer"), ("data", "Data Engineer")]
-        os.rename(path, os.path.join(variant_pdfs, "Jane_Doe_ML_AI_Engineer.pdf"))
+def test_the_software_engineer_pdf_is_found_by_its_name(variant_pdfs):
+    ml = os.path.join(variant_pdfs, "Jane_Doe_ML_AI_Engineer.pdf")
+    os.rename(ml, os.path.join(variant_pdfs, "Jane_Doe_Software_Engineer.pdf"))
+    assert [(e.key, e.label) for e in library.choices()] == [("", "Default"), ("backend", "Software Engineer"), ("data", "Data Engineer")]
+    # its name before #183
+    os.rename(os.path.join(variant_pdfs, "Jane_Doe_Software_Engineer.pdf"), os.path.join(variant_pdfs, "Jane_Doe_Backend_Engineer.pdf"))
+    assert [e.key for e in library.choices()] == ["", "data"]
 
 
 @pytest.mark.parametrize("base, saved, shown", [

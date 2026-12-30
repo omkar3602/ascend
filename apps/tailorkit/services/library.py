@@ -18,7 +18,7 @@ CACHE_NAME = "base.json"
 LABEL = "Default"
 OLD_LABEL = "Software Engineer"   # what LABEL was before #181; runs made then carry it
 # key, label, and how the PDF's name ends: variants/<anything>_Data_Engineer.pdf.
-VARIANTS = (("backend", "Software Engineer", ("software_engineer", "backend_engineer")),
+VARIANTS = (("backend", "Software Engineer", "software_engineer"),
             ("data", "Data Engineer", "data_engineer"), ("ml", "ML/AI", "ml_ai_engineer"))
 
 
